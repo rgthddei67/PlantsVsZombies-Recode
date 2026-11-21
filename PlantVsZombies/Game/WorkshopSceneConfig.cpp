@@ -258,7 +258,7 @@ void WorkshopScene::DrawMachineConfig(Graphics* g) {
     }
     g->PushClipRect(125, 509, 846, 46);
     const auto warning = World().MaterialWarning(mConfigMachine);
-    Label(!warning.empty() ? warning : mConfigNotice.empty() ? (PausedSignalHint().empty() ? "Esc 返回 · 准备期仍全部停机，开波后生效" : "Esc 返回 · " + PausedSignalHint()) : mConfigNotice, 140, 521, 14, warning.empty() ? kConfigInk : glm::vec4(163, 53, 33, 255));
+    Label(!warning.empty() ? warning : mConfigNotice.empty() ? (PausedSignalHint().empty() ? "准备期全厂停机，开波后生效" : PausedSignalHint()) : mConfigNotice, 140, 521, 14, warning.empty() ? kConfigInk : glm::vec4(163, 53, 33, 255));
     g->PopClipRect();
     for (const auto& entry : mConfigControls) if (!entry.first.starts_with("cfg_card") && entry.second->IsEnabled()) entry.second->Draw(g);
 }

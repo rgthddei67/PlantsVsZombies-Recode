@@ -14,7 +14,7 @@ bool WorkshopScene::PowerLayerVisible() const {
 
 void WorkshopScene::SelectPowerStation() {
     CancelTool(); mTool = Tool::Power; mWireSource = Workshop::MainPowerSource;
-    mNotice = "总站已选：点击配电箱接入总站，再继续点击机器接电。Esc 结束。";
+    mNotice = "总站已选：点击配电箱接入总站，再继续点击机器接电。点查看结束。";
 }
 
 /** 接好箱后保留来源，允许连续点多台机器；点另一箱切换来源，不创建箱间串联。 */
@@ -23,10 +23,10 @@ void WorkshopScene::HandlePowerClick(int index) {
     if (type == Workshop::Machine::PowerBox) {
         if (mWireSource == Workshop::MainPowerSource) Act("wire_power", index, "", Workshop::MainPowerSource);
         mWireSource = mSelected = index;
-        mNotice = "配电箱已选：继续点击耗电机器，或点另一配电箱换支路。Esc 结束。";
+        mNotice = "配电箱已选：继续点击耗电机器，或点另一配电箱换支路。点查看结束。";
     } else if (World().CanConnectPower(mWireSource, index) && mWireSource >= 0) {
         Act("wire_power", index, "", mWireSource); mSelected = index;
-        mNotice = "已接入支路；可继续点击其他机器，Esc 结束接电。";
+        mNotice = "已接入支路；可继续点击其他机器，点查看结束。";
     } else mNotice = "先点总站接配电箱；再从配电箱给生产机接电。物流和逻辑元件无需供电。";
 }
 

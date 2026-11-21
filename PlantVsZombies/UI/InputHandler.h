@@ -6,6 +6,7 @@
 #include <map>
 #include <vector>
 #include <functional>
+#include <optional>
 #include "../Game/Definit.h"
 
 class Graphics;
@@ -18,18 +19,34 @@ enum class KeyState
 	RELEASED    // 按键松开
 };
 
+/** 捕获视口内起手的整组触点，保留同一逻辑步内的移动和抬手顺序。 */
+struct ViewportTouch {
+	Uint32 type;
+	SDL_FingerID finger;
+	Vector point;
+	bool first;
+};
+
 class InputHandler
 {
 private:
 	Graphics* mGraphics = nullptr;
 	bool mSceneMouseBlocked = false;
+	std::optional<SDL_FRect> mTouchViewport;
+	std::vector<ViewportTouch> mViewportEvents;
+	std::vector<SDL_FingerID> mFingers;
+	std::optional<Vector> mTouchPressPoint; // 同一逻辑步收到按下和抬手时，UI 先命中起点
+	bool mViewportCaptured = false;
 #if defined(__ANDROID__)
-	bool mTouchActive = false;
+	bool mTouchControls = true;
+#else
+	bool mTouchControls = false;
+#endif
 	SDL_FingerID mPrimaryFinger = 0;
 	bool mNextTouchRight = false;
 	bool mPrimaryTouchRight = false;
 	bool mTouchReleasePending[5] = {};
-#endif
+	void ProcessTouch(const SDL_TouchFingerEvent& touch);
 
 	std::map<SDL_Keycode, KeyState> m_keyStates;
 
@@ -52,6 +69,12 @@ public:
 	~InputHandler() = default;
 
 	void ProcessEvent(SDL_Event* event);
+
+	/** 注册逻辑坐标视口；空矩形仅处理 UI 点按，nullopt 退出场景专用触控。 */
+	void SetTouchViewport(std::optional<SDL_FRect> viewport);
+	const std::vector<ViewportTouch>& GetViewportTouches() const { return mViewportEvents; }
+	bool HasViewportTouch() const { return mViewportCaptured && !mFingers.empty(); }
+	bool UsesTouchControls() const { return mTouchControls; }
 
 	/** 清除所有按住和边沿状态；失焦或切后台后不得遗留拖动/点击。 */
 	void ResetInput();

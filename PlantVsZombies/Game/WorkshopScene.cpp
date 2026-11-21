@@ -25,6 +25,9 @@
 #include <format>
 
 namespace {
+#if defined(__ANDROID__)
+constexpr Uint32 kWorkshopToolbarCommand = 0x8000; // 与 GameActivity 共用的 SDL 用户命令，参数 1 进入工坊、0 离开
+#endif
 constexpr float kMinZoom = 0.3f, kMaxZoom = 2.0f; // 工厂缩放范围，不影响前线或 UI
 constexpr float kFrontY = 88, kFrontRowHeight = 100; // 沿用平地草坪的五行边界，逻辑像素
 constexpr float kAutosaveSeconds = 5; // 活跃游玩时自动保存间隔，单位：秒
@@ -123,6 +126,9 @@ void WorkshopScene::DrawGameObjects(Graphics* g) {
 }
 
 void WorkshopScene::OnEnter() {
+#if defined(__ANDROID__)
+    SDL_AndroidSendMessage(kWorkshopToolbarCommand, 1);
+#endif
     GameAPP::GetInstance().GetGraphics().SetCameraPosition(0, 0);
     DeltaTime::SetPaused(false);
     RebuildFrontline(nullptr);
@@ -159,10 +165,15 @@ void WorkshopScene::OnEnter() {
     CreateControls();
     // 默认以建造尺寸进入；全图按钮承担总览，避免一开始把机器和文字压成小点。
     mMapZoom = 1.25f; mMapOffset = Vector(20, 8); ClampFactoryCamera();
-    mNotice = "准备阶段全厂停机，可施工；点击开始袭击后产能恢复。按住左键拖地图，滚轮缩放。";
+    RefreshTouchViewport();
+    mNotice = "准备阶段可施工，开波后恢复生产。";
 }
 
 void WorkshopScene::OnExit() {
+#if defined(__ANDROID__)
+    SDL_AndroidSendMessage(kWorkshopToolbarCommand, 0);
+#endif
+    GameAPP::GetInstance().GetInputHandler().SetTouchViewport(std::nullopt);
     CloseCommissions(); mCommissionsButton.reset();
     ClosePractice();
     if (mReasonDialog) mReasonDialog->Close();
@@ -277,11 +288,11 @@ void WorkshopScene::FitFactory() {
         (kViewH - World().FactoryRows() * kCellH * mMapZoom) / 2);
     mMapDragging = false;
 }
-/** 保持鼠标下的世界点不变，只在触及场外拖动界限时夹紧。 */
-void WorkshopScene::ZoomFactory(float zoom, Vector anchor) {
+/** 将锚点处的世界点映射到锚点加平移量，滚轮和两指缩放共用边界。 */
+void WorkshopScene::ZoomFactory(float zoom, Vector anchor, Vector translation) {
     const auto world = FactoryPoint(anchor);
     mMapZoom = std::clamp(zoom, kMinZoom, kMaxZoom);
-    mMapOffset = Vector(anchor.x - kGridX - world.x * mMapZoom, anchor.y - kGridY - world.y * mMapZoom);
+    mMapOffset = Vector(anchor.x - kGridX - world.x * mMapZoom, anchor.y - kGridY - world.y * mMapZoom) + translation;
     ClampFactoryCamera();
 }
 
@@ -303,7 +314,7 @@ void WorkshopScene::CreateControls() {
     mGridButton = MakeButton("电网", 780, 10, 300, [this] { OpenPowerGrid(); }, 33, 16);
     mInspectButton = MakeButton("　查看", 20, 92, 75, [this] { SelectTool(Tool::Inspect); });
     mRemoveButton = MakeButton("　拆除", 100, 92, 75, [this] { SelectTool(Tool::Remove); });
-    mRotateButton = MakeButton("　旋转 R", 180, 92, 90, [this] { RotatePointedMachine(); });
+    mRotateButton = MakeButton("　旋转 R", 180, 92, 90, [this] { RotateMachine(TouchControls() ? mSelected : HoveredMachine()); });
     mWireAButton = MakeButton("　接 A", 275, 92, 90, [this] { SelectTool(Tool::WireA); });
     mWireBButton = MakeButton("　接 B", 370, 92, 90, [this] { SelectTool(Tool::WireB); });
     mDisconnectButton = MakeButton("　断线", 465, 92, 100, [this] { Act("disconnect", mSelected); });
@@ -327,6 +338,10 @@ void WorkshopScene::CreateControls() {
     for (size_t i = firstFactoryControl; i < mUIManager.GetButtonCount(); ++i)
         mFactoryControls.push_back(mUIManager.GetButton(i));
     CreateFrontControls();
+    mTouchActionButton = MakeButton("", 450, 129, 125, [this] {
+        if (!mFrontView && mTool == Tool::Build) RotateMachine(-1);
+        else mContinuousTouch = !mContinuousTouch;
+    }, 33, 15);
     mSpeedSlider = mUIManager.CreateSlider(Vector(960, 102), Vector(115, 8), 1, 6,
         DeltaTime::GetSelectedTimeScale() / kSpeedStep);
     mSpeedSlider->SetIntegerOnly(true);
@@ -338,6 +353,7 @@ void WorkshopScene::CreateControls() {
 void WorkshopScene::SetFrontView(bool front) {
     if (front != mFrontView) CancelTool();
     mFrontView = front;
+    if (mTouchActionButton) mTouchActionButton->SetPosition(front ? Vector(462, 48) : Vector(450, 129));
     if (mSpeedSlider) mSpeedSlider->SetPosition(Vector(960, front ? 62.0f : 102.0f));
     for (const auto& button : mFactoryControls) { button->SetEnabled(!front); button->SetSkipDraw(front); }
     for (const auto& button : mQuickButtons) button->SetSkipDraw(true);
@@ -383,6 +399,7 @@ std::shared_ptr<Button> WorkshopScene::GetControlButton(const std::string& actio
     if (action == "front_remove") return mFrontRemoveButton;
     if (action == "front_ability") return mAbilityButton;
     if (action == "front_auto") return mAutomaticButton;
+    if (action == "touch_action") return mTouchActionButton;
     if (action == "inspect") return mInspectButton;
     if (action == "remove_tool") return mRemoveButton;
     if (action == "wire_a_tool") return mWireAButton;
@@ -426,7 +443,9 @@ std::shared_ptr<Button> WorkshopScene::GetMachineButton(Workshop::Machine type) 
 void WorkshopScene::UpdateUpgradeControls() {
     using M = Workshop::Machine;
     for (auto button : {mPowerSourceButton, mPowerWireButton}) if (button) { button->SetSkipDraw(true); button->SetEnabled(!mFrontView); }
-    if (mPowerWireButton) mPowerWireButton->SetText(mTool == Tool::Power ? "接电中 [P]" : "接电 [P]", ResourceKeys::Fonts::FONT_FZCQ, 14);
+    if (mCatalogButton) mCatalogButton->SetText(TouchControls() ? "建造图册" : "建造图册  [B]");
+    if (mPlantCatalogButton) mPlantCatalogButton->SetText(TouchControls() ? "　植物图册" : "　植物 [B]");
+    if (mPowerWireButton) mPowerWireButton->SetText(TouchControls() ? (mTool == Tool::Power ? "接电中" : "接电") : (mTool == Tool::Power ? "接电中 [P]" : "接电 [P]"), ResourceKeys::Fonts::FONT_FZCQ, 14);
     if (mGridButton) {
         const auto power = World().Power();
         mGridButton->SetText(World().LegacyAssault() ? "电网 · 旧袭击保护中" : std::format("电网 {:.1f}/{:.0f} · 平均 {:.0f}%", power.demand, power.capacity, power.speed * 100));
@@ -443,8 +462,21 @@ void WorkshopScene::UpdateUpgradeControls() {
         button->SetSkipDraw(mFrontView || !circuits); button->SetEnabled(!mFrontView && circuits);
     }
     if (mDisconnectButton) mDisconnectButton->SetSkipDraw(mFrontView || !circuits);
-    if (mRotateButton) mRotateButton->SetEnabled(!mFrontView && (mTool == Tool::Build
-        ? Workshop::HasDirectionalOutput(mBuildType) : selected && Workshop::HasDirectionalOutput(selected->type)));
+    if (mRotateButton) {
+        const bool rotatePreview = !TouchControls() && mTool == Tool::Build;
+        mRotateButton->SetEnabled(!mFrontView && (rotatePreview ? Workshop::HasDirectionalOutput(mBuildType)
+            : selected && Workshop::HasDirectionalOutput(selected->type)));
+        mRotateButton->SetText(TouchControls() ? "　转机器" : "　旋转 R", ResourceKeys::Fonts::FONT_FZCQ, 15);
+    }
+    if (mTouchActionButton) {
+        const bool preview = !mFrontView && mTool == Tool::Build && Workshop::HasDirectionalOutput(mBuildType);
+        const bool repeat = mFrontView ? mFrontTool == FrontTool::Remove
+            : mTool == Tool::Remove || mTool == Tool::WireA || mTool == Tool::WireB;
+        mTouchActionButton->SetEnabled(TouchControls() && (preview || repeat));
+        mTouchActionButton->SetSkipDraw(true); // 随当前视图画在状态条之上
+        if (preview) mTouchActionButton->SetText(std::string("转待建 · ") + Workshop::DirectionName(mDirection));
+        else if (repeat) mTouchActionButton->SetText(mContinuousTouch ? "连续：开" : "连续：关");
+    }
     if (mConfigButton) mConfigButton->SetEnabled(!mFrontView && selected && selected->type != M::Empty);
     if (mDisconnectButton) mDisconnectButton->SetEnabled(!mFrontView && circuits && selected && (selected->inputs[0] >= 0 || selected->inputs[1] >= 0));
     for (size_t i = 0; i < mQuickButtons.size(); ++i)
@@ -482,6 +514,7 @@ void WorkshopScene::SelectBuild(Workshop::Machine type) {
     if (!World().Unlocked(type)) {
         mNotice = "守住第 " + std::to_string(Workshop::Describe(type).unlockWave) + " 波后解锁该机器。"; return;
     }
+    mContinuousTouch = false;
     mBuildType = type; mTool = Tool::Build; mWireSource = -1; mSelected = -1;
     CancelMapGesture(); mDirection = mBuildDirections[static_cast<size_t>(type)];
     RememberMachine(type);
@@ -613,24 +646,23 @@ bool WorkshopScene::Act(const std::string& action, int index, const std::string&
     return result;
 }
 
-void WorkshopScene::HandleGridClick(int index) {
+void WorkshopScene::HandleGridClick(int index, Vector point) {
     if (index < 0 || index >= Workshop::CellCount) return;
     const bool occupied = World().Cells()[index].type != Workshop::Machine::Empty;
-    auto& input = GameAPP::GetInstance().GetInputHandler();
-    const bool continuous = input.IsKeyDown(SDLK_LSHIFT) || input.IsKeyDown(SDLK_RSHIFT);
+    const bool continuous = ContinuousTool();
     if (occupied && (mTool == Tool::Inspect || mTool == Tool::Build)) {
         const Uint64 now = SDL_GetTicks64();
-        const auto point = input.GetMousePosition(), delta = point - mLastMachineClickPoint;
+        const auto delta = point - mLastMachineClickPoint;
         constexpr Uint64 kDoubleClickMilliseconds = 400; // 双击配置的墙钟间隔，暂停/倍速不影响手感
         if (mLastMachineClick == index && now - mLastMachineClickAt <= kDoubleClickMilliseconds
-            && delta.x * delta.x + delta.y * delta.y <= 64) {
+            && delta.x * delta.x + delta.y * delta.y <= (TouchControls() ? 24 * 24 : 8 * 8)) {
             CancelTool(); mSelected = index; OpenMachineConfig(index); UpdateUpgradeControls(); return;
         }
         mLastMachineClick = index; mLastMachineClickAt = now; mLastMachineClickPoint = point;
     } else mLastMachineClick = -1;
     if (mTool == Tool::Power) { HandlePowerClick(index); UpdateUpgradeControls(); return; }
     if (mTool == Tool::Build) {
-        if (occupied) { mSelected = index; mNotice = "已选中现有机器；R 旋转它，空格继续建造。"; }
+        if (occupied) { mSelected = index; mNotice = "已选中机器，可旋转或配置；点空地继续建造。"; }
         else if (Act("build", index, Workshop::Describe(mBuildType).key, mDirection)) mSelected = index;
     } else if (mTool == Tool::Remove) {
         if (occupied && Act("remove", index)) {
@@ -643,11 +675,11 @@ void WorkshopScene::HandleGridClick(int index) {
             if (!occupied || (mTool == Tool::WireB && !Workshop::IsLogic(World().Cells()[index].type))) {
                 mNotice = WireHint(index); return;
             }
-            mWireSource = index; mSelected = index; mNotice = "来源已选，请点击目标；Esc 取消。";
+            mWireSource = index; mSelected = index; mNotice = "来源已选，请点目标机器。";
         } else if (World().CanConnect(mWireSource, index, mTool == Tool::WireB ? 1 : 0)) {
             if (Act(mTool == Tool::WireA ? "wire_a" : "wire_b", index, "", mWireSource)) {
                 if (!continuous) CancelTool();
-                mNotice = "接线完成；Shift 可保留来源继续连接。";
+                mNotice = "接线完成。";
             }
         } else mNotice = WireHint(index);
     } else {
@@ -703,6 +735,7 @@ void WorkshopScene::Update() {
             if (mResourcesReady) builder.Button("新建新版基地", Vector(0, 0), Vector(220, 50), 20, [this] { ConfirmReset(); });
             builder.Button("返回主菜单", Vector(0, 0), Vector(200, 50), 20, [this] { mPending = Pending::Back; }).Show();
         }
+        RefreshTouchViewport();
         return;
     }
     if (mFirstVisit) {
@@ -734,9 +767,11 @@ void WorkshopScene::Update() {
         if (input.IsKeyPressed(SDLK_SPACE)) Act("pause");
         if (!escapeConsumed && (input.IsKeyPressed(SDLK_ESCAPE) || input.IsMouseButtonPressed(SDL_BUTTON_RIGHT))) CancelTool();
         if (!mFrontView && input.IsKeyPressed(SDLK_p)) SelectTool(Tool::Power);
-        if (!mFrontView && input.IsKeyPressed(SDLK_r)) RotatePointedMachine();
-        if (!mFrontView) UpdateFactoryInput();
-        if (mFrontView) UpdateFrontInput();
+        if (!mFrontView && input.IsKeyPressed(SDLK_r)) RotateMachine(HoveredMachine());
+        if (!UpdateViewportTouch()) {
+            if (mFrontView) UpdateFrontInput();
+            else UpdateFactoryInput();
+        }
     }
     if (!mPaused && !modal) {
         const float dt = DeltaTime::GetDeltaTime();
@@ -748,6 +783,7 @@ void WorkshopScene::Update() {
     if (waves != World().CompletedWaves()) mNotice = "守住了第 " + std::to_string(World().CompletedWaves()) + " 波！基地保留，准备好再开启下一波。";
     if (World().State() == Workshop::Phase::Dead && !mDeathShown && !modal) ShowDeath();
     CheckGuideUnlocks();
+    RefreshTouchViewport();
     DeltaTime::SetPaused(mPaused || mUIManager.GetTopActiveMessageBox() != nullptr || World().State() == Workshop::Phase::Dead);
     mPauseButton->SetText(mPaused ? "　继续" : "　暂停");
     mStartButton->SetEnabled(World().State() == Workshop::Phase::Planning);
@@ -773,14 +809,17 @@ void WorkshopScene::BuildDrawCommands() {
 
 /** 使用墙钟延迟显示：暂停施工时仍可阅读功能，状态内容从正式模型实时生成。 */
 void WorkshopScene::UpdateTooltip() {
+    const bool fingerInspect = TouchControls() && mMapFingers.size() == 1 && mLeftPending
+        && !mLeftPanning && mTool == Tool::Inspect && mFrontTool == FrontTool::Inspect;
+    if (TouchControls() && !fingerInspect) { mTooltipLines.clear(); mHoverKey = -1; return; }
     if ((mGuide && mGuide->IsActive()) || (mMachineConfig && mMachineConfig->IsActive())) { mTooltipLines.clear(); mHoverKey = -1; return; }
-    if (!IsCatalogOpen() && (mLeftPending || mMapDragging || mFrontTool != FrontTool::Inspect
+    if (!IsCatalogOpen() && ((mLeftPending && !fingerInspect) || mMapDragging || mFrontTool != FrontTool::Inspect
         || mTool == Tool::Remove || mTool == Tool::WireA || mTool == Tool::WireB || mTool == Tool::Power)) {
         mTooltipLines.clear(); mHoverKey = -1; return;
     }
     int key = -1, index = -1;
     auto type = Workshop::Machine::Empty;
-    const auto mouse = GameAPP::GetInstance().GetInputHandler().GetMousePosition();
+    const auto mouse = WorkshopPointer();
     const auto* hoveredShooter = mFrontView && !mUIManager.GetTopActiveMessageBox() ? FrontPlantAt(mouse) : nullptr;
     if (hoveredShooter) key = 1000 + hoveredShooter->mPlantID;
     if (IsCatalogOpen()) {
@@ -789,7 +828,7 @@ void WorkshopScene::UpdateTooltip() {
         }
     }
     if (!mFrontView && !mUIManager.GetTopActiveMessageBox()) {
-        for (size_t i = 0; i < mRecentMachines.size(); ++i) if (mQuickButtons[i]->IsHovered()) {
+        for (size_t i = 0; !fingerInspect && i < mRecentMachines.size(); ++i) if (mQuickButtons[i]->IsHovered()) {
             type = mRecentMachines[i]; key = 500 + static_cast<int>(type); break;
         }
         index = FactoryCellAt(mouse);
@@ -1066,7 +1105,7 @@ void WorkshopScene::DrawFactoryMap(Graphics* g) {
         g->DrawTextureRegion(texture, sx[col], sy[row], sx[col + 1] - sx[col], sy[row + 1] - sy[row],
             dx[col], dy[row], dx[col + 1] - dx[col], dy[row + 1] - dy[row]);
     const int hover = mMapDragging || mLeftPanning || mUIManager.GetTopActiveMessageBox() ? -1
-        : FactoryCellAt(GameAPP::GetInstance().GetInputHandler().GetMousePosition());
+        : FactoryCellAt(WorkshopPointer());
     for (int row = 0; row < World().FactoryRows(); ++row) for (int col = 0; col < World().Columns(); ++col) {
         const int index = row * Workshop::MaxColumns + col;
         const float x = col * kCellW, y = row * kCellH;
@@ -1119,7 +1158,7 @@ void WorkshopScene::DrawFactoryPanel(Graphics* g) {
         g->PopClipRect();
     } else {
         Text("单击选择 · 双击配置", 815, 323, 16, kGreen);
-        Text("R 旋转 · 按住左键拖图", 815, 347, 13);
+        Text(TouchControls() ? "长按看详情 · 单指拖图 · 双指缩放" : "R 旋转 · 按住左键拖图", 815, 347, 13);
     }
     DrawFront(g);
 }
@@ -1202,6 +1241,7 @@ nlohmann::json WorkshopScene::Inspect() const {
     j["threats"] = nlohmann::json::array();
     for (const auto& threat : Workshop::Threats) j["threats"].push_back({{"wave", threat.wave}, {"name", threat.name}});
     j["tool"] = static_cast<int>(mTool); j["toolName"] = ToolName();
+    j["touchControls"] = TouchControls(); j["continuousTouch"] = mContinuousTouch;
     j["draggingMap"] = mMapDragging || mLeftPanning; j["leftGesturePending"] = mLeftPending;
     j["hoveredMachine"] = HoveredMachine(); j["wireSource"] = mWireSource;
     if (const int hovered = HoveredMachine(); hovered >= 0) {

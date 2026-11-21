@@ -27,28 +27,29 @@ bool WorkshopScene::IsFactoryPointer(Vector point) const {
 }
 int WorkshopScene::HoveredMachine() const {
     if (mFrontView || mUIManager.GetTopActiveMessageBox() || mMapDragging || mLeftPanning) return -1;
-    const int index = FactoryCellAt(GameAPP::GetInstance().GetInputHandler().GetMousePosition());
+    const int index = FactoryCellAt(WorkshopPointer());
     return index >= 0 && World().Cells()[index].type != Workshop::Machine::Empty ? index : -1;
 }
 void WorkshopScene::CancelMapGesture() {
     mLastMachineClick = -1;
     mMapDragging = mLeftPending = mLeftPanning = mSuppressGridUntilRelease = false;
-    mPressCell = -1;
+    mPressCell = -1; mMapFingers.clear();
 }
 void WorkshopScene::CancelTool() {
     mLastMachineClick = -1;
+    mContinuousTouch = false;
     ClearFrontPreview();
     mTool = Tool::Inspect; mWireSource = -1; mSelected = -1;
     mFrontTool = FrontTool::Inspect; mSelectedShooter = -1;
     CancelMapGesture(); mHoverKey = -1; mTooltipLines.clear();
-    mNotice = "查看模式：指向机器按 R 旋转；左键拖地图，轻点选择。";
+    mNotice = "查看模式：轻点选中机器，双击打开配置。";
 }
 void WorkshopScene::SelectTool(Tool tool) {
     if ((tool == Tool::WireA || tool == Tool::WireB) && !World().Unlocked(Workshop::Machine::Switch)) return;
     if (mTool == tool || tool == Tool::Inspect) { CancelTool(); return; }
     CancelTool(); mTool = tool;
-    mNotice = tool == Tool::Remove ? "拆除模式：点击拆一台后退出；Shift 连拆，Esc / 右键取消。"
-        : "接线模式：先点来源，再点目标；Esc / 右键取消。";
+    mNotice = tool == Tool::Remove ? "拆除会返还费用，机内弹药会丢弃。"
+        : "接线模式：先点来源，再点目标。";
 }
 const char* WorkshopScene::ToolName() const {
     switch (mTool) {
@@ -62,9 +63,8 @@ const char* WorkshopScene::ToolName() const {
 }
 
 /** R 永远优先作用于指向的实体；建造时指向空地才转预览，刚放下的机器可直接旋转。 */
-void WorkshopScene::RotatePointedMachine() {
+void WorkshopScene::RotateMachine(int target) {
     if (mLeftPending || mMapDragging || mUIManager.GetTopActiveMessageBox()) return;
-    int target = HoveredMachine();
     if (target < 0 && mTool == Tool::Build) {
         if (Workshop::HasDirectionalOutput(mBuildType)) {
             mDirection = (mDirection + 1) % 4;
@@ -99,14 +99,10 @@ void WorkshopScene::UpdateFactoryInput() {
         mMapOffset = mMapOffset + point - mDragPoint; mDragPoint = point; ClampFactoryCamera();
     } else mMapDragging = false;
     if (!mSuppressGridUntilRelease && input.IsMouseButtonPressed(SDL_BUTTON_LEFT) && IsFactoryPointer(point)) {
-        mLeftPending = true; mLeftPanning = false; mLeftStart = point; mLeftOffset = mMapOffset;
-        mPressCell = FactoryCellAt(point); mPressTool = mTool;
+        BeginGridPress(point);
     }
-    if (mLeftPending && (input.IsMouseButtonDown(SDL_BUTTON_LEFT) || input.IsMouseButtonReleased(SDL_BUTTON_LEFT))) {
-        const auto delta = point - mLeftStart;
-        if (delta.x * delta.x + delta.y * delta.y >= kDragThreshold * kDragThreshold) { mLeftPanning = true; mLastMachineClick = -1; }
-        if (mLeftPanning) { mMapOffset = mLeftOffset + delta; ClampFactoryCamera(); }
-    }
+    if (mLeftPending && (input.IsMouseButtonDown(SDL_BUTTON_LEFT) || input.IsMouseButtonReleased(SDL_BUTTON_LEFT)))
+        MoveGridPress(point, kDragThreshold);
     const auto offsetBefore = mMapOffset;
     const float zoomBefore = mMapZoom;
     if (IsFactoryPointer(point) && input.GetMouseWheel() != 0) ZoomFactory(mMapZoom * std::pow(1.15f, input.GetMouseWheel()), point);
@@ -124,10 +120,7 @@ void WorkshopScene::UpdateFactoryInput() {
         return;
     }
     if (mLeftPending && input.IsMouseButtonReleased(SDL_BUTTON_LEFT)) {
-        const int index = FactoryCellAt(point);
-        const bool click = !mLeftPanning && mPressTool == mTool && index >= 0 && index == mPressCell;
-        mLeftPending = mLeftPanning = false; mPressCell = -1;
-        if (click) HandleGridClick(index);
+        EndGridPress(point);
     } else if (mLeftPending && !input.IsMouseButtonDown(SDL_BUTTON_LEFT)) {
         // 焦点丢失导致 InputHandler 重置时取消悬而未决的点击，不在回到窗口后补做。
         mLeftPending = mLeftPanning = false; mPressCell = -1;
@@ -143,7 +136,7 @@ std::string WorkshopScene::WireHint(int index) const {
     const int port = mTool == Tool::WireB ? 1 : 0;
     if (World().CanConnect(mWireSource, index, port)) {
         const auto& target = World().Cells()[index];
-        return "目标 " + Workshop::PortLabel(target, port) + (port == 1 && Workshop::HasSelectionInput(target.type) ? "：关选1，开选2" : "；点击接入，Shift 连续接");
+        return "目标 " + Workshop::PortLabel(target, port) + (port == 1 && Workshop::HasSelectionInput(target.type) ? "：关选1，开选2" : "；点击接入");
     }
     const auto type = World().Cells()[index].type;
     if (!Workshop::HasSignalInput(type, port)) return "此设备没有该信号口；生产机需从配电箱接电";
@@ -160,18 +153,25 @@ void WorkshopScene::DrawInteraction(Graphics* g) {
     const auto color = removing ? kRemoveColor : power ? glm::vec4(111, 87, 32, 255) : wiring ? SignalWireColor(mTool == Tool::WireB ? 1 : 0, false) : glm::vec4(45, 91, 63, 255);
     g->FillRect(kGridX, 128, kViewW, 34, color);
     Label(std::string(ToolName()) + (mTool == Tool::Inspect ? "模式" : "中"), 27, 135, 19);
-    const std::string instruction = removing ? "点一台后退出 · Shift 连拆 · Esc / 右键取消"
+    std::string instruction = removing ? "点一台后退出 · Shift 连拆 · Esc / 右键取消"
         : wiring ? (mWireSource < 0 ? "A蓝实线 · B橙虚线；先点来源，再点目标" : "来源已选好，请点目标 · Shift 连续接线 · Esc 取消")
         : mTool == Tool::Build ? std::string(Workshop::Describe(mBuildType).name) + " · R 旋转指向的机器 / 空地预览 · Esc 结束"
         : "R 旋转 · 单击选择 / 双击配置 · 按住左键拖图";
+    if (power) instruction = "点总站接配电箱，再从配电箱接机器";
+    if (TouchControls()) {
+        if (removing) instruction = "点机器拆除，再点拆除退出";
+        else if (wiring) instruction = mWireSource < 0 ? "先点来源，再点目标" : "点目标接线，点查看结束";
+        else if (mTool == Tool::Build) instruction = "点空地建造，点机器选中";
+        else if (!power) instruction = "轻点选择 · 单指拖图 · 双指缩放";
+    }
     const auto signalHint = PausedSignalHint();
     const auto selectedType = mSelected >= 0 ? World().Cells()[mSelected].type : Workshop::Machine::Empty;
     const bool signalView = wiring || (mTool == Tool::Inspect && (Workshop::IsLogic(selectedType)
         || Workshop::HasSignalInput(selectedType, 0) || Workshop::HasSignalInput(selectedType, 1)));
     const bool showSignalPause = signalView && !signalHint.empty();
     // 右侧留给总站和接电按钮；暂停说明与接线步骤在左侧分两行，不能相互遮盖。
-    g->PushClipRect(130, 129, 440, 33);
-    Label(mTool == Tool::Power ? "总站 → 配电箱 → 机器；Esc 结束接电" : instruction, 132, showSignalPause ? 130 : 138, showSignalPause ? 12 : 14);
+    g->PushClipRect(130, 129, mTouchActionButton->IsEnabled() ? 315 : 440, 33);
+    Label(instruction, 132, showSignalPause ? 130 : 138, showSignalPause ? 12 : 14);
     if (showSignalPause) Label(signalHint, 132, 147, 11, glm::vec4(255, 228, 142, 255));
     g->PopClipRect();
     if (mTool == Tool::Inspect || removing || wiring || power) {
@@ -184,8 +184,9 @@ void WorkshopScene::DrawInteraction(Graphics* g) {
     }
     // 供电线先绘制，鼠标说明最后盖上，避免跨格线路压住操作提示。
     DrawPowerNetwork(g);
+    if (mTouchActionButton->IsEnabled()) mTouchActionButton->Draw(g);
     if (mUIManager.GetTopActiveMessageBox()) return;
-    const auto mouse = GameAPP::GetInstance().GetInputHandler().GetMousePosition();
+    const auto mouse = WorkshopPointer();
     const bool panning = mMapDragging || mLeftPanning;
     const int hover = HoveredMachine();
     g->PushClipRect(static_cast<int>(kGridX), static_cast<int>(kGridY), static_cast<int>(kViewW), static_cast<int>(kViewH));
@@ -210,18 +211,18 @@ void WorkshopScene::DrawInteraction(Graphics* g) {
             }
         }
     }
-    if (wiring && mWireSource >= 0 && !panning) {
+    if (wiring && mWireSource >= 0 && !panning && (!TouchControls() || IsFactoryPointer(mouse))) {
         const auto source = CellScreenCenter(mWireSource / Workshop::MaxColumns, mWireSource % Workshop::MaxColumns);
         DrawSignalWire(g, source, mouse, mTool == Tool::WireB ? 1 : 0, World().Cells()[mWireSource].signal);
         g->FillCircle(source.x, source.y, 5, glm::vec4(241, 221, 255, 255));
     }
-    if (power && mWireSource != -1 && !panning) {
+    if (power && mWireSource != -1 && !panning && (!TouchControls() || IsFactoryPointer(mouse))) {
         const auto source = mWireSource == Workshop::MainPowerSource ? mPowerSourceButton->GetCenter()
             : CellScreenCenter(mWireSource / Workshop::MaxColumns, mWireSource % Workshop::MaxColumns) + Vector(0, 23 * mMapZoom);
         g->DrawLine(source.x, source.y, mouse.x, mouse.y, glm::vec4(255, 218, 87, 255));
     }
     g->PopClipRect();
-    if (!IsFactoryPointer(mouse)) return;
+    if (TouchControls() || !IsFactoryPointer(mouse)) return;
     std::string title, detail;
     auto badgeColor = color;
     if (panning) { title = "拖动地图"; detail = "松手结束，本次不会施工"; badgeColor = glm::vec4(43, 65, 78, 245); }

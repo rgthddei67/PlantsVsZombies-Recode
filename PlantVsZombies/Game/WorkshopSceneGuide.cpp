@@ -161,7 +161,7 @@ Lesson Explain(int topic, bool circuits) {
         break;
     case M::PowerBox:
         lesson.purpose = "把总站的电送给一组机器，统一开关并分配优先级。";
-        lesson.steps = {"1. 点地图上方总站，再点配电箱，接通主电源。", "2. 点接电[P]、点配电箱，再逐个点加工机器。", "3. 双击箱子，可手动开关，或切换普通／优先。"};
+        lesson.steps = {"1. 点地图上方总站，再点配电箱，接通主电源。", "2. 点接电、点配电箱，再逐个点加工机器。", "3. 双击箱子，可手动开关，或切换普通／优先。"};
         lesson.tip = circuits ? "蓝A控制整箱通断；橙B低=普通、高=优先；同级按需求比例分电。"
             : "每台机器只接一个箱，箱子不能串接；交叉的电线不会相连。";
         lesson.example = "黄色线供电；物流仍需相邻设备，不能靠电线送货";
@@ -202,7 +202,7 @@ Lesson Explain(int topic, bool circuits) {
     }
     case M::Belt:
         lesson.purpose = "把物料沿箭头送给相邻格里的接收设备。";
-        lesson.steps = {"1. 放在产出机器与接收设备之间，不留空格。", "2. 指向运输带按 R 旋转，箭头就是出料方向。", "3. 转弯也要逐格相连；到前线前需经过装填口。"};
+        lesson.steps = {"1. 放在产出机器与接收设备之间，不留空格。", "2. 选中运输带，点旋转按钮；箭头指向出料格。", "3. 转弯也要逐格相连；到前线前需经过装填口。"};
         lesson.tip = "运输带不隔空送货；它和远程控制用的电线是两回事。";
         lesson.example = "物料走实线箭头，相邻设备才能收货";
         Chain(lesson, {Topic(M::Grower), topic, Topic(M::Feeder), PlantTopic(PlantType::PLANT_PEASHOOTER)});
@@ -231,7 +231,7 @@ Lesson Explain(int topic, bool circuits) {
         if (!circuits) lesson.steps[1] = "2. 保持普通模式与混合筛选：轮流分配，堵住换路。";
         lesson.tip = circuits ? "严格模式：B关只走前方，开只走右侧，堵住不换路；A可停机。"
             : "严格模式只送手动选中的出口，堵住时等待；打开配置即可切换。";
-        lesson.example = "箭头朝右：正前方在右，右侧出口在下；R 旋转后一起转";
+        lesson.example = "箭头朝右：正前方在右，右侧出口在下；旋转后一起转";
         lesson.nodes = {{Topic(M::Grower), Vector(355, 365), {}}, {topic, Vector(625, 365), {}},
             {Topic(M::Feeder), Vector(915, 365), {}}, {Topic(M::Store), Vector(625, 461), {}}};
         lesson.edges = {{0, 1}, {1, 2, false, "正前方"}, {1, 3, false, "右侧"}};
@@ -524,7 +524,7 @@ void WorkshopScene::DrawGuide(Graphics* g) {
     picture(topic, 288, 144, 100);
     Label(lesson.purpose, 408, 137, 17);
     for (int i = 0; i < 3; ++i) Label(lesson.steps[i], 408, 175 + i * 29.0f, 16);
-    if (topic == 0) Label("操作：B 图册 · R 旋转 · Esc 取消 · 长按左键拖图 · 滚轮缩放", 280, 261, 13);
+    if (topic == 0) Label(TouchControls() ? "轻点选中 · 双击配置 · 单指拖图 · 双指捏合缩放" : "操作：B 图册 · R 旋转 · Esc 取消 · 长按左键拖图 · 滚轮缩放", 280, 261, 13);
     if (topic != Workshop::PowerGuide) Label(lesson.tip, 280, 282, 14, kGreen);
     g->FillRect(276, 312, 750, 192, glm::vec4(220, 224, 184, 255));
     Label(lesson.example, 291, 319, 16, kGreen);

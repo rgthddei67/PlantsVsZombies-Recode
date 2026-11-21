@@ -53,6 +53,10 @@ private:
     bool mMapDragging = false;
     bool mLeftPending = false, mLeftPanning = false, mSuppressGridUntilRelease = false;
     Vector mLeftStart, mLeftOffset;
+    struct Finger { SDL_FingerID id; Vector point; };
+    std::vector<Finger> mMapFingers;
+    bool mContinuousTouch = false;
+    std::shared_ptr<Button> mTouchActionButton;
     int mPressCell = -1;
     Tool mPressTool = Tool::Inspect;
     int mLastMachineClick = -1;
@@ -126,7 +130,8 @@ private:
     void CreateControls();
     std::shared_ptr<Button> MakeButton(const std::string& text, float x, float y, float w,
         std::function<void()> callback, float h = 30, int font = 16);
-    void HandleGridClick(int index);
+    void HandleGridClick(int index, Vector point);
+    void HandleFrontClick(int cell);
     void ConfirmReset();
     void ShowHelp();
     void OpenPractice(int lesson = 0);
@@ -217,17 +222,25 @@ private:
     void DrawItemIcon(Graphics* g, Workshop::Ammo item, float x, float y, float size);
     void UpdateUpgradeControls();
     void FitFactory();
-    void ZoomFactory(float zoom, Vector anchor);
+    void ZoomFactory(float zoom, Vector anchor, Vector translation = {});
     void ClampFactoryCamera();
     Vector FactoryPoint(Vector screen) const;
     int FactoryCellAt(Vector screen) const;
     void UpdateFactoryInput();
+    void RefreshTouchViewport();
+    bool UpdateViewportTouch();
+    void BeginGridPress(Vector point);
+    void MoveGridPress(Vector point, float threshold);
+    void EndGridPress(Vector point);
+    bool TouchControls() const;
+    bool ContinuousTool() const;
+    Vector WorkshopPointer() const;
     bool IsFactoryPointer(Vector point) const;
     int HoveredMachine() const;
     void SelectTool(Tool tool);
     void CancelTool();
     void CancelMapGesture();
-    void RotatePointedMachine();
+    void RotateMachine(int target);
     const char* ToolName() const;
     std::string WireHint(int index) const;
     void DrawInteraction(Graphics* g);

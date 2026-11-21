@@ -4487,6 +4487,30 @@ bool TestDriver::ExecuteCurrent() {
 		return true;
 	}
 
+	// 同组触点在同一次 poll 消费，覆盖两帧之间完成的轻点、折返和捏合。
+	if (op == "touch") {
+		auto& app = GameAPP::GetInstance();
+		auto* window = app.GetWindow();
+		int width = 0, height = 0;
+		SDL_GetWindowSizeInPixels(window, &width, &height);
+		if (width <= 0 || height <= 0 || !cmd.at("events").is_array()) { Fail("touch: 无效窗口或触点列表"); return false; }
+		const auto offset = app.GetGraphics().GetLetterboxOffset();
+		const float scale = app.GetGraphics().GetLetterboxScale();
+		for (const auto& touch : cmd.at("events")) {
+			const auto action = touch.at("action").get<std::string>();
+			SDL_Event ev{};
+			if (action == "down") ev.type = SDL_FINGERDOWN;
+			else if (action == "move") ev.type = SDL_FINGERMOTION;
+			else if (action == "up") ev.type = SDL_FINGERUP;
+			else { Fail("touch: 未知触点动作"); return false; }
+			ev.tfinger.windowID = SDL_GetWindowID(window);
+			ev.tfinger.touchId = 1; ev.tfinger.fingerId = touch.value("id", 1);
+			ev.tfinger.x = (touch.at("x").get<float>() * scale + offset.x) / width;
+			ev.tfinger.y = (touch.at("y").get<float>() * scale + offset.y) / height;
+			SDL_PushEvent(&ev);
+		}
+		return true;
+	}
 	if (op == "mouse_wheel") {
 		SDL_Event wheel{}; wheel.type = SDL_MOUSEWHEEL;
 		wheel.wheel.y = cmd.value("value", 0); SDL_PushEvent(&wheel); return true;

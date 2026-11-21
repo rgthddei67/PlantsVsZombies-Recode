@@ -1,5 +1,5 @@
 #include "InputHandler.h"
-#include <iostream>
+#include <algorithm>
 #include "../Graphics.h"
 
 InputHandler::InputHandler(Graphics* graphics)
@@ -17,10 +17,62 @@ void InputHandler::ResetInput()
 	}
 	m_mouseDelta = Vector(0, 0);
 	m_mouseWheel = 0;
-#if defined(__ANDROID__)
-	mTouchActive = mNextTouchRight = mPrimaryTouchRight = false;
+	mFingers.clear();
+	mTouchPressPoint.reset();
+	mViewportEvents.clear();
+	mViewportCaptured = mNextTouchRight = mPrimaryTouchRight = false;
 	for (bool& pending : mTouchReleasePending) pending = false;
-#endif
+}
+
+void InputHandler::SetTouchViewport(std::optional<SDL_FRect> viewport)
+{
+	mTouchViewport = viewport;
+	if (!viewport || viewport->w == 0) mViewportEvents.clear();
+}
+
+void InputHandler::ProcessTouch(const SDL_TouchFingerEvent& touch)
+{
+	SDL_Window* window = SDL_GetWindowFromID(touch.windowID);
+	int width = 0, height = 0;
+	if (window) SDL_GetWindowSizeInPixels(window, &width, &height);
+	if (width <= 0 || height <= 0) return;
+	const auto logical = mGraphics->ScreenToLogical(touch.x * width, touch.y * height);
+	const Vector point(logical.x, logical.y);
+	const bool first = mFingers.empty() && touch.type == SDL_FINGERDOWN;
+	auto found = std::find(mFingers.begin(), mFingers.end(), touch.fingerId);
+	if (touch.type == SDL_FINGERDOWN) {
+		if (found != mFingers.end()) return;
+		mFingers.push_back(touch.fingerId);
+	} else if (found == mFingers.end()) return;
+	if (first) {
+		mTouchControls = true;
+		mPrimaryFinger = touch.fingerId;
+		mPrimaryTouchRight = mNextTouchRight;
+		mNextTouchRight = false;
+		const SDL_FPoint position{point.x, point.y};
+		mViewportCaptured = !mPrimaryTouchRight && mTouchViewport && SDL_PointInFRect(&position, &*mTouchViewport);
+	}
+	if (mViewportCaptured) {
+		// 从地图滑到按钮、松开其中一指都不移交给鼠标路径。
+		if (touch.fingerId == mPrimaryFinger) m_mousePosition = point;
+		if (mTouchViewport && mTouchViewport->w > 0)
+			mViewportEvents.push_back({touch.type, touch.fingerId, point, first});
+	} else if (touch.fingerId == mPrimaryFinger) {
+		m_mousePosition = point;
+		const int button = mPrimaryTouchRight ? SDL_BUTTON_RIGHT - 1 : 0;
+		if (touch.type == SDL_FINGERDOWN) {
+			mTouchPressPoint = point;
+			m_mouseButtons[button] = KeyState::PRESSED;
+		}
+		if (touch.type == SDL_FINGERUP) {
+			if (m_mouseButtons[button] == KeyState::PRESSED) mTouchReleasePending[button] = true;
+			else m_mouseButtons[button] = KeyState::RELEASED;
+		}
+	}
+	if (touch.type == SDL_FINGERUP) {
+		mFingers.erase(found);
+		if (mFingers.empty()) mViewportCaptured = false;
+	}
 }
 
 /** 将 SDL 输入归一化为逻辑画布坐标与单步边沿，Android 工具栏选择下一次触摸的按键。 */
@@ -48,33 +100,19 @@ void InputHandler::ProcessEvent(SDL_Event* event)
 	// SDL Android 的返回键以 AC_BACK 报告，复用现有暂停菜单的 Escape 契约。
 	if ((event->type == SDL_KEYDOWN || event->type == SDL_KEYUP)
 		&& event->key.keysym.sym == SDLK_AC_BACK) event->key.keysym.sym = SDLK_ESCAPE;
+#endif
 	if (event->type == SDL_FINGERDOWN || event->type == SDL_FINGERMOTION || event->type == SDL_FINGERUP) {
-		const auto& touch = event->tfinger;
-		if (event->type == SDL_FINGERDOWN && !mTouchActive) {
-			mTouchActive = true;
-			mPrimaryFinger = touch.fingerId;
-			mPrimaryTouchRight = mNextTouchRight;
-			mNextTouchRight = false;
-		}
-		if (mTouchActive && touch.fingerId == mPrimaryFinger) {
-			SDL_Window* window = SDL_GetWindowFromID(touch.windowID);
-			int width = 0, height = 0;
-			if (window) SDL_GL_GetDrawableSize(window, &width, &height);
-			if (width > 0 && height > 0) {
-				const auto point = mGraphics->ScreenToLogical(touch.x * width, touch.y * height);
-				m_mousePosition = Vector(point.x, point.y);
-				const int button = mPrimaryTouchRight ? SDL_BUTTON_RIGHT - 1 : 0;
-				if (event->type == SDL_FINGERDOWN) m_mouseButtons[button] = KeyState::PRESSED;
-				if (event->type == SDL_FINGERUP) {
-					// 同一轮 poll 内完成的短触也必须让按下和释放各被一个逻辑步看到。
-					if (m_mouseButtons[button] == KeyState::PRESSED) mTouchReleasePending[button] = true;
-					else m_mouseButtons[button] = KeyState::RELEASED;
-				}
-			}
-			if (event->type == SDL_FINGERUP) mTouchActive = false;
-		}
+#if !defined(__ANDROID__)
+		if (!mTouchViewport && mFingers.empty()) return;
+#endif
+		if (event->tfinger.touchId != SDL_MOUSE_TOUCHID) ProcessTouch(event->tfinger);
 		return;
 	}
+#if !defined(__ANDROID__)
+	// 桌面触屏在工坊也使用原始触点；过滤 SDL 为同一触摸合成的鼠标副本。
+	if (mTouchViewport && ((event->type == SDL_MOUSEMOTION && event->motion.which == SDL_TOUCH_MOUSEID)
+		|| ((event->type == SDL_MOUSEBUTTONDOWN || event->type == SDL_MOUSEBUTTONUP) && event->button.which == SDL_TOUCH_MOUSEID))) return;
+	if (event->type == SDL_MOUSEBUTTONDOWN && event->button.which != SDL_TOUCH_MOUSEID) mTouchControls = false;
 #endif
 	if (event->type == SDL_MOUSEBUTTONDOWN || event->type == SDL_MOUSEBUTTONUP) {
 		const auto point = mGraphics->ScreenToLogical(
@@ -142,6 +180,8 @@ void InputHandler::ProcessEvent(SDL_Event* event)
 
 void InputHandler::Update()
 {
+	mTouchPressPoint.reset();
+	mViewportEvents.clear();
 	m_mouseWheel = 0;
 	Vector prevMousePos = m_mousePosition;
 
@@ -168,12 +208,10 @@ void InputHandler::Update()
 	{
 		if (m_mouseButtons[i] == KeyState::PRESSED) {
 			m_mouseButtons[i] = KeyState::DOWN;
-#if defined(__ANDROID__)
 			if (mTouchReleasePending[i]) {
 				mTouchReleasePending[i] = false;
 				m_mouseButtons[i] = KeyState::RELEASED;
 			}
-#endif
 		}
 		else if (m_mouseButtons[i] == KeyState::RELEASED) {
 			m_mouseButtons[i] = KeyState::UP;
@@ -210,7 +248,7 @@ bool InputHandler::IsKeyReleased(SDL_Keycode keyCode) const
 Vector InputHandler::GetMousePosition() const
 {
 	// m_mousePosition 已是逻辑坐标（letterbox 逆变换在 ProcessEvent 入口完成）。
-	return m_mousePosition;
+	return mTouchPressPoint.value_or(m_mousePosition);
 }
 
 Vector InputHandler::GetMouseWorldPosition() const {

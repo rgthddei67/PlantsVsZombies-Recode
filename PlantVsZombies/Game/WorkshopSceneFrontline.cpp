@@ -62,7 +62,7 @@ void WorkshopScene::SelectFrontPlant(PlantType type) {
     const auto* definition = Workshop::FindPlant(type);
     if (!definition || !Workshop::PlantUnlocked(World(), *definition)) return;
     CancelTool(); mFrontTool = FrontTool::Plant; mFrontBuildType = type;
-    mNotice = std::string("选择格子种植") + definition->name + "；Esc / 右键取消。";
+    mNotice = std::string("选择格子种植") + definition->name + "。";
 }
 
 void WorkshopScene::ClearFrontPreview() {
@@ -74,7 +74,7 @@ void WorkshopScene::ClearFrontPreview() {
 void WorkshopScene::UpdateFrontPreview(Graphics* g) {
     if (!mFrontView || mLoadFailed || mFrontTool != FrontTool::Plant || mLeftPanning
         || mUIManager.GetTopActiveMessageBox()) { ClearFrontPreview(); return; }
-    const auto mouse = GameAPP::GetInstance().GetInputHandler().GetMousePosition();
+    const auto mouse = WorkshopPointer();
     // 工具栏和底部说明不遮一株手持植物；移回草坪时仍保留所选工具。
     if (mouse.x < 207 || mouse.x >= SCENE_WIDTH || mouse.y < 88 || mouse.y >= 575) {
         ClearFrontPreview(); return;
@@ -97,33 +97,30 @@ void WorkshopScene::UpdateFrontInput() {
     auto& input = GameAPP::GetInstance().GetInputHandler();
     const auto point = input.GetMousePosition();
     if (input.IsMouseButtonPressed(SDL_BUTTON_LEFT) && FrontCellAt(point) >= 0) {
-        mLeftPending = true; mLeftPanning = false; mLeftStart = point;
-        mPressCell = FrontCellAt(point); mFrontPressTool = mFrontTool;
+        BeginGridPress(point);
     }
     if (!mLeftPending) return;
-    const auto delta = point - mLeftStart;
-    if (delta.x * delta.x + delta.y * delta.y >= 64) mLeftPanning = true;
-    if (input.IsMouseButtonReleased(SDL_BUTTON_LEFT)) {
-        const int cell = FrontCellAt(point);
-        const bool click = !mLeftPanning && cell == mPressCell && cell >= 0 && mFrontTool == mFrontPressTool;
-        CancelMapGesture();
-        if (!click) return;
-        const int row = cell / Workshop::FrontColumns, col = cell % Workshop::FrontColumns;
-        if (mFrontTool == FrontTool::Plant) {
-            const auto* definition = Workshop::FindPlant(mFrontBuildType);
-            const auto reason = mBoard->WorkshopPlantPlacementReason(mFrontBuildType, row, col);
-            if (reason.empty() && Act("plant", row, definition->key, col)) {
-                if (auto* plant = mBoard->GetNormalPlantAt(row, col)) mSelectedShooter = plant->mPlantID;
-            } else mNotice = reason;
-        } else if (mFrontTool == FrontTool::Remove) {
-            if (Act("remove_plant", row, "", col)) {
-                if (!input.IsKeyDown(SDLK_LSHIFT) && !input.IsKeyDown(SDLK_RSHIFT)) CancelTool();
-                mNotice = "植物已铲除，不返还阳光；Shift 可连续铲除。";
-            }
-        } else if (auto* plant = mBoard->GetNormalPlantAt(row, col)) mSelectedShooter = plant->mPlantID;
-        else mSelectedShooter = -1;
-        UpdateUpgradeControls();
-    } else if (!input.IsMouseButtonDown(SDL_BUTTON_LEFT)) CancelMapGesture();
+    MoveGridPress(point, 8);
+    if (input.IsMouseButtonReleased(SDL_BUTTON_LEFT)) EndGridPress(point);
+    else if (!input.IsMouseButtonDown(SDL_BUTTON_LEFT)) CancelMapGesture();
+}
+
+void WorkshopScene::HandleFrontClick(int cell) {
+    const int row = cell / Workshop::FrontColumns, col = cell % Workshop::FrontColumns;
+    if (mFrontTool == FrontTool::Plant) {
+        const auto* definition = Workshop::FindPlant(mFrontBuildType);
+        const auto reason = mBoard->WorkshopPlantPlacementReason(mFrontBuildType, row, col);
+        if (reason.empty() && Act("plant", row, definition->key, col)) {
+            if (auto* plant = mBoard->GetNormalPlantAt(row, col)) mSelectedShooter = plant->mPlantID;
+        } else mNotice = reason;
+    } else if (mFrontTool == FrontTool::Remove) {
+        if (Act("remove_plant", row, "", col)) {
+            if (!ContinuousTool()) CancelTool();
+            mNotice = "植物已铲除，不返还阳光。";
+        }
+    } else if (auto* plant = mBoard->GetNormalPlantAt(row, col)) mSelectedShooter = plant->mPlantID;
+    else mSelectedShooter = -1;
+    UpdateUpgradeControls();
 }
 
 void WorkshopScene::OpenPlantCatalog() {
@@ -283,9 +280,10 @@ void WorkshopScene::DrawAmmoQuotas(Graphics* g, int row) {
 
 void WorkshopScene::DrawFrontOverlay(Graphics* g) {
     if (!mFrontView || mLoadFailed || mUIManager.GetTopActiveMessageBox()) return;
-    const auto mouse = GameAPP::GetInstance().GetInputHandler().GetMousePosition();
+    const auto mouse = WorkshopPointer();
     const int cell = FrontCellAt(mouse);
     const auto* selected = SelectedFrontPlant();
+    if (mTouchActionButton->IsEnabled()) mTouchActionButton->Draw(g);
     if (mFrontTool == FrontTool::Remove) {
         for (int row = 0; row < Workshop::Rows; ++row) for (int col = 0; col < Workshop::FrontColumns; ++col) {
             const auto center = mBoard->GetCellCenterPosition(row, col);
@@ -312,12 +310,13 @@ void WorkshopScene::DrawFrontOverlay(Graphics* g) {
             g->FillRect(x, y, 305, 31, color); FrontText("铲除植物 · 不返还阳光", x + 9, y + 7, 15, glm::vec4(255, 247, 217, 255));
         }
     }
-    std::string status = mFrontTool == FrontTool::Remove ? "铲除中 · 点一株后退出，Shift 连铲 · Esc / 右键取消"
-        : mFrontTool == FrontTool::Plant ? std::string("种植中：") + Workshop::FindPlant(mFrontBuildType)->name + " · 选格放置 · Esc / 右键取消"
-        : "B 打开植物图册 · 点植物查看升级与能力 · 左侧按钮配置本路弹药";
+    const char* cancel = TouchControls() ? " · 点取消收起" : " · Esc / 右键取消";
+    std::string status = mFrontTool == FrontTool::Remove ? (TouchControls() ? "点植物铲除 · 再点铲除收起" : "铲除中 · 点一株后退出，Shift 连铲 · Esc / 右键取消")
+        : mFrontTool == FrontTool::Plant ? std::string("种植中：") + Workshop::FindPlant(mFrontBuildType)->name + " · 选格放置" + cancel
+        : "打开植物图册 · 点植物查看升级与能力 · 左侧按钮配置本路弹药";
     if (mFrontTool == FrontTool::Plant && cell >= 0) {
         const auto reason = mBoard->WorkshopPlantPlacementReason(mFrontBuildType, cell / Workshop::FrontColumns, cell % Workshop::FrontColumns);
-        if (!reason.empty()) status = reason + " · Esc / 右键取消";
+        if (!reason.empty()) status = reason + cancel;
     }
     if (mFrontTool == FrontTool::Inspect && World().ChallengeRules().mechanisms > 0)
         status = std::string("本波委托：") + World().ChallengeRules().name + " · 全部效果见戴夫委托详情";

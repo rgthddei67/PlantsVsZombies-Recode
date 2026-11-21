@@ -217,7 +217,7 @@ void WorkshopScene::DrawCatalog(Graphics* g) {
         mMachineGuideButtons[i]->Draw(g);
         if (hover && mCatalogNotice.empty()) detail = info.description;
     }
-    Label(detail.empty() ? "选择后返回地图，可连续放置；R 旋转指向的机器 / 空地预览，Esc 取消。" : detail, 75, 532, 15,
+    Label(detail.empty() ? "选好机器后，连续点空地建造。点「查看」结束建造。" : detail, 75, 532, 15,
         mCatalogNotice.empty() ? kCatalogInk : kCatalogRed);
     DrawTooltip(g);
 }
@@ -242,15 +242,15 @@ void WorkshopScene::DrawQuickBuild(Graphics* g) {
 
 int WorkshopScene::BuildPreviewIndex() const {
     return !mFrontView && !mMapDragging && !mLeftPanning && !mUIManager.GetTopActiveMessageBox() && mTool == Tool::Build
-        ? FactoryCellAt(GameAPP::GetInstance().GetInputHandler().GetMousePosition()) : -1;
+        ? FactoryCellAt(WorkshopPointer()) : -1;
 }
 std::string WorkshopScene::BuildPreviewReason(int index) const {
-    if (index < 0) return "把机器移到空格上，点击放置";
+    if (index < 0) return "点空地放置机器";
     if (World().State() == Workshop::Phase::Dead) return "基地失守，暂时不能施工";
-    if (World().Cells()[index].type != Workshop::Machine::Empty) return "此格已有机器 · R 可直接旋转它";
+    if (World().Cells()[index].type != Workshop::Machine::Empty) return "此格已有机器 · 点选可配置";
     if (!World().Unlocked(mBuildType)) return "该机器尚未解锁";
     if (World().Energy() < World().BuildCost(mBuildType)) return "阳光不足，放置不会扣费";
     if (Workshop::RatedPower(mBuildType) > 0) return std::format("放置后需接配电箱 · 额定 {:.0f} 电力 · 总负载预估 {:.0f}% 产速",
         Workshop::RatedPower(mBuildType), World().PowerAfterBuild(mBuildType).speed * 100);
-    return "可放置 · 点击后扣费 · Esc / 右键取消";
+    return "可放置 · 点击后扣费";
 }
