@@ -216,19 +216,22 @@ std::string GameInfoSaver::GetWorkshopSavePath()
 	return FileManager::CombinePath(GetSaveRoot(), "workshop.json");
 }
 
-bool GameInfoSaver::HasSeenRendererNotice()
+std::optional<std::string> GameInfoSaver::LoadRendererNoticeResult()
 {
 	const std::string path = GameAPP::mAutoTestMode
 		? FileManager::CombinePath(GetRendererNoticeRoot(), kRendererNoticeFile)
 		: GetSaveFileForRead(kRendererNoticeFile);
-	return FileManager::FileExists(path);
+	std::string result = FileManager::LoadFileAsString(path);
+	if (result.empty()) return std::nullopt;
+	if (result == "seen\n") return std::string{};
+	return result;
 }
 
-void GameInfoSaver::MarkRendererNoticeSeen()
+void GameInfoSaver::SaveRendererNoticeResult(const std::string& result)
 {
 	const auto& root = GetRendererNoticeRoot();
 	FileManager::CreateDirectory(root);
-	FileManager::SaveFile(FileManager::CombinePath(root, kRendererNoticeFile), "seen\n");
+	FileManager::SaveFile(FileManager::CombinePath(root, kRendererNoticeFile), result);
 }
 
 bool GameInfoSaver::CaptureWorkshopFrontline(Board* board, nlohmann::json& document)

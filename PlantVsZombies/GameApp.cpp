@@ -331,7 +331,7 @@ bool GameAPP::CreateWindowAndRenderer()
 	return true;
 }
 
-std::string GameAPP::DescribeActiveRenderer() const
+std::string GameAPP::DescribeActiveRenderer(std::string& result) const
 {
 	if (m_vulkanCtx) {
 		const uint32_t version = m_vulkanCtx->ApiVersion();
@@ -340,6 +340,9 @@ std::string GameAPP::DescribeActiveRenderer() const
 		const bool gpuInstancing = m_graphics->IsInstancePathEnabled();
 		VkPhysicalDeviceProperties device{};
 		vkGetPhysicalDeviceProperties(m_vulkanCtx->PhysicalDevice(), &device);
+		result = nlohmann::json::array({"vulkan", version, device.deviceName,
+			dynamicRendering, synchronization2, gpuInstancing})
+			.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
 		std::string message = "当前渲染器：Vulkan " + std::to_string(VK_VERSION_MAJOR(version))
 			+ "." + std::to_string(VK_VERSION_MINOR(version))
 			+ "." + std::to_string(VK_VERSION_PATCH(version))
@@ -354,18 +357,22 @@ std::string GameAPP::DescribeActiveRenderer() const
 	}
 
 	const auto& renderer = *m_openGLRenderer;
+	const bool ssboBatch = renderer.SupportsSsboBatch();
+	const bool vulkanFallback = !m_vulkanStartupError.empty();
+	result = nlohmann::json::array({"opengl", renderer.Version(), renderer.RendererName(),
+		ssboBatch, vulkanFallback}).dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
 	std::string message = "当前渲染器：";
 	if (!renderer.Version().starts_with("OpenGL"))
 		message += "OpenGL ";
 	message += renderer.Version();
 	message += "\n显卡：" + renderer.RendererName()
-		+ "\n批处理：" + (renderer.SupportsSsboBatch()
+		+ "\n批处理：" + (ssboBatch
 			? "GPU 矩阵加速（SSBO）" : "CPU 兼容模式（SSBO 未启用）")
 		+ "\n未启用：GPU 动画实例化、并行绘制录制";
 #if defined(__ANDROID__)
 	message += "\n安卓版默认使用 OpenGL ES。";
 #else
-	if (m_vulkanStartupError.empty()) {
+	if (!vulkanFallback) {
 		message += "\n启动参数指定了 OpenGL 兼容模式。";
 	}
 	else {
@@ -377,16 +384,28 @@ std::string GameAPP::DescribeActiveRenderer() const
 	return message;
 }
 
-void GameAPP::ShowFirstRunRendererNotice()
+void GameAPP::ShowRendererStartupNotice()
 {
 	if (mAutoTestMode && !TestDriver::GetInstance().RendererStartupNotice()) return;
-	if (GameInfoSaver::HasSeenRendererNotice()) return;
+
+	std::string result;
+	std::string message = DescribeActiveRenderer(result);
+	const auto previousResult = GameInfoSaver::LoadRendererNoticeResult();
+	if (previousResult) {
+		// 旧版只保存已读标记，用首次可取得的检测结果作为比较基准。
+		if (previousResult->empty()) {
+			GameInfoSaver::SaveRendererNoticeResult(result);
+			return;
+		}
+		if (*previousResult == result) return;
+		message.insert(0, "检测到渲染器配置有变化，可能与显卡驱动或软件更新有关。\n");
+	}
 
 	GameMessageBox::Builder(Vector(SCENE_WIDTH / 2.0f, SCENE_HEIGHT / 2.0f))
 		.Title("渲染器信息")
-		.Message(DescribeActiveRenderer())
+		.Message(message)
 		.Button("知道了", Vector(), Vector(150.0f, 50.0f), 22.0f,
-			[] { GameInfoSaver::MarkRendererNoticeSeen(); })
+			[result = std::move(result)] { GameInfoSaver::SaveRendererNoticeResult(result); })
 		.Show();
 }
 
@@ -586,7 +605,7 @@ int GameAPP::Run()
 	sceneManager.RegisterScene<ZombieAlmanacScene>("ZombieAlmanacScene");
 
 	sceneManager.SwitchTo("MainMenuScene");
-	ShowFirstRunRendererNotice();
+	ShowRendererStartupNotice();
 
 	DeltaTime::Reset();
 

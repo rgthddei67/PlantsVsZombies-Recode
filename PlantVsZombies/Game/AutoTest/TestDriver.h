@@ -82,7 +82,7 @@ public:
 	bool ColdStorageBonusSelection() const { return mColdStorageBonusSelection; }
 	/** 显式验收玩家入场提示；普通专项不被一次性提示打断。 */
 	bool AdventureEntryNotices() const { return mAdventureEntryNotices; }
-	/** 显式验收首次渲染器提示，普通脚本默认不弹窗。 */
+	/** 显式验收启动时的渲染器提示，普通脚本默认不弹窗。 */
 	bool RendererStartupNotice() const { return mRendererStartupNotice; }
 	/** 显式走工坊首次自动练习；普通交互专项沿用无自动练习的起点。 */
 	bool WorkshopTutorials() const { return mWorkshopTutorials; }

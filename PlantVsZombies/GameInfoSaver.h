@@ -2,6 +2,7 @@
 #ifndef _GAMEINFOSAVER_H
 #define _GAMEINFOSAVER_H
 #include "FileManager.h"
+#include <optional>
 #include <string>
 #include <unordered_set>
 #include <nlohmann/json.hpp>
@@ -13,9 +14,10 @@ class GameInfoSaver {
 public:
 	/** 工坊独立文件，禁止 AutoTest 访问真人根目录；测试由场景使用自身输出目录。 */
 	static std::string GetWorkshopSavePath();
-	/** 首次渲染器提示独立于玩家进度，AutoTest 只使用自己的输出目录。 */
-	static bool HasSeenRendererNotice();
-	static void MarkRendererNoticeSeen();
+	/** 读取已确认的渲染器检测结果。无记录返回 nullopt，旧版已读标记返回空字符串。 */
+	static std::optional<std::string> LoadRendererNoticeResult();
+	/** 独立于玩家进度保存检测结果。AutoTest 只访问自己的输出目录。 */
+	static void SaveRendererNoticeResult(const std::string& result);
 	/** 工坊在自己的文档中复用正式实体序列化；不接触玩家或冒险文件。 */
 	static bool CaptureWorkshopFrontline(Board* board, nlohmann::json& document);
 	static bool RestoreWorkshopFrontline(Board* board, const nlohmann::json& document);
