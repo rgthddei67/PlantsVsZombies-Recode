@@ -93,6 +93,7 @@ private:
     std::shared_ptr<GameMessageBox> mGuide;
     std::shared_ptr<Button> mCommissionsButton;
     std::shared_ptr<GameMessageBox> mCommissionsDialog;
+    std::uint64_t mDisplayedFirstOfferId = 0; // 同批报价一起刷新，用首条委托 ID 识别换批
     std::string mCommissionNotice;
     std::vector<int> mGuideTopics;
     int mGuidePage = 0, mGuideSeenWave = 0, mGuideUnlockWave = -1;

@@ -136,6 +136,15 @@ void TestWorkshopPower() {
     // 两个同级支路先公平分配，再提升其中一条优先级；绝不凭格位抢电。
     w = Fixture();
     auto depleted = w->Save(); depleted["state"]["storedKwh"] = 0.; Load(*w, depleted);
+    auto efficient = depleted;
+    efficient["state"]["commissions"]["traits"][static_cast<int>(Trait::EternalDay)] = 1;
+    Load(*w, efficient);
+    Check(w->Build(25, Machine::Windmill, 0) && w->ConnectPower(MainPowerSource, 25), "6 kW wind generation");
+    const auto preview = w->PowerAfterBuild(Machine::Grower);
+    Check(w->Build(2, Machine::Grower, 0) && w->ConnectPower(StarterPowerBox, 2), "connect previewed grower");
+    Check(preview.demand == 6 && preview.speed == 1 && preview.supplied == w->Power().supplied
+        && preview.demand == w->Power().demand && preview.speed == w->MachineSpeed(2), "preview and dispatch apply the same efficiency");
+    Load(*w, depleted);
     for (int index : {25,26,27}) { Check(w->Build(index, Machine::Photovoltaic, 0) && w->ConnectPower(MainPowerSource, index), "PV generator connected"); }
     Check(w->Build(41, Machine::PowerBox, 0) && w->ConnectPower(MainPowerSource, 41), "second branch");
     Check(!w->ConnectPower(StarterPowerBox, 41) && !w->ConnectPower(MainPowerSource, 2), "no chained boxes or direct machine mains");
@@ -147,6 +156,10 @@ void TestWorkshopPower() {
     Check(std::abs(w->MachineSpeed(2) - .5625f) < .001f && w->MachineSpeed(2) == w->MachineSpeed(8), "12 over 16 squared shared fairly");
     w->SetPlan(StarterPowerBox, 1);
     Check(w->MachineSpeed(2) == 1 && std::abs(w->MachineSpeed(8) - .36f) < .001f, "priority gets 6 watts, normal shares remaining 6 of 10");
+    const auto priorityPreview = w->PowerAfterBuild(Machine::Grower);
+    Check(w->Build(22, Machine::Grower, 0) && w->ConnectPower(41, 22)
+        && std::abs(priorityPreview.speed - w->Power().speed) < .0001f, "normal-branch preview preserves priority dispatch");
+    w->Remove(22);
     w->SetMachineRunning(StarterPowerBox, false);
     Check(w->MachineSpeed(2) == 0 && w->MachineSpeed(8) == 1, "off branch frees all allocation");
     w->Remove(41); Check(w->Cells()[8].powerSource == -1 && w->MachineSpeed(8) == 0, "removing box disconnects its machines");

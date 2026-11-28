@@ -98,6 +98,21 @@
     {"op":"wait_frames","value":4},
     {"op":"assert_state","path":"workshop.cells.40.powerSource","equals":-1},
     {"op":"assert_state","path":"workshop.wireListSize","equals":0},
+    {"op":"workshop_snapshot","action":"load","name":"wired"},
+    {"op":"workshop","action":"start"},
+    {"op":"workshop","action":"view_factory"},
+    {"op":"workshop","action":"select_machine","index":23},
+    {"op":"click","target":"workshop_control","control":"wire_list","hold_frames":5},
+    {"op":"wait_frames","value":6},
+    {"op":"click","target":"workshop_control","control":"wire_row_1","hold_frames":5},
+    {"op":"wait_frames","value":6},
+    {"op":"wait_value","path":"workshop.cells.23.signal","equals":true,"timeout":5},
+    {"op":"assert_state","path":"workshop.wireTrace.port","equals":1},
+    {"op":"screenshot","name":"trace_on.png"},
+    {"op":"workshop","action":"configure","index":23},
+    {"op":"wait_value","path":"workshop.cells.23.signal","equals":false,"timeout":5},
+    {"op":"assert_state","path":"workshop.wireTrace.port","equals":1},
+    {"op":"screenshot","name":"trace_off.png"},
     {"op":"quit"}
   ]
 }

@@ -137,7 +137,7 @@ float World::MachinePower(int index) const {
 }
 
 /** 每拍先汇总真实负载，再按优先层级分配；同级同比分配，未使用电力立即供下一层。 */
-PowerNetwork World::Distribution(float seconds) const {
+PowerNetwork World::Distribution(float seconds, Machine preview) const {
     PowerNetwork result;
     for (const auto& c : mCells) {
         if (c.powerSource == MainPowerSource && c.manual) result.total.generation += UnitGeneration(c.type);
@@ -153,24 +153,28 @@ PowerNetwork World::Distribution(float seconds) const {
         const int box = mCells[i].powerSource;
         if (box >= 0) result.branches[box].demand += MachinePower(i);
     }
-    for (const auto& b : result.branches) result.total.demand += b.demand;
     // 电网效率词条和供电挑战作用于每份加工所需的电力，空载不会凭空发电。
     const float efficiency = mCommissions.Bonuses().power * ChallengeRules().power;
-    for (auto& b : result.branches) b.demand /= efficiency;
-    result.total.demand /= efficiency;
+    const float previewDemand = RatedPower(preview) / efficiency;
+    result.total.demand = previewDemand;
+    for (auto& b : result.branches) {
+        b.demand /= efficiency;
+        result.total.demand += b.demand;
+    }
     result.total.capacity = mLegacyAssault ? GridCapacities[mGridLevel - 1] * 6
         : static_cast<float>(std::min<double>(result.total.demand, result.total.generation + mStoredKwh * 3600 / seconds));
     float remaining = result.total.capacity, weighted = 0;
     for (bool priority : {true, false}) {
-        float demand = 0;
+        float demand = priority ? 0 : previewDemand;
         for (const auto& b : result.branches) if (b.priority == priority) demand += b.demand;
         const float supply = std::min(remaining, demand);
         remaining -= supply; result.total.supplied += supply;
         const float ratio = demand > 0 ? supply / demand : 1;
+        const float speed = ratio * ratio;
+        weighted += demand * speed;
         for (auto& b : result.branches) if (b.priority == priority && b.enabled) {
             b.allocated = b.demand * ratio;
-            b.speed = ratio * ratio;
-            weighted += b.demand * b.speed;
+            b.speed = speed;
         }
     }
     result.total.speed = result.total.demand > 0 ? weighted / result.total.demand : 1;
@@ -185,11 +189,7 @@ float World::MachineSpeed(int index) const {
 PowerInfo World::Power() const { return Distribution().total; }
 
 PowerInfo World::PowerAfterBuild(Machine type) const {
-    auto result = Power();
-    result.demand += RatedPower(type);
-    if (!mLegacyAssault && mStoredKwh > 0) { result.speed = 1; return result; }
-    const float ratio = result.demand > 0 ? std::min(1.0f, (mLegacyAssault ? result.capacity : result.generation) / result.demand) : 1;
-    result.speed = ratio * ratio; return result;
+    return Distribution(FactoryStep, type).total;
 }
 
 bool World::ItemUnlocked(int item) const {

@@ -167,6 +167,23 @@
     {"op":"wait_frames","value":4},
     {"op":"assert_state","path":"workshop.phaseName","equals":"planning"},
     {"op":"assert_state","path":"workshop.health","equals":3},
+    {"op":"workshop_snapshot","action":"load","name":"before_reactor"},
+    {"op":"workshop","action":"view_factory"},
+    {"op":"workshop","action":"remove","index":400,"expectedSuccess":false},
+    {"op":"workshop","action":"remove","index":-1,"expectedSuccess":false},
+    {"op":"assert_state","path":"workshop.energy","equals":8660},
+    {"op":"click","target":"workshop_control","control":"remove_tool","hold_frames":5},
+    {"op":"wait_frames","value":5},
+    {"op":"assert_state","path":"workshop.toolName","equals":"拆除"},
+    {"op":"move_mouse","target":"workshop_cell","row":3,"column":7,"hold_frames":4},
+    {"op":"wait_frames","value":5},
+    {"op":"assert_state","path":"workshop.hoveredMachine","equals":66},
+    {"op":"assert_state","path":"workshop.cells.66.refund","equals":3250},
+    {"op":"screenshot","name":"reactor_right_hover.png"},
+    {"op":"click","target":"workshop_cell","row":3,"column":7,"hold_frames":5},
+    {"op":"wait_frames","value":6},
+    {"op":"assert_state","path":"workshop.cells.66.type","equals":"empty"},
+    {"op":"assert_state","path":"workshop.energy","equals":11910},
     {"op": "quit"}
   ]
 }

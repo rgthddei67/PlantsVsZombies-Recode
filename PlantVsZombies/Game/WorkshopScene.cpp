@@ -665,10 +665,11 @@ bool WorkshopScene::Act(const std::string& action, int index, const std::string&
             : action == "upgrade" || action == "upgrade_machine" ? "升级完成，已保存。" : "已保存基地。";
         SaveBase();
     } else {
+        const auto machine = index >= 0 && index < Workshop::CellCount ? World().Cells()[index].type : Workshop::Machine::Empty;
         mNotice = action == "start" && World().Energy() < World().ReactorStartTotal() ? "核电启动费不足：请关闭部分核电站，或预留开波阳光。"
-            : action == "remove" && index >= 0 && World().Cells()[index].type == Workshop::Machine::Battery ? "剩余电量超出拆除后的容量；用掉部分储电后再拆。"
-            : action == "disconnect_power" && index >= 0 && index < Workshop::CellCount && World().Cells()[index].type == Workshop::Machine::Battery ? "先用掉超出剩余容量的储电，再断开电池。"
-            : action == "disconnect_power" && index >= 0 && index < Workshop::CellCount && World().Cells()[index].type == Workshop::Machine::Reactor ? "核电站仅可在准备期断开。"
+            : action == "remove" && machine == Workshop::Machine::Battery ? "剩余电量超出拆除后的容量；用掉部分储电后再拆。"
+            : action == "disconnect_power" && machine == Workshop::Machine::Battery ? "先用掉超出剩余容量的储电，再断开电池。"
+            : action == "disconnect_power" && machine == Workshop::Machine::Reactor ? "核电站仅可在准备期断开。"
             : action == "expand" ? "扩建需守住第 3 波、250 阳光，宽高各增加 2 格，最多 20×20。"
             : action == "shooter" || action == "ice_shooter" ? "前线左侧六列可种植；检查空格、解锁波次与阳光。"
             : action == "recipe" ? "冰瓜配方需守住第8波；已开工时做完当前一份再切换。"
@@ -898,7 +899,7 @@ void WorkshopScene::UpdateTooltip() {
         for (size_t i = 0; !fingerInspect && i < mRecentMachines.size(); ++i) if (mQuickButtons[i]->IsHovered()) {
             type = mRecentMachines[i]; key = 500 + static_cast<int>(type); break;
         }
-        index = FactoryCellAt(mouse);
+        index = World().FootprintOwner(FactoryCellAt(mouse));
         if (index >= 0) {
             type = World().Cells()[index].type;
             if (type != Workshop::Machine::Empty) key = index;
@@ -959,7 +960,7 @@ void WorkshopScene::UpdateTooltip() {
             lines.push_back(std::format("加工用电 {:.1f} · 待机 {:.1f} · ", watts, watts * Workshop::StandbyPowerRatio)
                 + (World().Unlocked(Workshop::Machine::Switch) ? "手动或配电箱关闭为0" : "手动关闭为0"));
             if (index >= 0) lines.push_back(std::format("此刻需求 {:.1f} · 本机加工速度 {:.0f}%", World().MachinePower(index), World().MachineSpeed(index) * 100));
-            else lines.push_back(std::format("新增后满负荷预估：全厂加工速度 {:.0f}%", World().PowerAfterBuild(type).speed * 100));
+            else lines.push_back(std::format("接普通支路满负荷时，全厂预估产速 {:.0f}%", World().PowerAfterBuild(type).speed * 100));
         }
         if (index >= 0) {
             lines.push_back("状态：" + World().Status(index));
@@ -1198,12 +1199,12 @@ void WorkshopScene::DrawFactoryMap(Graphics* g) {
         g->DrawTextureRegion(texture, sx[col], sy[row], sx[col + 1] - sx[col], sy[row + 1] - sy[row],
             dx[col], dy[row], dx[col + 1] - dx[col], dy[row + 1] - dy[row]);
     const int hover = mMapDragging || mLeftPanning || mUIManager.GetTopActiveMessageBox() ? -1
-        : FactoryCellAt(WorkshopPointer());
+        : World().FootprintOwner(FactoryCellAt(WorkshopPointer()));
     for (int row = 0; row < World().FactoryRows(); ++row) for (int col = 0; col < World().Columns(); ++col) {
         const int index = row * Workshop::MaxColumns + col;
         const float x = col * kCellW, y = row * kCellH;
         if ((row + col) % 2) g->FillRect(x, y, kCellW, kCellH, glm::vec4(40, 55, 24, 18));
-        if (index == hover) g->FillRect(x, y, kCellW, kCellH, glm::vec4(255, 242, 153, 65));
+        if (World().FootprintOwner(index) == hover) g->FillRect(x, y, kCellW, kCellH, glm::vec4(255, 242, 153, 65));
         DrawMachine(g, index, x + 7, y + 3);
     }
     for (int row = 0; row <= World().FactoryRows(); ++row)
@@ -1226,7 +1227,7 @@ void WorkshopScene::DrawFactoryMap(Graphics* g) {
     if (preview >= 0) {
         const float x = preview % Workshop::MaxColumns * kCellW, y = preview / Workshop::MaxColumns * kCellH;
         const bool valid = World().CanBuild(preview, mBuildType, mDirection);
-        if (World().Cells()[preview].type == Workshop::Machine::Empty) {
+        if (World().FootprintOwner(preview) == preview && World().Cells()[preview].type == Workshop::Machine::Empty) {
             Workshop::Cell ghost; ghost.type = mBuildType; ghost.direction = mDirection;
             DrawMachineVisual(g, ghost, x + 7, y + 3, mMapZoom, true, false);
         }
@@ -1298,7 +1299,11 @@ void WorkshopScene::DrawWorkshop(Graphics* g) {
     Text(weather, 22, 552, 13, kGreen);
     g->PushClipRect(16, 580, 780, 20);
     const char* directions[]{"右", "下", "左", "上"};
-    Text(mTool == Tool::Build ? std::string("建造：") + Workshop::Describe(mBuildType).name + " · 朝" + directions[mDirection] + " · " + BuildPreviewReason(BuildPreviewIndex()) : mNotice, 20, 582, 13);
+    if (mTool == Tool::Build)
+        Text(std::string("建造：") + Workshop::Describe(mBuildType).name + " · 朝" + directions[mDirection] + " · " + BuildPreviewReason(BuildPreviewIndex()), 20, 582, 13);
+    else if (mTracedWire && mTracedWire->port >= 0)
+        Text(std::string(World().Cells()[mTracedWire->source].signal ? "信号开 · " : "信号关 · ") + mNotice, 20, 582, 13);
+    else Text(mNotice, 20, 582, 13);
     g->PopClipRect();
 }
 

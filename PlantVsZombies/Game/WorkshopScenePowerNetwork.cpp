@@ -70,8 +70,9 @@ void WorkshopScene::DrawPowerNetwork(Graphics* g) {
         const auto to = center(wire.target) + Vector((-14 + 28 * wire.port) * mMapZoom, -20 * mMapZoom);
         g->PushClipRect(kGridX, kGridY, kViewW, kViewH);
         g->DrawLine(from.x, from.y - 1, to.x, to.y - 1, glm::vec4(46, 40, 33, 255));
-        DrawSignalWire(g, from, to, wire.port, true);
-        g->FillCircle(from.x, from.y, 4, SignalWireColor(wire.port));
+        const bool on = World().Cells()[wire.source].signal;
+        DrawSignalWire(g, from, to, wire.port, on);
+        g->FillCircle(from.x, from.y, 4, SignalWireColor(wire.port, on));
         g->PopClipRect();
     }
     // 接口固定在下沿中央，信号口仍在上沿；未接电时始终显示醒目标记。
@@ -178,7 +179,6 @@ void WorkshopScene::FocusWire(int row) {
         ClampFactoryCamera();
     }
     mNotice = WireDescription(*mTracedWire);
-    if (mTracedWire->port >= 0) mNotice += World().Cells()[mTracedWire->source].signal ? " · 信号开" : " · 信号关";
     mNotice += " · 点断开此线拆线，点其他格结束查线";
     mWireListDialog->Close();
 }

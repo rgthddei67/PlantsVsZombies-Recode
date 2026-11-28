@@ -556,7 +556,7 @@ void World::Tick(float seconds) {
     if (mPhase != Phase::Assault || !std::isfinite(seconds) || seconds <= 0) return;
     // 有限子步避免游戏倍速改变物流/战斗结果，并允许纯逻辑测试推进长时间。
     while (seconds > 0.000001f && mPhase == Phase::Assault) {
-        const float dt = std::min(seconds, 1.0f / 60.0f); seconds -= dt;
+        const float dt = std::min(seconds, FactoryStep); seconds -= dt;
         mCommissions.Tick(dt);
         const int producedBefore = mProduced + mProcessed, recycledBefore = mRecycled;
         const auto network = Distribution(dt);

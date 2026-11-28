@@ -63,6 +63,7 @@ inline constexpr int MainPowerSource = -2; // 固定总站身份，不占工厂�
 inline constexpr int StarterPowerBox = 2 * MaxColumns; // 开局配电箱格位，位于两台集光器下方
 inline constexpr int SaveVersion = 11; // v11 新增蓄电、自发电与携敌收波；同时迁移开波检查点
 inline constexpr double BaseStorage = 1.0, BatteryStorage = 1.5; // 总站和每组接入电池的容量，kWh
+inline constexpr float FactoryStep = 1.0f / 60; // 工厂模拟子步上限，亦用于单步供电预估，单位：游戏秒
 inline constexpr int ReactorStartCost = 180; // 单台核电每波开机费用，阳光
 inline constexpr float TailDuration = 20; // 最后一只计划僵尸进场后至携敌收波的秒数
 bool IsPowerFacility(Machine type);
@@ -213,7 +214,8 @@ public:
     bool CanConnectPower(int source, int target) const;
     /** 改线/断线均保留缓存与进度，拆除来源时自动断开引用。 */
     bool ConnectPower(int source, int target);
-    PowerNetwork Distribution(float seconds = 1.0f / 60) const;
+    /** 按本步可用电量配电；预览机器假定满负荷接入普通支路。 */
+    PowerNetwork Distribution(float seconds = FactoryStep, Machine preview = Machine::Empty) const;
     /** 总站交易仅在准备期开放；按本次可容纳并可负担的实际电量扣费。 */
     bool BuyElectricity(double requested);
     double Purchasable(double requested) const;
@@ -331,7 +333,7 @@ public:
 
     int GridLevel() const { return mGridLevel; }
     bool LegacyAssault() const { return mLegacyAssault; }
-    /** 准备期返回开波后的需求预估；旧袭击宽限期间速度固定为 1。 */
+    /** 准备期按当前布局预估开波后的供需；旧袭击沿用已购电网容量。 */
     PowerInfo Power() const;
     PowerInfo PowerAfterBuild(Machine type) const;
     float MachinePower(int index) const;

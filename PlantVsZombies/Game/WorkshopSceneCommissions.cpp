@@ -95,6 +95,15 @@ void WorkshopScene::OpenCommissions() {
 void WorkshopScene::RefreshCommissions() {
     if (!mCommissionsDialog || !mCommissionsDialog->IsActive()) return;
     const auto& tasks = World().Tasks();
+    const auto firstOfferId = tasks.Offers().front().id;
+    if (firstOfferId != mDisplayedFirstOfferId) {
+        // 松手只能作用于按下时的报价；换批也会替换详情按钮指向的委托。
+        for (int i = 0; i < Workshop::CommissionOfferCount; ++i) {
+            mCommissionsDialog->GetButton(1 + i)->ForceResetHoverState();
+            mCommissionsDialog->GetButton(11 + i)->ForceResetHoverState();
+        }
+        mDisplayedFirstOfferId = firstOfferId;
+    }
     for (int i = 0; i < Workshop::CommissionOfferCount; ++i) {
         const bool available = tasks.Offers()[i].status == Workshop::CommissionStatus::Offered;
         mCommissionsDialog->GetButton(1 + i)->SetText(available ? "接取" : "已接取");

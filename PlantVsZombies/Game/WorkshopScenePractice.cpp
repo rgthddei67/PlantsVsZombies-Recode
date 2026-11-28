@@ -35,7 +35,8 @@ void WorkshopScene::OpenPractice(int lesson) {
         builder.Button(label, Vector(x, y), Vector(width, height), 15, std::move(action), ResourceKeys::Textures::IMAGE_BUTTONSMALL, false);
     };
     button("close", "跳过 / 返回", 912, 37, 120, [this] { ClosePractice(); });
-    for (int i = 0; i < Workshop::Practice::LessonCount; ++i) if (World().CompletedWaves() >= Workshop::Practice::UnlockWave(i))
+    // 正式战斗可在练习期间解锁课程；固定按钮身份，再按当前波次开放。
+    for (int i = 0; i < Workshop::Practice::LessonCount; ++i)
         button("lesson_" + std::to_string(i), Workshop::Practice::Name(i), 72 + i * 194.0f, 88, 184, [this, i] { OpenPractice(i); });
     const std::array<std::string, 8> tools{"inspect", "station", "wire_power", "belt", "feeder", "wire_a", "wire_b", "disconnect"};
     const std::array<const char*, 8> names{"查看", "总站", "接电", "运输带", "装填口", "接 A口", "接 B口", "断开输入"};
@@ -120,8 +121,9 @@ void WorkshopScene::RefreshPractice() {
     };
     const int lesson = mPractice->Lesson(), selected = mPractice->Selected();
     const Workshop::Cell* c = selected >= 0 ? &mPractice->Model().Cells()[selected] : nullptr;
-    for (int i = 0; i < Workshop::Practice::LessonCount; ++i) if (World().CompletedWaves() >= Workshop::Practice::UnlockWave(i))
-        set("lesson_" + std::to_string(i), std::string(mPracticeFinished[i] ? "已练 · " : "") + Workshop::Practice::Name(i));
+    for (int i = 0; i < Workshop::Practice::LessonCount; ++i)
+        set("lesson_" + std::to_string(i), std::string(mPracticeFinished[i] ? "已练 · " : "") + Workshop::Practice::Name(i),
+            World().CompletedWaves() >= Workshop::Practice::UnlockWave(i));
     set("belt", "运输带", lesson == 0); set("feeder", "装填口", lesson == 0);
     set("wire_a", "接 A口", lesson >= 2); set("wire_b", "接 B口", lesson >= 2);
     mPracticeControls.at("practice_wire_a")->SetTextColor(SignalWireColor(0));

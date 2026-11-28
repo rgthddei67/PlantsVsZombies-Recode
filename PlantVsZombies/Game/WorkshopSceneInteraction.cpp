@@ -27,7 +27,7 @@ bool WorkshopScene::IsFactoryPointer(Vector point) const {
 }
 int WorkshopScene::HoveredMachine() const {
     if (mFrontView || mUIManager.GetTopActiveMessageBox() || mMapDragging || mLeftPanning) return -1;
-    const int index = FactoryCellAt(WorkshopPointer());
+    const int index = World().FootprintOwner(FactoryCellAt(WorkshopPointer()));
     return index >= 0 && World().Cells()[index].type != Workshop::Machine::Empty ? index : -1;
 }
 void WorkshopScene::CancelMapGesture() {
@@ -195,9 +195,10 @@ void WorkshopScene::DrawInteraction(Graphics* g) {
     if (!panning && hover >= 0) {
         const auto center = CellScreenCenter(hover / Workshop::MaxColumns, hover % Workshop::MaxColumns);
         const float size = kCellW * mMapZoom;
+        const float width = World().Cells()[hover].type == Workshop::Machine::Reactor ? 2 * size : size;
         const auto outline = removing ? glm::vec4(255, 94, 71, 255) : kHoverColor;
-        for (int edge = 0; edge < 2; ++edge) g->DrawRect(center.x - size / 2 + edge, center.y - size / 2 + edge, size - edge * 2, size - edge * 2, outline);
-        if (removing) Cross(g, center, size * 0.32f, outline);
+        for (int edge = 0; edge < 2; ++edge) g->DrawRect(center.x - size / 2 + edge, center.y - size / 2 + edge, width - edge * 2, size - edge * 2, outline);
+        if (removing) Cross(g, center + Vector((width - size) / 2, 0), size * 0.32f, outline);
         else if (!wiring && !power && Workshop::HasDirectionalOutput(World().Cells()[hover].type)) {
             for (int port = 0; port < (World().Cells()[hover].type == Workshop::Machine::Splitter ? 2 : 1); ++port) {
                 const auto output = World().InspectOutput(hover, port == 1);

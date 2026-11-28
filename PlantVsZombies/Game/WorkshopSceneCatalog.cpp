@@ -254,7 +254,7 @@ std::string WorkshopScene::BuildPreviewReason(int index) const {
     if (World().Energy() < World().BuildCost(mBuildType)) return "阳光不足，放置不会扣费";
     if (mBuildType == Workshop::Machine::Reactor && !World().CanBuild(index, mBuildType, mDirection)) return "核电站需要横向相邻两格空地";
     if (Workshop::IsPowerFacility(mBuildType)) return "建成后用电缆接总站";
-    if (Workshop::RatedPower(mBuildType) > 0) return std::format("放置后需接配电箱 · 额定 {:.0f} kW · 总负载预估 {:.0f}% 产速",
+    if (Workshop::RatedPower(mBuildType) > 0) return std::format("接普通支路 · 额定 {:.0f} kW · 全厂预估产速 {:.0f}%",
         Workshop::RatedPower(mBuildType), World().PowerAfterBuild(mBuildType).speed * 100);
     return "可放置 · 点击后扣费";
 }
