@@ -1,0 +1,30 @@
+{
+  "name": "smoke_workshop_fast_breach",
+  "commands": [
+    {"op": "wait_frames", "value": 100},
+    {"op": "click", "target": "main_menu_workshop", "hold_frames": 6, "trace": true},
+    {"op": "wait_value", "path": "scene", "equals": "WorkshopScene", "timeout": 10},
+    {"op": "workshop", "action": "start"},
+    {"op": "set_timescale", "value": 3},
+    {"op": "wait_value", "path": "workshop.remainingSpawns", "equals": 0, "timeout": 30},
+    {"op": "workshop", "action": "pause"},
+    {"op": "workshop_snapshot", "action": "save", "name": "tail"},
+    {"op": "workshop_snapshot", "action": "load", "name": "tail", "patch": [{"op": "replace", "path": "/state/tailRemaining", "value": 0.5}, {"op": "replace", "path": "/battle/zombies/0/x", "value": 112}, {"op": "replace", "path": "/battle/zombies/0/speed", "value": 12000}]},
+    {"op": "assert_state", "path": "workshop.health", "equals": 3},
+    {"op": "workshop", "action": "pause"},
+    {"op": "wait_value", "path": "workshop.completedWaves", "equals": 1, "timeout": 4},
+    {"op": "assert_state", "path": "workshop.health", "equals": 2},
+    {"op": "assert_state", "path": "workshop.phaseName", "equals": "planning"},
+    {"op": "workshop", "action": "pause"},
+    {"op": "workshop_snapshot", "action": "load", "name": "tail", "patch": [{"op": "replace", "path": "/state/tailRemaining", "value": 0.5}, {"op": "replace", "path": "/battle/zombies/0/x", "value": 95}, {"op": "replace", "path": "/battle/zombies/0/isMindControlled", "value": true}]},
+    {"op": "workshop", "action": "pause"},
+    {"op": "wait_value", "path": "workshop.completedWaves", "equals": 1, "timeout": 4},
+    {"op": "assert_state", "path": "workshop.health", "equals": 3},
+    {"op": "workshop", "action": "pause"},
+    {"op": "workshop_snapshot", "action": "load", "name": "tail", "patch": [{"op": "replace", "path": "/state/tailRemaining", "value": 0.5}, {"op": "replace", "path": "/battle/zombies/0/x", "value": 95}, {"op": "replace", "path": "/battle/zombies/0/isDying", "value": true}]},
+    {"op": "workshop", "action": "pause"},
+    {"op": "wait_value", "path": "workshop.completedWaves", "equals": 1, "timeout": 4},
+    {"op": "assert_state", "path": "workshop.health", "equals": 3},
+    {"op": "quit"}
+  ]
+}

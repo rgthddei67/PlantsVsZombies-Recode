@@ -20,7 +20,7 @@
 #include <cmath>
 
 namespace {
-	float GAMEOVER_X = 110.0f;	// 僵尸到达此横坐标即触发游戏失败
+	constexpr float kHouseEntryX = 110.0f;  // 僵尸进家线的世界 X 坐标，单位：像素
 	constexpr float kPoolFrontProbeX = 75.0f;              // 身体前侧入水探针相对世界 X 偏移，单位：像素
 	constexpr float kPoolRearProbeX = 45.0f;               // 身体后侧入水探针相对世界 X 偏移，单位：像素
 	constexpr float kPoolTransitionRightShiftX = 70.0f;    // 适配当前泳池图，把进出水边界向右校正的像素数
@@ -607,6 +607,19 @@ void Zombie::WinGame() const
 	}
 }
 
+namespace {
+	/** 只在战斗推进时结算活敌越线；特殊品种沿用自身的进家资格。 */
+	bool ResolveHouseEntry(Zombie& zombie, Board& board, float x, float deltaTime)
+	{
+		if (x > kHouseEntryX || deltaTime <= 0.0f || !zombie.IsActive() || zombie.IsDying()
+			|| zombie.IsMindControlled() || !zombie.CanTriggerGameOver()
+			|| board.GetState() != BoardState::GAME || board.IsIZombie()) return false;
+		if (board.IsWorkshop()) board.RecordWorkshopBreach(zombie.mZombieID);
+		else board.GameOver();
+		return true;
+	}
+}
+
 /** 推进公共动画、控制和生命，再执行允许的位移及一次品种技能更新；啃食不暂停技能。 */
 void Zombie::Update()
 {
@@ -703,23 +716,6 @@ void Zombie::Update()
 		const float slowMul = (mCooldownTimer > 0.0f) ? 0.5f : 1.0f;
 		const float scaledDelta = deltaTime * slowMul;
 
-		mCheckPositionTimer += deltaTime;
-		if (mCheckPositionTimer >= 1.0f)
-		{
-			mCheckPositionTimer = 0.0f;
-			Vector position = transform->GetPosition();
-			if (position.x <= GAMEOVER_X && CanTriggerGameOver()
-				&& mBoard->GetState() == BoardState::GAME)
-			{
-				if (mBoard->IsWorkshop()) mBoard->RecordWorkshopBreach(mZombieID);
-				else if (!mBoard->IsIZombie()) mBoard->GameOver();
-			}
-			if (IsOutsideWorldCleanupBounds(position))
-			{
-				this->Die();
-			}
-		}
-
 		// —— 黄油定身滴答（游戏 deltaTime，倍速下仍按相同游戏秒数到期） ——
 		if (mButterTimer > 0.0f)
 		{
@@ -764,6 +760,18 @@ void Zombie::Update()
 		if (mLadderClimbPhase != LadderClimbPhase::NONE
 			&& (mIsDying || (mTangleKelpPlantID == NULL_PLANT_ID && !IsImmobilized()))) {
 			UpdateLadderClimb(scaledDelta, transform);
+		}
+
+		// 阵风、攀梯和读档都可能把僵尸留在门内；在定身早退和低频越界回收前结算。
+		const auto position = transform->GetPosition();
+		if (ResolveHouseEntry(*this, *mBoard, position.x, deltaTime)) return;
+		mCheckPositionTimer += deltaTime;
+		if (mCheckPositionTimer >= 1.0f) {
+			mCheckPositionTimer = 0.0f;
+			if (IsOutsideWorldCleanupBounds(position)) {
+				Die();
+				return;
+			}
 		}
 
 		if (!mHasHead)
@@ -856,10 +864,13 @@ void Zombie::Update()
                 * AmplifySpeedMultiplierForGoldenIce(GetDrumMoveMultiplier()) * GetAmberMovementMultiplier()
                 * (mBoard ? mBoard->GetWorkshopMoveMultiplier() : 1), transform);
             SyncToRoofTerrain(transform);
+            if (ResolveHouseEntry(*this, *mBoard, transform->GetPosition().x, deltaTime)) return;
         }
-        // 某些移动阶段可直接离场；只为仍可行动的实体推进一次技能，啃食不再早退。
-        if (IsActive() && !mIsDead && !mIsDying && !IsImmobilized() && !IsGarlicRedirectPaused())
+        // 某些品种在技能阶段位移或改为可进家；本步结束后 Board 就可能收波。
+        if (IsActive() && !mIsDead && !mIsDying && !IsImmobilized() && !IsGarlicRedirectPaused()) {
             ZombieUpdate(scaledDelta);
+            ResolveHouseEntry(*this, *mBoard, transform->GetPosition().x, deltaTime);
+        }
 	}
 }
 
