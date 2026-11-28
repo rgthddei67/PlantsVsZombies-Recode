@@ -311,6 +311,10 @@ public:
     OutputInfo InspectOutput(int index, bool side = false) const;
     bool Unlocked(Machine type) const;
     int BuildCost(Machine type) const;
+    /** 波中接单绑定下一场完整袭击，准备期接单绑定即将开始的袭击。 */
+    int NextCommissionWave() const { return mCompletedWaves + (mPhase == Phase::Assault ? 2 : 1); }
+    /** 目标波计划新出兵数，不含留场及召唤的僵尸。 */
+    int PlannedSpawnCount(int wave, Challenge challenge) const;
     bool AcceptCommission(int offer);
     bool AbandonCommission(int active);
     bool ClaimCommission(int active);

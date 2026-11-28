@@ -174,7 +174,10 @@ bool World::Unlocked(Machine type) const {
 int World::BuildCost(Machine type) const {
     return type == Machine::PressureGrower && mCommissions.FreeUses(Blueprint::PressureGrower) > 0 ? 0 : Describe(type).cost;
 }
-bool World::AcceptCommission(int offer) { return mPhase != Phase::Dead && mCommissions.Accept(offer, mCompletedWaves + (mPhase == Phase::Assault ? 2 : 1)); }
+int World::PlannedSpawnCount(int wave, Challenge challenge) const {
+    return BaseAssaultCount(wave, mLegacyAssault && wave == mCompletedWaves + 1) * DescribeChallenge(challenge).count;
+}
+bool World::AcceptCommission(int offer) { return mPhase != Phase::Dead && mCommissions.Accept(offer, NextCommissionWave()); }
 bool World::AbandonCommission(int active) { return mPhase != Phase::Dead && mCommissions.Abandon(active); }
 bool World::ClaimCommission(int active) {
     if (mPhase == Phase::Dead) return false;
@@ -380,7 +383,7 @@ bool World::StartAssault() {
     mPhase = Phase::Assault; mSpawned = 0; mWaveScrap = 0;
     mRewardedZombieIDs.clear();
     mWaveChallenge = mCommissions.ChallengeForWave(mCompletedWaves + 1);
-    mRemainingSpawns = BaseAssaultCount(mCompletedWaves + 1, mLegacyAssault) * ChallengeRules().count;
+    mRemainingSpawns = PlannedSpawnCount(mCompletedWaves + 1, mWaveChallenge);
     mAssaultTypes = RollAssaultTypes(mCompletedWaves + 1, mRemainingSpawns, mSpawnRandom, ChallengeRules().eliteWeight);
     mSpawnClock = 1; return true;
 }
@@ -656,7 +659,7 @@ bool World::ReserveAmmo(int row, Ammo type, int count) {
     mLanes[row].Inventory(type) -= count; return true;
 }
 int World::StageSpawnEnd(int stage) const {
-    const int total = mPhase == Phase::Planning ? BaseAssaultCount(mCompletedWaves + 1, mLegacyAssault) * ChallengeRules().count : mSpawned + mRemainingSpawns;
+    const int total = mPhase == Phase::Planning ? PlannedSpawnCount(mCompletedWaves + 1, mCommissions.ChallengeForWave(mCompletedWaves + 1)) : mSpawned + mRemainingSpawns;
     return (total * (std::clamp(stage, 0, 2) + 1) + 2) / 3;
 }
 

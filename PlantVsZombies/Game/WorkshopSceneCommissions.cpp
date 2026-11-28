@@ -22,6 +22,15 @@ std::string TaskName(const Workshop::Commission& c) {
 std::string TaskReward(const Workshop::Commission& c) {
     return std::format("{}阳光", c.sunReward) + (c.blueprint == Workshop::Blueprint::Count ? "" : std::string("＋") + Workshop::BlueprintName(c.blueprint) + "蓝图");
 }
+// 左侧已接条目只保留冻结的挑战，目标波由右栏的正式任务持有。
+std::string BattleSummary(const Workshop::World& world, const Workshop::Commission& commission) {
+    const auto& rules = Workshop::DescribeChallenge(commission.challenge);
+    auto text = commission.targetWave > 0
+        ? std::format("第{}波 · 预计新出{}只", commission.targetWave, world.PlannedSpawnCount(commission.targetWave, commission.challenge))
+        : std::string("已接取");
+    if (rules.movement > 1) text += std::format(" · 移速×{:g}", rules.movement);
+    return text;
+}
 bool LegendaryAvailable(const Workshop::Commissions& tasks) {
     for (int i = 0; i < Workshop::TraitCount; ++i) {
         const auto trait = static_cast<Workshop::Trait>(i);
@@ -110,11 +119,11 @@ void WorkshopScene::DrawCommissions(Graphics* g) {
     TaskText(std::format("至多1条战斗委托，绑定下一完整波。阳光剩余容量 {:.0f} / {:.0f}，容量不足可稍后领取。", Workshop::EnergyLimit - World().Energy(), Workshop::EnergyLimit), 65, 83, 14);
     TaskText(std::format("已接取 {}/{}", tasks.ActiveCount(), Workshop::CommissionActiveLimit), 728, 110, 17, kTaskGreen);
     for (int i = 0; i < Workshop::CommissionOfferCount; ++i) {
-        const auto& c = tasks.Offers()[i];
+        const auto c = tasks.Offers()[i].ForTargetWave(World().NextCommissionWave());
         const float x = 65 + i % 2 * 318.0f, y = 133 + i / 2 * 126.0f;
         g->FillRect(x, y, 304, 116, glm::vec4(225, 216, 175, 255));
         TaskText(TaskName(c), x + 10, y + 8, 18, kTaskGreen);
-        TaskText(c.IsBattle() ? std::format("下一完整波 · {}项机制，详情可预览", Workshop::DescribeChallenge(c.challenge).mechanisms)
+        TaskText(c.IsBattle() ? BattleSummary(World(), c)
             : std::format("目标 {} · 限时 {}", c.target, TimeLabel(c.remaining)), x + 10, y + 36, 13);
         TaskText(TaskReward(c), x + 10, y + 59, 12);
         if (c.IsBattle() && c.difficulty == 2) TaskText(LegendaryAvailable(tasks) ? "可出传奇 · 1%" : "传奇已集齐", x + 10, y + 87, 12, glm::vec4(144, 80, 20, 255));
@@ -127,7 +136,7 @@ void WorkshopScene::DrawCommissions(Graphics* g) {
         if (i >= static_cast<int>(tasks.Active().size())) { TaskText("空闲名额 · 从左侧接取委托", 728, y + 35, 17, kTaskGreen); continue; }
         const auto& c = tasks.Active()[i];
         TaskText(TaskName(c), 728, y + 9, 17, kTaskGreen);
-        TaskText(c.IsBattle() ? std::format("目标：守住第 {} 波", c.targetWave) : std::format("进度 {} / {}", c.progress, c.target), 728, y + 38, 16);
+        TaskText(c.IsBattle() ? BattleSummary(World(), c) : std::format("进度 {} / {}", c.progress, c.target), 728, y + 38, 16);
         TaskText(c.status == Workshop::CommissionStatus::Ready ? "已完成 · 可领取奖励"
             : c.status == Workshop::CommissionStatus::Expired ? "已失败 · 本次奖励失效"
             : c.IsBattle() ? "只限目标波 · 开波后强化不撤销" : "剩余 " + TimeLabel(c.remaining), 728, y + 65, 13);
@@ -154,7 +163,8 @@ void WorkshopScene::OpenCommissionDetails(int index, bool active) {
     if (active && (index < 0 || index >= static_cast<int>(tasks.Active().size()))) return;
     if (!active && index >= Workshop::CommissionOfferCount) return;
     const bool hasTask = index >= 0;
-    const auto commission = hasTask ? (active ? tasks.Active()[index] : tasks.Offers()[index]) : Workshop::Commission{};
+    const auto commission = hasTask ? (active ? tasks.Active()[index] : tasks.Offers()[index].ForTargetWave(World().NextCommissionWave()))
+                                    : Workshop::Commission{};
     auto dialog = GameMessageBox::Builder(Vector(550, 300)).Panel(1020, 560)
         .Button("返回", Vector(932, 36), Vector(100, 32), 16, [] {}, ResourceKeys::Textures::IMAGE_BUTTONSMALL).Show();
     mDismissibleDialog = dialog;
@@ -168,7 +178,7 @@ void WorkshopScene::OpenCommissionDetails(int index, bool active) {
             lines.push_back(TaskReward(commission));
             if (commission.blueprint != Workshop::Blueprint::Count) lines.emplace_back("蓝图仅本基地有效，并附送1次免费使用。");
             if (commission.IsBattle()) {
-                lines.push_back(commission.targetWave ? std::format("目标：守住第{}波", commission.targetWave) : "接取后绑定下一波尚未开打的袭击。");
+                lines.push_back(BattleSummary(World(), commission));
                 const auto effects = Workshop::ChallengeEffects(commission.challenge);
                 lines.insert(lines.end(), effects.begin(), effects.end());
                 lines.emplace_back("只生效一波，守完即达标，不另设分钟限时。");

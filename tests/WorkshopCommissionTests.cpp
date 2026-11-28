@@ -63,6 +63,36 @@ void TestWorkshopCommissions() {
         && tasks.ChallengeForWave(17) == battle.challenge, "current assault and elapsed minutes cannot finish future challenge");
     Commissions restored; restored.Load(tasks.Save(), 16); restored.OnWaveCompleted(17);
     Check(restored.Active()[0].status == CommissionStatus::Ready, "battle finishes at exact target clear");
+    // 新签约按将要守的完整波绑定；已接旧档用原编号，即使在封顶波次也不重算。
+    {
+        auto factory = std::make_unique<World>();
+        auto fixture = factory->Save();
+        fixture["state"]["completedWaves"] = 29;
+        BattleOffer(fixture, Challenge::FastHorde);
+        std::string error;
+        Check(factory->Load(fixture, error) && factory->StartAssault(), "start ordinary wave thirty");
+        const auto& offer = factory->Tasks().Offers()[4];
+        const auto preview = offer.ForTargetWave(factory->NextCommissionWave());
+        Check(preview.targetWave == 31 && preview.challenge == Challenge::FastHordeTier3
+            && factory->PlannedSpawnCount(preview.targetWave, preview.challenge) == 130, "wave thirty previews next full wave");
+        Check(factory->AcceptCommission(4) && factory->ChallengeRules().movement == 1
+            && factory->Tasks().Active()[0].challenge == preview.challenge, "accept during combat binds preview and preserves current wave");
+        auto saved = fixture;
+        saved["state"]["completedWaves"] = 30;
+        saved["state"]["commissions"] = factory->Tasks().Save();
+        Check(factory->Load(saved, error) && factory->StartAssault() && factory->AbandonCommission(0),
+            "start bound tier and abandon after wave start");
+        factory->RecordBreach(); factory->RecordBreach(); factory->RecordBreach();
+        Check(factory->Retry() && factory->StartAssault() && factory->ChallengeRules().movement == 1.8f,
+            "retry restores the signed tier");
+        auto& tasksData = saved["state"]["commissions"];
+        tasksData["offers"][4]["challenge"] = static_cast<int>(Challenge::FastHorde);
+        tasksData["active"][0]["challenge"] = static_cast<int>(Challenge::FastHorde);
+        Check(factory->Load(saved, error), "restore previously signed wave thirty-one at original speed");
+        const auto& old = factory->Tasks().Active()[0];
+        Check(old.ForTargetWave(31).challenge == Challenge::FastHorde
+            && factory->StartAssault() && factory->ChallengeRules().movement == 1.5f, "old target wave keeps original terms");
+    }
     auto bad = restored.Save(); bad["traits"][0] = 6;
     bool rejected = false; try { tasks.Load(bad, 17); } catch (...) { rejected = true; }
     Check(rejected && tasks.Active()[0].status == CommissionStatus::Running, "corrupt trait load leaves live state intact");

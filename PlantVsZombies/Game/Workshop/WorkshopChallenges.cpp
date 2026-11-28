@@ -3,6 +3,13 @@
 
 namespace Workshop {
 namespace {
+constexpr int kFastHordeTier2Wave = 21; // 疾行尸潮第二档的首个目标波
+constexpr int kFastHordeTier3Wave = 31; // 疾行尸潮封顶档的首个目标波
+
+constexpr ChallengeDefinition FastHorde(float movement) {
+    return {"疾行尸潮", 2, 5, 2, 2, 1, movement};
+}
+
 constexpr std::array<ChallengeDefinition, static_cast<int>(Challenge::Count)> kChallenges{{
     {"普通袭击", 0, 0, 0},
     {"双倍尸潮", 1, 0, 1, 2},
@@ -16,19 +23,27 @@ constexpr std::array<ChallengeDefinition, static_cast<int>(Challenge::Count)> kC
     {"钢铁军团", 2, 0, 1, 1, 2},
     {"闪电突袭", 2, 0, 1, 1, 1, 2},
     {"重甲尸潮", 2, 5, 2, 2, 1.5f},
-    {"疾行尸潮", 2, 5, 2, 2, 1, 1.5f},
+    FastHorde(1.5f),
     {"装甲急行", 2, 5, 2, 1, 1.5f, 1.5f},
     {"断电精锐", 2, 5, 2, 1, 1, 1, 3, .7f},
     {"固守重围", 2, 5, 2, 1, 1.5f, 1, 1, 1, true},
     {"无漏尸潮", 2, 5, 2, 2, 1, 1, 1, 1, false, true},
     {"重甲闪击", 2, 10, 3, 2, 1.5f, 1.5f},
     {"孤城围攻", 2, 10, 3, 1, 1.5f, 1, 1, .7f, true},
-    {"极限防线", 2, 10, 3, 2, 1, 1.5f, 1, 1, false, true}
+    {"极限防线", 2, 10, 3, 2, 1, 1.5f, 1, 1, false, true},
+    FastHorde(1.65f), FastHorde(1.8f), // 绑定目标波后冻结的两档移速；其余机制与奖励相同
 }}; // 波次为已守住波数；数量保持总出兵时长，血量含全部护甲，power 是本波用电效率比例
 }
 
 const ChallengeDefinition& DescribeChallenge(Challenge challenge) {
     return kChallenges.at(static_cast<int>(challenge));
+}
+
+Challenge ChallengeAtWave(Challenge challenge, int targetWave) {
+    if (challenge != Challenge::FastHorde) return challenge;
+    if (targetWave >= kFastHordeTier3Wave) return Challenge::FastHordeTier3;
+    if (targetWave >= kFastHordeTier2Wave) return Challenge::FastHordeTier2;
+    return challenge;
 }
 
 std::vector<std::string> ChallengeEffects(Challenge challenge) {
@@ -46,9 +61,13 @@ std::vector<std::string> ChallengeEffects(Challenge challenge) {
 
 std::vector<Challenge> ChallengeCandidates(int difficulty, int completedWaves) {
     std::vector<Challenge> result;
-    for (int i = 1; i < static_cast<int>(Challenge::Count); ++i)
+    for (int i = 1; i < static_cast<int>(Challenge::Count); ++i) {
+        const auto challenge = static_cast<Challenge>(i);
+        // 任务板只抽一次疾行尸潮；高波档位不能成为额外签位。
+        if (challenge == Challenge::FastHordeTier2 || challenge == Challenge::FastHordeTier3) continue;
         if (kChallenges[i].difficulty == difficulty && kChallenges[i].unlockWave <= completedWaves)
-            result.push_back(static_cast<Challenge>(i));
+            result.push_back(challenge);
+    }
     return result;
 }
 }

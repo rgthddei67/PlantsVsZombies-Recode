@@ -175,12 +175,24 @@ bool Commissions::CanAccept(int offer) const {
         return c.IsBattle() && c.status != CommissionStatus::Expired;
     });
 }
+Commission Commission::ForTargetWave(int wave) const {
+    auto preview = *this;
+    if (IsBattle() && status == CommissionStatus::Offered) {
+        preview.targetWave = wave;
+        preview.challenge = ChallengeAtWave(challenge, wave);
+    }
+    return preview;
+}
+
 bool Commissions::Accept(int offer, int nextWave) {
     if (!CanAccept(offer) || nextWave < 1 || nextWave > 100002) return false;
     std::erase_if(mActive, [](const Commission& c) { return c.status == CommissionStatus::Expired; });
-    auto c = mOffers[offer]; c.status = CommissionStatus::Running; c.progress = 0;
-    if (c.IsBattle()) c.targetWave = nextWave;
-    mActive.push_back(c); mOffers[offer].status = CommissionStatus::Taken;
+    auto& entry = mOffers[offer];
+    auto accepted = entry.ForTargetWave(nextWave);
+    accepted.status = CommissionStatus::Running;
+    mActive.push_back(accepted);
+    entry.challenge = accepted.challenge;
+    entry.status = CommissionStatus::Taken;
     return true;
 }
 Challenge Commissions::ChallengeForWave(int wave) const {

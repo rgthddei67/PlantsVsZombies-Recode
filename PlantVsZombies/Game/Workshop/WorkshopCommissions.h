@@ -37,6 +37,8 @@ struct Commission {
     float timeLimit = 0;
     Trait trait = Trait::Count;
     bool legacy = false; // v8 未完成委托保留原目标/期限，不追溯新增战斗或词条奖励
+    /** 预览与接单共用同一目标波和挑战档位，已绑定的任务保持原条款。 */
+    Commission ForTargetWave(int wave) const;
     bool IsBattle() const { return challenge != Challenge::None; }
 };
 

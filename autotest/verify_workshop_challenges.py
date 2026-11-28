@@ -130,6 +130,36 @@ def generate():
         op("spawn_zombie", type=kind, row=row, x=950)
     dump("native_double_health")
 
+    # Exercise the offer, accepted terms, native movement and reload at each tier boundary.
+    for wave in (16, 20, 21, 30, 31):
+        tag = f"fast_horde_{wave}"
+        reward = 2700 * (1 + (wave - 1) // 5)
+        base(tag + "_base", offer(12, sun=reward) + [
+            ("/state/completedWaves", wave - 1), ("/guideSeenWave", wave - 1)])
+        if wave in (16, 21, 31):
+            click("commissions")
+            op("screenshot", name=tag + "_offer.png")
+            if wave == 21:
+                click("commission_details_4")
+                op("screenshot", name=tag + "_details.png")
+                op("key", name="escape")
+                wait()
+            click("commission_close")
+        act("commission_accept", 4)
+        check("commissions.active.0.targetWave", wave)
+        act("start")
+        check("remainingSpawns", (5 + 2 * (wave - 1)) * 2)
+        op("spawn_zombie", type="ZOMBIE_TRAFFIC_CONE", row=2, x=900)
+        wait(3)
+        act("pause")
+        snap(tag)
+        act("save")
+        act("reload")
+        wait()
+        dump(tag + "_restored")
+        load(tag, [("/state/waveChallenge", 0)])
+        dump(tag + "_ordinary")
+
     # Formation lock and grid restriction stay active after abandon.
     base("locked_base", offer(18))
     act("commission_accept", 4)
@@ -245,6 +275,16 @@ def verify():
     for a, b in zip(baseline, speed):
         assert a["moveSpeed"] > 0 and math.isclose(b["moveSpeed"], a["moveSpeed"] * 2, rel_tol=1e-5)
         assert a["track"] == b["track"] and a["hp"] == b["hp"]
+    for wave, multiplier in ((16, 1.5), (20, 1.5), (21, 1.65), (30, 1.65), (31, 1.8)):
+        restored = state(f"fast_horde_{wave}_restored")
+        ordinary = state(f"fast_horde_{wave}_ordinary")
+        assert math.isclose(restored["challenge"]["movement"], multiplier, rel_tol=1e-5)
+        assert restored["waveChallenge"] == restored["commissions"]["active"][0]["challenge"]
+        zombie, = restored["nativeZombies"]
+        baseline_zombie, = ordinary["nativeZombies"]
+        assert zombie["id"] == baseline_zombie["id"] and zombie["hp"] == baseline_zombie["hp"]
+        assert baseline_zombie["moveSpeed"] > 0
+        assert math.isclose(zombie["moveSpeed"], baseline_zombie["moveSpeed"] * multiplier, rel_tol=1e-5)
     assert state("restored_health_not_rescaled")["nativeZombies"] == state("native_baseline")["nativeZombies"]
     armored = sorted(state("native_double_health")["nativeZombies"], key=lambda z: z["id"])
     for a, b in ((baseline[0], armored[3]), (baseline[1], armored[4])):
