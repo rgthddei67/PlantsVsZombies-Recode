@@ -40,7 +40,7 @@ void WorkshopScene::OpenMachineConfig(int index) {
     add("cfg_guide", "图解", 785, 48, 88, [this, type] { OpenGuide(static_cast<int>(type)); });
     if (Workshop::CanUpgradeMachine(type))
         add("cfg_upgrade", "升级", 480, 48, 170, [action] { action("upgrade_machine"); });
-    if (type == M::PowerBox || Workshop::RatedPower(type) > 0)
+    if (type == M::PowerBox || Workshop::IsPowerFacility(type) || Workshop::RatedPower(type) > 0)
         add("cfg_disconnect_power", "断开供电", 140, 173, 165, [action] { action("disconnect_power"); });
     if (type == M::Feeder)
         add("cfg_cleanup", "清理旧料…", 755, 468, 190, [this] { ConfirmCargoCleanup(); });
@@ -109,7 +109,7 @@ void WorkshopScene::OpenMachineConfig(int index) {
     }
     if (type == M::Switch || type == M::Cannon || type == M::PowerBox)
         add("cfg_manual", "自动 / 待机", type == M::Cannon ? 628.0f : 140.0f, type == M::Cannon ? 458.0f : type == M::PowerBox ? 420.0f : 190.0f, 150, [action] { action("configure"); });
-    if (Workshop::RatedPower(type) > 0)
+    if (Workshop::RatedPower(type) > 0 || type == M::Reactor)
         add("cfg_power", "加工电源", 140, 458, 190, [this, action] { action("machine_running", !World().Cells()[mConfigMachine].manual); });
     if (type == M::Cannon) add("cfg_fire", "手动齐射", 798, 458, 150, [action] { action("fire_cannon"); });
     if (type == M::Cooler || type == M::Feeder || type == M::Cannon) {
@@ -170,7 +170,8 @@ void WorkshopScene::RefreshMachineConfig() {
     set("cfg_counter_mode", std::string("计数：") + std::array<const char*, 3>{"信号从关到开", "来源机器产出", "来源机器出库 / 发射"}[static_cast<int>(c.counterMode)]);
     set("cfg_counter_output", c.counterOutput == Workshop::CounterOutput::Hold ? "输出：达标后保持开启" : "输出：每批完成翻转开 / 关");
     set("cfg_manual", (c.type == M::Switch || c.type == M::PowerBox) ? (c.manual ? "开关：开" : "开关：关") : (c.manual ? "自动：开" : "自动：待机"));
-    set("cfg_power", c.manual ? "加工电源：开" : "加工电源：关");
+    set("cfg_power", c.type == M::Reactor ? (c.manual ? "本波核电：启动" : "本波核电：停机")
+        : c.manual ? "加工电源：开" : "加工电源：关", c.type != M::Reactor || World().State() == Workshop::Phase::Planning);
     set("cfg_fire", "手动齐射", c.type == M::Cannon && World().State() == Workshop::Phase::Assault && c.volleyRemaining == 0 && c.clock >= Workshop::CannonChargeSeconds
         && c.Inventory(static_cast<Workshop::Ammo>(World().ActiveFilter(mConfigMachine))) >= Workshop::CannonVolleySize);
     for (int i = 0; i < 4; ++i) if (auto it = mConfigControls.find("cfg_setting" + std::to_string(i)); it != mConfigControls.end()) {
@@ -209,7 +210,7 @@ void WorkshopScene::DrawMachineConfig(Graphics* g) {
     if (circuits && (Workshop::HasSelectionInput(type) || type == M::And || type == M::Or || type == M::Latch || type == M::Counter)) Label(connection(1), 415, 133, 14, SignalWireColor(1, false));
     if (Workshop::RatedPower(type) > 0 || type == M::PowerBox) {
         const auto source = c.powerSource;
-        Label(source == Workshop::MainPowerSource ? "供电来源：总站" : source < 0 ? (type == M::PowerBox ? "未接总站：点总站，再点本配电箱" : "未接电：按P先点配电箱，再点机器") : std::format("供电来源：配电箱 ({},{})", source / Workshop::MaxColumns + 1, source % Workshop::MaxColumns + 1), 325, 183, 15, kConfigGreen);
+        Label(source == Workshop::MainPowerSource ? "供电来源：总站" : source < 0 ? (type == M::PowerBox || Workshop::IsPowerFacility(type) ? "未接总站：点总站，再点本机" : "未接电：按P先点配电箱，再点机器") : std::format("供电来源：配电箱 ({},{})", source / Workshop::MaxColumns + 1, source % Workshop::MaxColumns + 1), 325, 183, 15, kConfigGreen);
     }
     if (type == M::Splitter) Label("当前方案 " + std::to_string(World().ActivePlan(mConfigMachine) + 1)
         + (!circuits ? " · 手动选择" : c.inputs[1] >= 0 ? " · B 关选1，开选2" : " · 未接 B，使用手动选择"), 530, 180, 15, kConfigGreen);
@@ -217,12 +218,16 @@ void WorkshopScene::DrawMachineConfig(Graphics* g) {
         DrawProfileCards(g);
     } else if (type == M::PowerBox) {
         const auto b = World().Distribution().branches[mConfigMachine];
-        Label(std::format("当前：{} · 需求 {:.1f} / 分到 {:.1f}", b.priority ? "优先供电" : "普通供电", b.demand, b.allocated), 140, 325, 18, kConfigGreen);
+        Label(std::format("当前：{} · 需求 {:.1f} / 分到 {:.1f} kW", b.priority ? "优先供电" : "普通供电", b.demand, b.allocated), 140, 325, 18, kConfigGreen);
         Label(b.demand > 0 ? std::format("供电率 {:.0f}% → 本支路加工速度 {:.0f}%", b.allocated / b.demand * 100, b.speed * 100)
             : b.connected && !b.enabled ? "支路已关闭 · 不占电力" : "暂无用电需求", 140, 361, 18, kConfigGreen);
         Label("优先支路先分配，同级按需求比例分配；未用电力交给其他支路。", 140, 400, 15);
         Label("不足时产速为供电比的平方，断电保留进度，成品仍能运出。", 140, 430, 15);
         Label(circuits ? "A控制整组通断；B关闭选普通，开启选优先。" : "先练习手动切换方案；电路元件解锁后开放自动控制。", 140, 475, 15);
+    } else if (Workshop::IsPowerFacility(type)) {
+        Label(c.powerSource == Workshop::MainPowerSource ? "已接入总站" : "未接电 · 点总站再点本机接线", 140, 259, 20, kConfigGreen);
+        Label(Workshop::Describe(type).description, 140, 312, 17);
+        if (type != M::Battery) Label(std::format("当前天气出力 {:.1f} kW · 拆除可退 {} 阳光", World().UnitGeneration(type), World().RemoveRefund(mConfigMachine)), 140, 357, 17);
     } else if (type == M::Splitter) {
         Label(c.strictSplit ? "严格选路：只送选定出口，堵住时等待，不偷偷换路。" : "普通模式：无筛选时轮流/优先；有筛选时按弹种固定分路。", 140, 330, 17, kConfigGreen);
         Label(circuits ? "A 口可停止输出；B 口在严格模式下直接选择前方 / 右侧。" : "严格模式下，点击正前方 / 右侧即可选择出料口。", 140, 371, 16);

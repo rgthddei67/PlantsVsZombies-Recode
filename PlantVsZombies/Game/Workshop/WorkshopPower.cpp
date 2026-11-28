@@ -1,5 +1,6 @@
 #include "Workshop.h"
 #include <algorithm>
+#include <cmath>
 
 namespace Workshop {
 namespace {
@@ -16,7 +17,7 @@ float RatedPower(Machine type, int level) {
     case Machine::MelonGrower: base = 6; break;
     default: break;
     }
-    return base * kPowerLevels.at(level - 1);
+    return base * 6.0f * kPowerLevels.at(level - 1); // 原功率刻度折算为 kW
 }
 
 int UnlockedGridLevel(int completedWaves) {
@@ -25,12 +26,56 @@ int UnlockedGridLevel(int completedWaves) {
     return level;
 }
 
-bool World::UpgradeGrid() {
-    if (mPhase == Phase::Dead || mGridLevel >= UnlockedGridLevel(mCompletedWaves) || !SpendEnergy(static_cast<float>(GridCosts[mGridLevel]))) return false;
-    ++mGridLevel; return true;
+bool IsPowerFacility(Machine type) { return type >= Machine::Battery && type <= Machine::Reactor; }
+
+int World::ElectricityPrice() const {
+    constexpr std::array<int, 3> prices{120, 240, 360}; // 每度电的阳光价，第4与第8波上调
+    return prices[mCompletedWaves < 3 ? 0 : mCompletedWaves < 7 ? 1 : 2];
+}
+
+double World::StorageCapacity() const {
+    const auto batteries = std::count_if(mCells.begin(), mCells.end(), [](const Cell& c) {
+        return c.type == Machine::Battery && c.powerSource == MainPowerSource;
+    });
+    return BaseStorage + (mGridLevel - 1 + batteries) * BatteryStorage;
+}
+
+double World::Purchasable(double requested) const {
+    if (mPhase != Phase::Planning || !std::isfinite(requested) || requested <= 0) return 0;
+    return std::clamp(std::min(requested, static_cast<double>(mEnergy) / ElectricityPrice()), 0.0,
+        std::max(0.0, StorageCapacity() - mStoredKwh));
+}
+
+bool World::BuyElectricity(double requested) {
+    const double amount = Purchasable(requested);
+    if (amount <= 0 || !SpendEnergy(static_cast<float>(amount * ElectricityPrice()))) return false;
+    mStoredKwh += amount;
+    return true;
+}
+
+void World::SetPowerWeather(RainIntensity rain, TyphoonStrength wind) {
+    constexpr std::array<float, 4> solar{24, 18, 10, 4}; // 晴、小中大雨下单块光伏功率，kW
+    constexpr std::array<float, 4> calmWind{6, 9, 12, 18}; // 无台风时四档天气的风电功率，kW
+    constexpr std::array<float, 4> stormWind{18, 30, 42, 48}; // 大雨及各级台风的风电功率，kW
+    const int index = std::clamp(static_cast<int>(rain), 0, 3);
+    mSolarKw = solar[index];
+    mWindKw = index == 3 ? stormWind.at(static_cast<int>(wind)) : calmWind[index];
+}
+
+float World::UnitGeneration(Machine type) const {
+    if (type == Machine::Photovoltaic) return mSolarKw;
+    if (type == Machine::Windmill) return mWindKw;
+    return type == Machine::Reactor ? 96.0f : 0.0f;
+}
+
+int World::ReactorStartTotal() const {
+    return static_cast<int>(std::count_if(mCells.begin(), mCells.end(), [](const Cell& c) {
+        return c.type == Machine::Reactor && c.manual && c.powerSource == MainPowerSource;
+    })) * ReactorStartCost;
 }
 
 bool World::SetMachineRunning(int index, bool running) {
+    if (Valid(index) && mCells[index].type == Machine::Reactor && mPhase == Phase::Planning) { mCells[index].manual = running; return true; }
     if (!Valid(index) || mPhase == Phase::Dead || (RatedPower(mCells[index].type, mCells[index].level) == 0 && mCells[index].type != Machine::PowerBox)) return false;
     mCells[index].manual = running; return true;
 }
@@ -57,12 +102,18 @@ bool World::CanProcess(int index) const {
 
 bool HasSignalInput(Machine type, int port) {
     if (port == 1) return HasSelectionInput(type) || type == Machine::And || type == Machine::Or || type == Machine::Latch || type == Machine::Counter;
-    return port == 0 && type != Machine::Empty && RatedPower(type) == 0 && type != Machine::Switch && type != Machine::EnemySensor;
+    return port == 0 && !IsPowerFacility(type) && type != Machine::Empty && RatedPower(type) == 0 && type != Machine::Switch && type != Machine::EnemySensor;
 }
 
 bool World::CanConnectPower(int source, int target) const {
     if (!Valid(target) || mPhase == Phase::Dead) return false;
     const auto type = mCells[target].type;
+    if (IsPowerFacility(type)) {
+        if (type == Machine::Reactor && mPhase != Phase::Planning) return false;
+        if (type == Machine::Battery && source == -1 && mCells[target].powerSource == MainPowerSource
+            && mStoredKwh > StorageCapacity() - BatteryStorage + 1e-8) return false;
+        return source == -1 || source == MainPowerSource;
+    }
     if (type != Machine::PowerBox && RatedPower(type) == 0) return false;
     if (source == -1) return true;
     if (type == Machine::PowerBox) return source == MainPowerSource;
@@ -71,7 +122,9 @@ bool World::CanConnectPower(int source, int target) const {
 
 bool World::ConnectPower(int source, int target) {
     if (!CanConnectPower(source, target)) return false;
-    mCells[target].powerSource = source; return true;
+    mCells[target].powerSource = source;
+    if (mCells[target].type == Machine::Battery) mStoredKwh = std::min(mStoredKwh, StorageCapacity());
+    return true;
 }
 
 float World::MachinePower(int index) const {
@@ -82,9 +135,11 @@ float World::MachinePower(int index) const {
 }
 
 /** 每拍先汇总真实负载，再按优先层级分配；同级同比分配，未使用电力立即供下一层。 */
-PowerNetwork World::Distribution() const {
+PowerNetwork World::Distribution(float seconds) const {
     PowerNetwork result;
-    result.total.capacity = GridCapacities[mGridLevel - 1] * mCommissions.Bonuses().power * ChallengeRules().power;
+    for (const auto& c : mCells) {
+        if (c.powerSource == MainPowerSource && c.manual) result.total.generation += UnitGeneration(c.type);
+    }
     for (int i = 0; i < CellCount; ++i) if (mCells[i].type == Machine::PowerBox) {
         auto& b = result.branches[i];
         b.connected = mCells[i].powerSource == MainPowerSource;
@@ -96,12 +151,19 @@ PowerNetwork World::Distribution() const {
         const int box = mCells[i].powerSource;
         if (box >= 0) result.branches[box].demand += MachinePower(i);
     }
+    for (const auto& b : result.branches) result.total.demand += b.demand;
+    // 电网效率词条和供电挑战作用于每份加工所需的电力，空载不会凭空发电。
+    const float efficiency = mCommissions.Bonuses().power * ChallengeRules().power;
+    for (auto& b : result.branches) b.demand /= efficiency;
+    result.total.demand /= efficiency;
+    result.total.capacity = mLegacyAssault ? GridCapacities[mGridLevel - 1] * 6
+        : static_cast<float>(std::min<double>(result.total.demand, result.total.generation + mStoredKwh * 3600 / seconds));
     float remaining = result.total.capacity, weighted = 0;
     for (bool priority : {true, false}) {
         float demand = 0;
         for (const auto& b : result.branches) if (b.priority == priority) demand += b.demand;
         const float supply = std::min(remaining, demand);
-        remaining -= supply; result.total.demand += demand;
+        remaining -= supply; result.total.supplied += supply;
         const float ratio = demand > 0 ? supply / demand : 1;
         for (auto& b : result.branches) if (b.priority == priority && b.enabled) {
             b.allocated = b.demand * ratio;
@@ -123,7 +185,8 @@ PowerInfo World::Power() const { return Distribution().total; }
 PowerInfo World::PowerAfterBuild(Machine type) const {
     auto result = Power();
     result.demand += RatedPower(type);
-    const float ratio = result.demand > result.capacity ? result.capacity / result.demand : 1;
+    if (!mLegacyAssault && mStoredKwh > 0) { result.speed = 1; return result; }
+    const float ratio = result.demand > 0 ? std::min(1.0f, (mLegacyAssault ? result.capacity : result.generation) / result.demand) : 1;
     result.speed = ratio * ratio; return result;
 }
 
@@ -152,7 +215,7 @@ int World::AssaultStage() const {
 }
 
 int World::FocusRoute(int stage) const {
-    if (mLegacyAssault || mCompletedWaves < 2) return -1;
+    if (mCompletedWaves < 2) return -1;
     // 每波和每段换主攻路，预告与出生共用公式；不消费随机数，存档/重试不会改预告。
     return (mCompletedWaves * 2 + std::clamp(stage, 0, 2) * 2) % Rows;
 }

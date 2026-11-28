@@ -3,6 +3,7 @@
 #include "Workshop/WorkshopRoster.h"
 #include "Workshop/WorkshopPractice.h"
 #include <memory>
+#include <optional>
 #include <unordered_map>
 
 class Board;
@@ -125,6 +126,7 @@ private:
 
     void BuildDrawCommands() override;
     void UpdateAfterGameObjects() override;
+    bool SimulatesWorld() const override;
     void DrawGameObjects(Graphics* g) override;
     bool RebuildFrontline(const nlohmann::json& document);
     void CreateControls();
@@ -151,7 +153,22 @@ private:
     void DrawSignalWire(Graphics* g, Vector from, Vector to, int port, bool on);
     void OpenPowerGrid();
     void DrawPowerGrid(Graphics* g);
+    std::string WorkshopWeatherText() const;
+    float mWindRotorAngle = 0;
+    struct WireLink {
+        int source, target, port; // port 为 -1 时是电缆，0/1 为接收端 A/B
+    };
     bool PowerLayerVisible() const;
+    void OpenWireList();
+    void FocusWire(int row);
+    void DrawWireList(Graphics* g);
+    bool ShowWire(int source, int target, int port) const;
+    std::string WireDescription(const WireLink& link) const;
+    std::shared_ptr<Button> mTraceButton;
+    std::shared_ptr<GameMessageBox> mWireListDialog;
+    std::vector<WireLink> mListedWires;
+    std::optional<WireLink> mTracedWire;
+    int mWirePage = 0;
     void SelectPowerStation();
     void DrawPowerNetwork(Graphics* g);
     void HandlePowerClick(int index);

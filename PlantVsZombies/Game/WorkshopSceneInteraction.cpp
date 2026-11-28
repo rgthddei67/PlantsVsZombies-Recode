@@ -36,6 +36,7 @@ void WorkshopScene::CancelMapGesture() {
     mPressCell = -1; mMapFingers.clear();
 }
 void WorkshopScene::CancelTool() {
+    mTracedWire.reset();
     mLastMachineClick = -1;
     mContinuousTouch = false;
     ClearFrontPreview();

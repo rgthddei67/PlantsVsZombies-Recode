@@ -24,7 +24,7 @@ constexpr std::array<ChallengeDefinition, static_cast<int>(Challenge::Count)> kC
     {"重甲闪击", 2, 10, 3, 2, 1.5f, 1.5f},
     {"孤城围攻", 2, 10, 3, 1, 1.5f, 1, 1, .7f, true},
     {"极限防线", 2, 10, 3, 2, 1, 1.5f, 1, 1, false, true}
-}}; // 波次为已守住波数；数量保持总出兵时长，血量含全部护甲，power 是本波电网容量比例
+}}; // 波次为已守住波数；数量保持总出兵时长，血量含全部护甲，power 是本波用电效率比例
 }
 
 const ChallengeDefinition& DescribeChallenge(Challenge challenge) {
@@ -38,7 +38,7 @@ std::vector<std::string> ChallengeEffects(Challenge challenge) {
     if (c.health > 1) result.push_back(std::format("本体与全部护甲×{:g}", c.health));
     if (c.movement > 1) result.push_back(std::format("移动速度×{:g} · 攻击技能不加速", c.movement));
     if (c.eliteWeight > 1) result.push_back(std::format("已开放特殊僵尸抽取权重×{}", c.eliteWeight));
-    if (c.power < 1) result.push_back(std::format("本波电网容量降至{:.0f}%", c.power * 100));
+    if (c.power < 1) result.push_back(std::format("本波用电效率降至{:.0f}%", c.power * 100));
     if (c.lockFormation) result.emplace_back("本波禁止新种与原位改造，仍可修复");
     if (c.noBreach) result.emplace_back("本波不能漏怪，漏怪即失去奖励");
     return result;

@@ -27,9 +27,17 @@ void Practice::Reset(int lesson) {
     mRunning = mVerifying = false; mVerificationTime = 0; mLowStockSet = false; mLessonTime = mPowerClock = 0; mProducedBeforeLow = 0; mEnemies = {}; mNotice.clear();
     mWorld.Reset(); mWorld.Remove(0); mWorld.Remove(MaxColumns);
     // 练习统一开放已用于课程的电路；此副本没有正式基地的布局或奖励进度。
-    auto setup = mWorld.Save(); setup["state"]["completedWaves"] = 2; setup["state"]["energy"] = EnergyLimit;
+    auto setup = mWorld.Save(); setup["state"]["completedWaves"] = 3;
+    setup["state"]["energy"] = EnergyLimit;
+    if (mLesson == 1 || mLesson == 2) setup["state"]["storedKwh"] = 0;
     std::string error;
     if (!mWorld.Load(setup, error)) throw std::logic_error("Invalid workshop practice fixture: " + error);
+    if (mLesson == 1 || mLesson == 2) {
+        for (int i : {8, 28, 48}) {
+            mWorld.Build(i, Machine::Photovoltaic, 0);
+            mWorld.ConnectPower(MainPowerSource, i);
+        }
+    }
     mWorld.Build(Grower, Machine::Grower, 0);
     if (mLesson == 0) mWorld.ConnectPower(-1, PowerBox);
     else mWorld.ConnectPower(PowerBox, Grower);

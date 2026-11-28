@@ -4,6 +4,12 @@
   <GameImages>
     <Image>./resources/image/IZombie_brain.png</Image>
     <Image>./resources/image/background_workshop_garden.png</Image>
+    <Image>./resources/image/workshop_power_battery.png</Image>
+    <Image>./resources/image/workshop_power_pv.png</Image>
+    <Image>./resources/image/workshop_power_reactor.png</Image>
+    <Image>./resources/image/workshop_power_mast.png</Image>
+    <Image>./resources/image/workshop_power_rotor.png</Image>
+    <Image>./resources/image/workshop_power_vane.png</Image>
     <Image>./resources/image/Engineering_ship_waterjet.png</Image>
     <Image>./resources/image/Engineering_ship_splash.png</Image>
     <Image>./resources/image/Engineering_ship_body_damaged.png</Image>

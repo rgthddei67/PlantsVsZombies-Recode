@@ -1,6 +1,9 @@
 #include "WorkshopScene.h"
 #include "../GameApp.h"
 #include <format>
+#include "../DeltaTime.h"
+#include <algorithm>
+#include <cmath>
 
 namespace {
 const glm::vec4 kCable{255, 218, 87, 255}; // 供电线固定黄色，与蓝/橙色信号线区分
@@ -8,19 +11,24 @@ const glm::vec4 kNoPower{213, 83, 57, 255}; // 未接电或支路关闭提示
 }
 
 bool WorkshopScene::PowerLayerVisible() const {
+    if (mTracedWire) return mTracedWire->port < 0;
     return !mFrontView && (mTool == Tool::Power || (mTool == Tool::Inspect && mSelected >= 0
-        && (World().Cells()[mSelected].type == Workshop::Machine::PowerBox || Workshop::RatedPower(World().Cells()[mSelected].type) > 0)));
+        && (Workshop::IsPowerFacility(World().Cells()[mSelected].type) || World().Cells()[mSelected].type == Workshop::Machine::PowerBox || Workshop::RatedPower(World().Cells()[mSelected].type) > 0)));
 }
 
 void WorkshopScene::SelectPowerStation() {
     CancelTool(); mTool = Tool::Power; mWireSource = Workshop::MainPowerSource;
-    mNotice = "总站已选：点击配电箱接入总站，再继续点击机器接电。点查看结束。";
+    mNotice = "总站已选：点发电设施、电池或配电箱接线。选中配电箱后可接生产机。";
 }
 
 /** 接好箱后保留来源，允许连续点多台机器；点另一箱切换来源，不创建箱间串联。 */
 void WorkshopScene::HandlePowerClick(int index) {
     const auto type = World().Cells()[index].type;
-    if (type == Workshop::Machine::PowerBox) {
+    if (Workshop::IsPowerFacility(type)) {
+        if (mWireSource == Workshop::MainPowerSource && Act("wire_power", index, "", Workshop::MainPowerSource)) mNotice = "已接入总站。";
+        else mNotice = "先选总站，再点电池或发电设施。核电仅可在准备期接线。";
+        mSelected = index;
+    } else if (type == Workshop::Machine::PowerBox) {
         if (mWireSource == Workshop::MainPowerSource) Act("wire_power", index, "", Workshop::MainPowerSource);
         mWireSource = mSelected = index;
         mNotice = "配电箱已选：继续点击耗电机器，或点另一配电箱换支路。点查看结束。";
@@ -40,24 +48,43 @@ void WorkshopScene::DrawPowerNetwork(Graphics* g) {
             selectedBox = World().Cells()[selectedBox].powerSource;
         for (int i = 0; i < Workshop::CellCount; ++i) {
             const auto& c = World().Cells()[i];
-            if (c.powerSource == -1) continue;
+            if (c.powerSource == -1 || !ShowWire(c.powerSource, i, -1)) continue;
             const auto end = CellScreenCenter(i / Workshop::MaxColumns, i % Workshop::MaxColumns) + Vector(0, 23 * mMapZoom);
             const auto start = c.powerSource == Workshop::MainPowerSource ? mPowerSourceButton->GetCenter()
                 : CellScreenCenter(c.powerSource / Workshop::MaxColumns, c.powerSource % Workshop::MaxColumns) + Vector(0, 23 * mMapZoom);
-            const bool focus = mTool == Tool::Power || i == selectedBox || c.powerSource == selectedBox;
+            const bool focus = mTracedWire.has_value() || mTool == Tool::Power || i == selectedBox || c.powerSource == selectedBox;
+            if (mTracedWire) {
+                for (int offset = -2; offset <= 2; ++offset)
+                    g->DrawLine(start.x, start.y + offset, end.x, end.y + offset, glm::vec4(66, 53, 29, 255));
+            }
             const auto color = focus ? kCable : glm::vec4(166, 146, 77, 125);
             for (int stroke = -1; stroke <= (focus ? 1 : -1); ++stroke)
                 g->DrawLine(start.x, start.y + stroke, end.x, end.y + stroke, color);
         }
         g->PopClipRect();
     }
+    // 查线时用屏幕像素绘制端口和虚线，缩小大工厂仍能看清 A/B。
+    if (mTracedWire && mTracedWire->port >= 0) {
+        const auto& wire = *mTracedWire;
+        const auto center = [&](int i) { return CellScreenCenter(i / Workshop::MaxColumns, i % Workshop::MaxColumns); };
+        const auto from = center(wire.source) + Vector(0, -20 * mMapZoom);
+        const auto to = center(wire.target) + Vector((-14 + 28 * wire.port) * mMapZoom, -20 * mMapZoom);
+        g->PushClipRect(kGridX, kGridY, kViewW, kViewH);
+        g->DrawLine(from.x, from.y - 1, to.x, to.y - 1, glm::vec4(46, 40, 33, 255));
+        DrawSignalWire(g, from, to, wire.port, true);
+        g->FillCircle(from.x, from.y, 4, SignalWireColor(wire.port));
+        g->PopClipRect();
+    }
     // 接口固定在下沿中央，信号口仍在上沿；未接电时始终显示醒目标记。
     g->PushClipRect(kGridX, kGridY, kViewW, kViewH);
     for (int i = 0; i < Workshop::CellCount; ++i) {
         const auto& c = World().Cells()[i];
-        if (c.type != Workshop::Machine::PowerBox && Workshop::RatedPower(c.type) == 0) continue;
-        const bool powered = c.type == Workshop::Machine::PowerBox ? network.branches[i].enabled
-            : c.powerSource >= 0 && network.branches[c.powerSource].enabled && network.branches[c.powerSource].speed > 0;
+        if (!Workshop::IsPowerFacility(c.type) && c.type != Workshop::Machine::PowerBox && Workshop::RatedPower(c.type) == 0) continue;
+        bool powered = c.powerSource == Workshop::MainPowerSource;
+        if (c.type == Workshop::Machine::PowerBox) powered = network.branches[i].enabled;
+        else if (Workshop::RatedPower(c.type) > 0)
+            powered = c.powerSource >= 0 && network.branches[c.powerSource].enabled && network.branches[c.powerSource].speed > 0;
+        if (mTracedWire && (mTracedWire->port >= 0 || (i != mTracedWire->target && i != mTracedWire->source))) continue;
         if (powered && !PowerLayerVisible()) continue;
         const auto p = CellScreenCenter(i / Workshop::MaxColumns, i % Workshop::MaxColumns) + Vector(0, 23 * mMapZoom);
         g->FillRect(p.x - 9, p.y - 8, 18, 16, powered ? glm::vec4(51, 68, 43, 255) : kNoPower);
@@ -67,4 +94,101 @@ void WorkshopScene::DrawPowerNetwork(Graphics* g) {
     g->PopClipRect();
     if (mPowerSourceButton) mPowerSourceButton->Draw(g);
     if (mPowerWireButton) mPowerWireButton->Draw(g);
+}
+
+
+/** 追踪一个接收端及其上游电缆。信号 A、B 即使有同一个来源也可分别定位。 */
+bool WorkshopScene::ShowWire(int source, int target, int port) const {
+    if (mTracedWire) {
+        const auto& wire = *mTracedWire;
+        if (wire.source == source && wire.target == target && wire.port == port) return true;
+        return port < 0 && wire.port < 0 && source == Workshop::MainPowerSource && target == wire.source;
+    }
+    if (mTool == Tool::Power && mWireSource != -1)
+        return source == mWireSource || target == mWireSource;
+    if ((mTool == Tool::WireA || mTool == Tool::WireB) && mWireSource >= 0)
+        return source == mWireSource || target == mWireSource;
+    if (mTool != Tool::Inspect || mSelected < 0) return true;
+    return source == mSelected || target == mSelected
+        || (port < 0 && source == Workshop::MainPowerSource && World().Cells()[mSelected].powerSource == target);
+}
+
+std::string WorkshopScene::WireDescription(const WireLink& wire) const {
+    const auto name = [&](int cell) -> std::string {
+        if (cell == Workshop::MainPowerSource) return "总站";
+        return std::format("{} ({}行{}列)", Workshop::Describe(World().Cells()[cell].type).name,
+            cell / Workshop::MaxColumns + 1, cell % Workshop::MaxColumns + 1);
+    };
+    if (wire.port >= 0) return std::format("信号　{} → {} · {}口", name(wire.source), name(wire.target), wire.port ? "B" : "A");
+    const auto type = World().Cells()[wire.target].type;
+    if (Workshop::IsPowerFacility(type)) return std::format("并网　{} {} 总站", name(wire.target), type == Workshop::Machine::Battery ? "↔" : "→");
+    return std::format("供电　{} → {}", name(wire.source), name(wire.target));
+}
+
+void WorkshopScene::OpenWireList() {
+    if (mFrontView || mLoadFailed || mUIManager.GetTopActiveMessageBox()) return;
+    const int anchor = mSelected < 0 ? Workshop::MainPowerSource : mSelected;
+    mWirePage = 0; mListedWires.clear(); CancelMapGesture();
+    for (int i = 0; i < Workshop::CellCount; ++i) {
+        const auto& c = World().Cells()[i];
+        if (c.powerSource != -1 && (i == anchor || c.powerSource == anchor)) mListedWires.push_back({c.powerSource, i, -1});
+        for (int port = 0; port < 2; ++port)
+            if (c.inputs[port] >= 0 && (i == anchor || c.inputs[port] == anchor)) mListedWires.push_back({c.inputs[port], i, port});
+    }
+    auto builder = GameMessageBox::Builder(Vector(550, 300)).Panel(900, 530);
+    builder.Button("返回", Vector(880, 52), Vector(90, 32), 15, [] {});
+    builder.Button("上一页", Vector(708, 509), Vector(115, 34), 15, [this] { --mWirePage; }, ResourceKeys::Textures::IMAGE_BUTTONSMALL, false);
+    builder.Button("下一页", Vector(845, 509), Vector(115, 34), 15, [this] { ++mWirePage; }, ResourceKeys::Textures::IMAGE_BUTTONSMALL, false);
+    for (int row = 0; row < 8; ++row)
+        builder.Button("", Vector(135, 131 + row * 45.f), Vector(827, 37), 16, [this, row] { FocusWire(row); }, ResourceKeys::Textures::IMAGE_BUTTONSMALL, false);
+    mWireListDialog = builder.Show(); mDismissibleDialog = mWireListDialog;
+    mWireListDialog->SetCustomDraw([this](Graphics* g) { DrawWireList(g); });
+    DeltaTime::SetPaused(true);
+}
+
+void WorkshopScene::FocusWire(int row) {
+    const int index = mWirePage * 8 + row;
+    if (index < 0 || index >= static_cast<int>(mListedWires.size())) return;
+    mTracedWire = mListedWires[index];
+    mTool = Tool::Inspect; mWireSource = -1;
+    const auto visible = [this](int i) { return i < 0 || IsCellVisible(i / Workshop::MaxColumns, i % Workshop::MaxColumns); };
+    if (!visible(mTracedWire->source) || !visible(mTracedWire->target)) {
+        const int end = mTracedWire->target, start = mTracedWire->source >= 0 ? mTracedWire->source : end;
+        const Vector a((start % Workshop::MaxColumns + .5f) * kCellW, (start / Workshop::MaxColumns + .5f) * kCellH);
+        const Vector b((end % Workshop::MaxColumns + .5f) * kCellW, (end / Workshop::MaxColumns + .5f) * kCellH);
+        mMapZoom = std::min({mMapZoom, kViewW / (std::abs(b.x - a.x) + 2 * kCellW), kViewH / (std::abs(b.y - a.y) + 2 * kCellH)});
+        mMapOffset = Vector(kViewW * .5f, kViewH * .5f) - (a + b) * (.5f * mMapZoom);
+        ClampFactoryCamera();
+    }
+    mNotice = WireDescription(*mTracedWire);
+    if (mTracedWire->port >= 0) mNotice += World().Cells()[mTracedWire->source].signal ? " · 信号开" : " · 信号关";
+    mNotice += " · 点其他格结束查线";
+    mWireListDialog->Close();
+}
+
+void WorkshopScene::DrawWireList(Graphics* g) {
+    const auto label = [](const std::string& value, float x, float y, int size) {
+        GameAPP::GetInstance().DrawText(value, Vector(x, y), glm::vec4(57, 74, 42, 255), ResourceKeys::Fonts::FONT_FZCQ, size);
+    };
+    g->FillRect(100, 35, 900, 530, glm::vec4(235, 225, 184, 255));
+    g->DrawRect(100, 35, 900, 530, glm::vec4(64, 95, 45, 255));
+    const auto title = mSelected < 0 ? std::string("总站") : std::format("{} · {}行{}列", Workshop::Describe(World().Cells()[mSelected].type).name,
+        mSelected / Workshop::MaxColumns + 1, mSelected % Workshop::MaxColumns + 1);
+    label("查线 · " + title, 132, 53, 23);
+    label(mListedWires.empty() ? "这台设备尚未接线。" : "点一条线路，回到地图查看两端。", 134, 97, 15);
+    const int count = static_cast<int>(mListedWires.size()), pages = std::max(1, (count + 7) / 8);
+    mWirePage = std::clamp(mWirePage, 0, pages - 1);
+    label(std::format("{} 条连接     {}/{} 页", count, mWirePage + 1, pages), 139, 515, 16);
+    mWireListDialog->GetButton(1)->SetEnabled(mWirePage > 0);
+    mWireListDialog->GetButton(2)->SetEnabled(mWirePage + 1 < pages);
+    for (int row = 0; row < 8; ++row) {
+        auto button = mWireListDialog->GetButton(3 + row);
+        const int index = mWirePage * 8 + row;
+        button->SetEnabled(index < count);
+        if (index < count) button->SetText(WireDescription(mListedWires[index]), ResourceKeys::Fonts::FONT_FZCQ, 16);
+    }
+    for (int i = 0; i < 11; ++i) {
+        auto button = mWireListDialog->GetButton(i);
+        if (button->IsEnabled()) { button->SetTextColor(glm::vec4(255, 228, 142, 255)); button->Draw(g); }
+    }
 }

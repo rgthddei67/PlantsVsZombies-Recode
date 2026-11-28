@@ -110,6 +110,8 @@ protected:
 	 * @details 在全部 GameObject 更新后、Clickable 与碰撞分发前调用，默认无操作。
 	 */
 	virtual void UpdateAfterGameObjects() {}
+	/** 是否推进原生实体、粒子和碰撞。UI 与实体注册在准备期仍可用。 */
+	virtual bool SimulatesWorld() const { return true; }
 
 	// 构建绘制命令
 	virtual void BuildDrawCommands();

@@ -8,6 +8,7 @@
 
 namespace Workshop {
 namespace {
+constexpr int kFrontlineBoardColumns = 9; // 阵风可将植物吹出六列种植区，读档统计覆盖整行棋盘
 constexpr float kInitialEnergy = 600.0f; // 新基地启动能源，足以建立五行基础供弹与补充集光器
 constexpr std::array<Definition, static_cast<size_t>(Machine::Count)> kDefinitions{{
     {"empty", "拆除", "拆除返还建造和升级能源；内部弹药丢弃。", 0, 0, 0},
@@ -37,7 +38,11 @@ constexpr std::array<Definition, static_cast<size_t>(Machine::Count)> kDefinitio
     {"pressure_grower", "高压育豆机", "委托蓝图：更高育豆产能与耗电，每颗阳光成本不变。", 200, BlueprintUnlockWaves[static_cast<int>(Blueprint::PressureGrower)], 5},
     {"delay_relay", "延时继电器", "A持续开启指定秒数后输出开；A关闭立即复位。", 15, 6, 0},
     {"pulse", "单脉冲器", "A从关变开时输出一次定长信号；脉冲期间不重复触发。", 15, 8, 0},
-    {"stock_regulator", "库存调节器", "库存低于下限开工，达到上限停工，中间保持原信号。", 20, 10, 0}
+    {"stock_regulator", "库存调节器", "库存低于下限开工，达到上限停工，中间保持原信号。", 20, 10, 0},
+    {"battery", "铜桥电池组", "接入总站后增加1.50 kWh容量；新电池为空。", 600, 1, 0},
+    {"photovoltaic", "折翼光伏板", "接入总站发电；晴天24 kW，大雨4 kW。", 1500, 3, 0},
+    {"windmill", "庭院风机", "接入总站发电；风越强出力越高。", 2200, 5, 0},
+    {"reactor", "戴夫微型核电站", "横占两格；准备期接线并许可开机，每台每波180阳光，稳定96 kW。", 6500, 17, 0}
 }};
 
 void Require(bool condition, const char* reason) {
@@ -149,6 +154,9 @@ void World::Reset() {
     mEnergy = kInitialEnergy; mTransportClock = 0; mSpawnClock = 0;
     mRemainingSpawns = 0; mSpawned = 0;
     mGridLevel = 1; mLegacyAssault = false;
+    mStoredKwh = BaseStorage; mUsedKwh = mGeneratedKwh = mSpilledKwh = 0;
+    mTailRemaining = TailDuration;
+    SetPowerWeather(RainIntensity::CLEAR, TyphoonStrength::NONE);
     mProduced = 0; mFired = 0; mDelivered = 0; mCheckpoint = nullptr;
     mProcessed = 0; mIceFired = 0; mPendingScrap = 0; mWaveScrap = 0; mRecycled = 0;
     // 两座集光器避免拆线耗尽能源后无法恢复；拆除仍返还原价。
@@ -181,9 +189,16 @@ bool World::Enabled(int i) const {
     if (RatedPower(mCells[i].type, mCells[i].level) > 0) return mCells[i].manual;
     return (mCells[i].type != Machine::PowerBox || mCells[i].manual) && (source < 0 || mCells[source].signal);
 }
+/** 双格核电站只在左格保存实体；右格的点击、拆除和占位都查同一所有者。 */
+int World::FootprintOwner(int i) const {
+    if (!Valid(i)) return -1;
+    if (i % MaxColumns > 0 && mCells[i - 1].type == Machine::Reactor) return i - 1;
+    return i;
+}
 bool World::CanBuild(int i, Machine type, int direction) const {
     return Valid(i) && mPhase != Phase::Dead && type > Machine::Empty && Unlocked(type)
-        && direction >= 0 && direction <= 3 && mCells[i].type == Machine::Empty
+        && direction >= 0 && direction <= 3 && FootprintOwner(i) == i && mCells[i].type == Machine::Empty
+        && (type != Machine::Reactor || (i % MaxColumns + 1 < mColumns && mCells[i + 1].type == Machine::Empty))
         && mEnergy >= BuildCost(type);
 }
 bool World::Build(int i, Machine type, int direction) {
@@ -193,6 +208,7 @@ bool World::Build(int i, Machine type, int direction) {
     if (type == Machine::PressureGrower && cost == 0) mCommissions.ConsumeFreeUse(Blueprint::PressureGrower);
     mCells[i] = {}; mCells[i].type = type; mCells[i].direction = direction;
     mCells[i].paidCost = cost;
+    if (type == Machine::Reactor) mCells[i].manual = false;
     mCells[i].route = (i / MaxColumns) % Rows;
     mCells[i].route2 = (mCells[i].route + 1) % Rows;
     if (type == Machine::Feeder) mCells[i].filter = mCells[i].filter2 = 0;
@@ -203,11 +219,17 @@ bool World::Build(int i, Machine type, int direction) {
     return true;
 }
 int World::RemoveRefund(int i) const {
+    i = FootprintOwner(i);
     if (!Valid(i) || mCells[i].type == Machine::Empty) return 0;
-    return mCells[i].paidCost;
+    // 发电设施有一次性安装成本，临时建造后拆售不能无成本追逐天气。
+    return IsPowerFacility(mCells[i].type) && mCells[i].type != Machine::Battery
+        ? mCells[i].paidCost / 2 : mCells[i].paidCost;
 }
 bool World::Remove(int i) {
+    i = FootprintOwner(i);
     if (!Valid(i) || mPhase == Phase::Dead || mCells[i].type == Machine::Empty) return false;
+    if (mCells[i].type == Machine::Battery && mCells[i].powerSource == MainPowerSource
+        && mStoredKwh > StorageCapacity() - BatteryStorage + 1e-8) return false;
     mEnergy = std::min(EnergyLimit, mEnergy + RemoveRefund(i));
     mCells[i] = {};
     for (auto& c : mCells) {
@@ -349,7 +371,12 @@ bool World::Repair() {
 }
 bool World::StartAssault() {
     if (mPhase != Phase::Planning) return false;
+    const int startCost = ReactorStartTotal();
+    if (mEnergy < startCost) return false;
     mCheckpoint = SaveState();
+    mEnergy -= startCost;
+    mUsedKwh = mGeneratedKwh = mSpilledKwh = 0;
+    mTailRemaining = TailDuration;
     mPhase = Phase::Assault; mSpawned = 0; mWaveScrap = 0;
     mRewardedZombieIDs.clear();
     mWaveChallenge = mCommissions.ChallengeForWave(mCompletedWaves + 1);
@@ -529,7 +556,17 @@ void World::Tick(float seconds) {
         const float dt = std::min(seconds, 1.0f / 60.0f); seconds -= dt;
         mCommissions.Tick(dt);
         const int producedBefore = mProduced + mProcessed, recycledBefore = mRecycled;
-        const auto network = Distribution();
+        const auto network = Distribution(dt);
+        if (!mLegacyAssault) {
+            const double hours = static_cast<double>(dt) / 3600.0;
+            const double generated = network.total.generation * hours;
+            const double used = network.total.supplied * hours;
+            const double balance = mStoredKwh + generated - used;
+            const double capacity = StorageCapacity();
+            mStoredKwh = std::clamp(balance, 0.0, capacity);
+            mUsedKwh += used; mGeneratedKwh += generated; mSpilledKwh += std::max(0.0, balance - capacity);
+        }
+        if (mRemainingSpawns == 0) mTailRemaining = std::max(0.0f, mTailRemaining - dt);
         std::array<bool, CellCount> working{};
         for (int i = 0; i < CellCount; ++i) working[i] = CanProcess(i);
         for (auto it = mPlantCooldowns.begin(); it != mPlantCooldowns.end();) {
@@ -604,7 +641,8 @@ void World::Tick(float seconds) {
         mCommissions.Record(CommissionGoal::Recycle, mRecycled - recycledBefore);
         mTransportClock += dt;
         if (mTransportClock >= TransportPeriod) { mTransportClock -= TransportPeriod; TransportStep(); }
-        if (mPhase == Phase::Assault && mRemainingSpawns > 0) mSpawnClock -= dt;
+        // 等待 Board 实际生成时只保留一个子步余差，生成重试或长 Tick 仍可安全存读。
+        if (mRemainingSpawns > 0) mSpawnClock = std::max(-dt, mSpawnClock - dt);
     }
 }
 
@@ -636,7 +674,7 @@ void World::CommitSpawn() {
 }
 void World::CompleteAssault() {
     if (mPhase != Phase::Assault || mRemainingSpawns != 0) return;
-    for (const auto& cell : mCells) if (cell.volleyRemaining > 0) return;
+    if (mTailRemaining > 0) for (const auto& cell : mCells) if (cell.volleyRemaining > 0) return;
     mPhase = Phase::Planning; ++mCompletedWaves;
     mCommissions.Record(CommissionGoal::Survive);
     mCommissions.OnWaveCompleted(mCompletedWaves);
@@ -658,6 +696,12 @@ std::string World::Status(int i) const {
     if (!Valid(i)) return "完成第 3 波后可扩建";
     const auto& c = mCells[i];
     if (c.type == Machine::Empty) return "空地";
+    if (IsPowerFacility(c.type)) {
+        if (c.powerSource != MainPowerSource) return "请用电缆接入总站";
+        if (c.type == Machine::Battery) return "已接入总站 · 储电扩容";
+        if (c.type == Machine::Reactor && !c.manual) return "本波不开机";
+        return mPhase == Phase::Planning ? "已并网 · 开波后发电" : "正在发电";
+    }
     if (mPhase == Phase::Planning) return "准备停机 · 开波后运行";
     if (mPhase == Phase::Dead) return "基地失守 · 已停机";
     if (IsLogic(c.type)) return std::string("信号：") + SignalName(c.signal);
@@ -730,6 +774,8 @@ nlohmann::json World::SaveState() const {
         {"produced", mProduced}, {"fired", mFired}, {"delivered", mDelivered},
         {"processed", mProcessed}, {"iceFired", mIceFired},
         {"pendingScrap", mPendingScrap}, {"waveScrap", mWaveScrap}, {"recycled", mRecycled}, {"rewardedZombies", mRewardedZombieIDs},
+        {"storedKwh", mStoredKwh}, {"usedKwh", mUsedKwh}, {"generatedKwh", mGeneratedKwh},
+        {"spilledKwh", mSpilledKwh}, {"tailRemaining", mTailRemaining},
         {"gridLevel", mGridLevel}, {"legacyAssault", mLegacyAssault}, {"commissions", mCommissions.Save()}, {"waveChallenge", static_cast<int>(mWaveChallenge)},
         {"cells", cells}, {"lanes", lanes}, {"plantCooldowns", mPlantCooldowns}};
 }
@@ -755,7 +801,16 @@ void World::ReadState(const nlohmann::json& s) {
     Require(DescribeChallenge(mWaveChallenge).unlockWave <= mCompletedWaves, "本波挑战尚未开放");
     mGridLevel = ReadInt(s, "gridLevel", 1, UnlockedGridLevel(mCompletedWaves));
     mLegacyAssault = ReadBool(s, "legacyAssault");
-    Require(!mLegacyAssault, "新版不使用旧袭击电网宽限");
+    auto electricity = [&](const char* key) {
+        const auto& value = s.at(key);
+        Require(value.is_number(), "电量字段类型错误");
+        const double kwh = value.get<double>();
+        Require(std::isfinite(kwh) && kwh >= 0 && kwh < 1e10, "电量字段超界");
+        return kwh;
+    };
+    mStoredKwh = electricity("storedKwh"); mUsedKwh = electricity("usedKwh");
+    mGeneratedKwh = electricity("generatedKwh"); mSpilledKwh = electricity("spilledKwh");
+    mTailRemaining = ReadFloat(s, "tailRemaining", 0, TailDuration);
     const auto& cooldowns = s.at("plantCooldowns");
     Require(cooldowns.is_object() && cooldowns.size() <= Plants.size(), "种植冷却记录错误");
     mPlantCooldowns.clear();
@@ -838,7 +893,7 @@ void World::ReadState(const nlohmann::json& s) {
         Require(c.type != Machine::Feeder || c.filter2 != static_cast<int>(Ammo::Scrap), "装填方案不接收残骸");
         Require(c.counterMode == CounterMode::Signal || c.type == Machine::Counter, "物料计数设备错误");
         Require(c.counterOutput == CounterOutput::Hold || c.type == Machine::Counter, "批次输出设备错误");
-        Require(c.volleyRemaining == 0 || (c.type == Machine::Cannon && mPhase != Phase::Planning), "齐射状态错误");
+        Require(c.volleyRemaining == 0 || (c.type == Machine::Cannon && (mPhase != Phase::Planning || mTailRemaining == 0)), "齐射状态错误");
         if (c.type == Machine::Cannon) {
             Require(c.clock <= CannonChargeSeconds && c.stock == 0 && c.iceStock == 0 && c.Inventory(Ammo::Spore) == 0 && c.Inventory(Ammo::RepairKit) == 0 && c.Inventory(Ammo::Scrap) == 0
                 && c.Inventory(Ammo::Melon) <= CannonBufferPerAmmo && c.Inventory(Ammo::IceMelon) <= CannonBufferPerAmmo, "炮台缓存或充能越界");
@@ -864,15 +919,17 @@ void World::ReadState(const nlohmann::json& s) {
         Require(p == 0 || target.type == Machine::And || target.type == Machine::Or || target.type == Machine::Latch || target.type == Machine::Counter || HasSelectionInput(target.type), "不存在的 B 口");
         Require(p != 1 || target.type != Machine::Cooler || mCompletedWaves >= 8, "冷凝选择口尚未解锁");
     }
+    Require(mStoredKwh <= StorageCapacity() + 1e-8, "储电超过已接入电池容量");
     for (int i = 0; i < CellCount; ++i) {
         const auto& c = mCells[i];
+        if (c.type == Machine::Reactor) Require(i % MaxColumns + 1 < mColumns && mCells[i + 1].type == Machine::Empty, "核电站占地重叠或越界");
         if (c.powerSource == -1) continue;
-        Require(c.type == Machine::PowerBox ? c.powerSource == MainPowerSource
+        Require((c.type == Machine::PowerBox || IsPowerFacility(c.type)) ? c.powerSource == MainPowerSource
             : RatedPower(c.type) > 0 && Valid(c.powerSource) && mCells[c.powerSource].type == Machine::PowerBox, "无效供电来源或配电箱串接");
     }
     const auto& lanes = s.at("lanes"); Require(lanes.is_array() && lanes.size() == Rows, "前线行数错误");
     for (int i = 0; i < Rows; ++i) {
-        mLanes[i].ammo = ReadInt(lanes[i], "ammo", 0, MagazineCapacity); mLanes[i].shooters = ReadInt(lanes[i], "shooters", 0, MaxShootersPerLane);
+        mLanes[i].ammo = ReadInt(lanes[i], "ammo", 0, MagazineCapacity); mLanes[i].shooters = ReadInt(lanes[i], "shooters", 0, kFrontlineBoardColumns);
         mLanes[i].iceAmmo = ReadInt(lanes[i], "iceAmmo", 0, MagazineCapacity);
         mLanes[i].plainQuota = ReadInt(lanes[i], "plainQuota", 0, MagazineCapacity);
         mLanes[i].iceQuota = ReadInt(lanes[i], "iceQuota", 0, MagazineCapacity);
@@ -940,6 +997,18 @@ bool World::Load(const nlohmann::json& document, std::string& error) {
                 }
             }
         }
+        if (document["schemaVersion"] <= 10) {
+            // 旧袭击与其重试仍按已购电网供电；结算后切换。已购每级永久折为一组储量。
+            const bool inAssault = upgraded.at("state").at("phase") != 0;
+            for (const char* key : {"state", "checkpoint"}) if (upgraded[key].is_object()) {
+                auto& state = upgraded[key];
+                const int level = ReadInt(state, "gridLevel", 1, static_cast<int>(GridCapacities.size()));
+                state["storedKwh"] = BaseStorage + (level - 1) * BatteryStorage;
+                state["usedKwh"] = state["generatedKwh"] = state["spilledKwh"] = 0.0;
+                state["tailRemaining"] = TailDuration;
+                state["legacyAssault"] = inAssault;
+            }
+        }
         World candidate; candidate.ReadState(upgraded.at("state"));
         candidate.mCheckpoint = upgraded.at("checkpoint");
         if (candidate.mPhase != Phase::Planning) {
@@ -959,7 +1028,8 @@ nlohmann::json World::Inspect() const {
     j["challenge"] = {{"name", ChallengeRules().name}, {"count", ChallengeRules().count}, {"health", ChallengeRules().health},
         {"movement", ChallengeRules().movement}, {"power", ChallengeRules().power}, {"lockFormation", ChallengeRules().lockFormation}};
     const auto network = Distribution(); const auto power = network.total;
-    j["power"] = {{"capacity", power.capacity}, {"demand", power.demand}, {"speed", power.speed},
+    j["power"] = {{"storageCapacity", StorageCapacity()}, {"electricityPrice", ElectricityPrice()},
+        {"generation", power.generation}, {"supplied", power.supplied}, {"reactorStartCost", ReactorStartTotal()}, {"capacity", power.capacity}, {"demand", power.demand}, {"speed", power.speed},
         {"liveDemand", mPhase == Phase::Assault && !mLegacyAssault ? power.demand : 0}, {"unlockedLevel", UnlockedGridLevel(mCompletedWaves)}};
     j["focusRoutes"] = std::array<int, 3>{FocusRoute(0), FocusRoute(1), FocusRoute(2)};
     j["assaultStage"] = AssaultStage(); j["focusRoute"] = FocusRoute(AssaultStage());

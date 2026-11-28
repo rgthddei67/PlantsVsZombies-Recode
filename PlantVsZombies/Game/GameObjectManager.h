@@ -110,7 +110,7 @@ public:
 	void DestroyAllGameObjects();
 
 	/** 按稳定加入顺序执行本地预推进、主线程事件提交和玩法更新；串并行阶段相同。 */
-	void Update();
+	void Update(bool simulate = true); // 暂停模拟时仍提交创建/移除，准备期布阵可立即显示
 
 	// 绘制所有GameObject对象
 	void DrawAll(Graphics* g);

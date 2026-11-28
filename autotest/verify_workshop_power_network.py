@@ -31,7 +31,7 @@ assert read("no_kit")["workshop"]["energy"] == base["energy"]
 assert read("no_kit")["workshop"]["nativePlantsByCell"]["2_5"]["hp"] == 4000
 assert read("wired")["state"]["cells"][21]["powerSource"] == 40
 backup = json.loads((out / "workshop.json.before-power.json").read_text(encoding="utf-8"))
-assert backup["schemaVersion"] == 6 and read("reset_new")["schemaVersion"] == 7
+assert backup["schemaVersion"] == 6 and read("reset_new")["schemaVersion"] == read("starter")["schemaVersion"]
 final = read("final")["workshop"]
 assert final["phase"] == 0 and not final["modalOpen"]
 assert final["uiButtonCount"] == read("initial")["workshop"]["uiButtonCount"], "modal controls leaked"

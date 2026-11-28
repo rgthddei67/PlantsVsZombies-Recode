@@ -214,6 +214,8 @@ private:
 	nlohmann::json mWorkshopBattleCheckpoint;
     int mWorkshopRetiringBreach = -1; // 同步越线清理期间排除残骸；瞬态，不写存档
 	void UpdateWorkshop();
+    void PrepareWorkshopWeather();
+    void RefreshWorkshopPowerWeather();
 	void UpdateWorkshopCannons();
     Zombie* FindWorkshopCannonTarget(int row);
 	BoardState mBoardState = BoardState::CHOOSE_CARD;
@@ -880,6 +882,7 @@ private:
 	void RecordNewWeatherOutcome(RainIntensity next);
 	RainIntensity RollNextWeather(int forcedRoll = 0);
 	void PrepareWeatherForecast(int weatherRoll = 0);
+    TyphoonStrength MaxEligibleTyphoon() const;
 	void ConsumeWeatherForecast();
 	bool NeedsPendingHeavyForecastState() const;
 	void PreparePendingHeavyTyphoon(int chanceRoll = 0, int strengthRoll = 0);

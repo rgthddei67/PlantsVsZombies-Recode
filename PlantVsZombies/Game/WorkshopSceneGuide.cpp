@@ -66,9 +66,9 @@ Lesson Explain(int topic, bool circuits) {
         return lesson;
     }
     if (topic == Workshop::PowerGuide) {
-        lesson.purpose = "阳光付钱，电网决定同时能加工多少。";
+        lesson.purpose = "准备期用阳光买电；发电先供产线，剩余存进电池。";
         lesson.steps = {"1. 点总站，再点配电箱；选箱后点机器接电。", "2. 超载时把紧缺支路设为优先，或关闭闲线。", "3. 只得到一半所需电力时，产速只剩四分之一。"};
-        lesson.tip = "升级电网受波次限制；准备期停机，库存和进度跨波保留。";
+        lesson.tip = "储电按 kWh 跨波保留，负载按 kW 计。准备期停机，袭击中不能买电。";
         return lesson;
     }
     if (topic == Workshop::DispatchGuide) {
@@ -81,10 +81,19 @@ Lesson Explain(int topic, bool circuits) {
     }
     if (topic == Workshop::FocusGuide) {
         lesson.purpose = "每波分三段主攻，火力和产能都要跟着需求变。";
-        lesson.steps = {"1. 开波前点电网，看三段主攻路线。", "2. 敌情器接装填口 B，在两套送货路线间切换。", "3. 其他路线仍有骚扰，留少量储备，别全部断供。"};
+        lesson.steps = {"1. 开波前查看主攻预告，给紧缺路线备弹。", "2. 敌情器接装填口 B，在两套送货路线间切换。", "3. 其他路线仍有骚扰，留少量储备，别全部断供。"};
         lesson.tip = "主攻转移不搬走已有僵尸；敌情器检测实际敌人，能继续照顾未清完的旧路线。";
         lesson.example = "共享产线给两路：有敌切第2路，无敌补第1路";
         Chain(lesson, {Topic(M::EnemySensor), Topic(M::Feeder)}, true); lesson.edges[0].label = "接 B 口";
+        return lesson;
+    }
+    if (topic > 0 && topic < static_cast<int>(M::Count) && Workshop::IsPowerFacility(static_cast<M>(topic))) {
+        const auto type = static_cast<M>(topic);
+        lesson.purpose = Workshop::Describe(type).description;
+        lesson.steps = {"1. 在工厂空地建造设备，核电需横向两格。", "2. 点总站接线，再点设备并网。", "3. 点电网看实际发电、耗电和剩余电量。"};
+        lesson.tip = type == M::Battery ? "接入新电池只增加容量；电量过多时需先用电再拆除。" : "发电设施拆除返还设备款的一半；核电要在开波前许可启动。";
+        lesson.example = "从总站给配电箱接电，再把优先产线接入箱子。";
+        Chain(lesson, {topic, Topic(M::PowerBox), Topic(M::Grower)});
         return lesson;
     }
     if (topic >= Workshop::PlantGuideBase) {

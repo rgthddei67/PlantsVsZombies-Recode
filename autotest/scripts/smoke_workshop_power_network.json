@@ -956,6 +956,10 @@
     },
     {
       "op": "workshop",
+      "action": "guide_close"
+    },
+    {
+      "op": "workshop",
       "action": "guide",
       "index": 40
     },
@@ -1052,6 +1056,38 @@
     {
       "op": "wait_frames",
       "value": 4
+    },
+    {
+      "op": "workshop",
+      "action": "guide_close"
+    },
+    {
+      "op": "wait_frames",
+      "value": 2
+    },
+    {
+      "op": "workshop",
+      "action": "guide_close"
+    },
+    {
+      "op": "wait_frames",
+      "value": 2
+    },
+    {
+      "op": "workshop",
+      "action": "guide_close"
+    },
+    {
+      "op": "wait_frames",
+      "value": 2
+    },
+    {
+      "op": "workshop",
+      "action": "guide_close"
+    },
+    {
+      "op": "wait_frames",
+      "value": 2
     },
     {
       "op": "workshop",

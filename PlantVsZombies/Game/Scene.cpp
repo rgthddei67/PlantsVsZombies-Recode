@@ -75,7 +75,7 @@ void Scene::Update()
 {
 	{
 		PROFILE_SCOPE("1.Particles_Update");
-		if (auto* particles = GetParticleSystem())
+		if (auto* particles = GetParticleSystem(); particles && SimulatesWorld())
 		{
 			particles->UpdateAll();
 		}
@@ -90,7 +90,7 @@ void Scene::Update()
 		mUIManager.UpdateAll(input);
 	}
 	input->SetSceneMouseBlocked(hadModalInput || mUIManager.GetTopActiveMessageBox() != nullptr);
-	GameObjectManager::GetInstance().Update();
+	GameObjectManager::GetInstance().Update(SimulatesWorld());
 	UpdateAfterGameObjects();
 	{
 		PROFILE_SCOPE("1b.Clickable");
@@ -100,7 +100,7 @@ void Scene::Update()
 	}
 	{
 		PROFILE_SCOPE("3.Collision_Update");
-		CollisionSystem::GetInstance().Update();
+		if (SimulatesWorld()) CollisionSystem::GetInstance().Update();
 	}
 }
 

@@ -106,7 +106,7 @@ void GameObjectManager::DestroyAllGameObjects() {
 }
 
 /** 统一串并行更新阶段，固定本步对象集合并保留加入顺序。 */
-void GameObjectManager::Update() {
+void GameObjectManager::Update(bool simulate) {
 	PROFILE_SCOPE("2.GOM_Update(serial)");
 	// 有增删时标记排序脏
 	if (!mObjectsToRemove.empty() || !mObjectsToAdd.empty())
@@ -153,6 +153,7 @@ void GameObjectManager::Update() {
 		obj->Start();
 	}
 	mObjectsToAdd.clear();
+	if (!simulate) return;
 
 	// 固定本步参与者；回调可能立即创建对象或激活池槽，不能让容量变化决定首帧时序。
 	mUpdateObjects.clear();

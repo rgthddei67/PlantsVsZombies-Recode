@@ -36,6 +36,8 @@
 
 ## 工坊电网与调度
 
+`smoke_workshop_electricity` 覆盖购电按钮、波中禁购、发电出力、错误预报、台风资格、阵风位移与旧版存档迁移。运行 `python autotest/verify_workshop_electricity.py` 比较波中、留敌准备期和核电运行期间的完整存读档快照。另用 `smoke_workshop_wire_trace` 实际点击密集支路的第二页及同一来源的 B 口，核对可见线路数、截图和追踪前后的基地快照。
+
 `verify_workshop_challenges.py --generate` 生成挑战与词条专项，运行可见脚本后以同文件校验原生倍率、快照、限制和奖励；纯逻辑 `WorkshopCommissionTests.cpp` 检查随机分布及旧任务承诺。详情按钮使用 `commission_details_N`，奖池入口使用 `commission_traits`，避免依赖弹窗按钮序号。
 
 `verify_workshop_review_fixes.py --generate` 生成工坊回溯与教程专项；可见运行后以同文件校验稳定实体 ID 下的普通、1.5 倍和 2 倍血甲，覆盖完全死亡、濒死壳移交、存活回溯及前后读档。教程覆盖同波新电路合并提示和旧基地补提示。后期精锐权重增益由 `WorkshopCommissionTests.cpp` 对照多个阶段、多个随机种子的出兵比例。

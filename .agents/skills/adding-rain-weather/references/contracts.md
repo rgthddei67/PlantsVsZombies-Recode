@@ -34,6 +34,8 @@
 
 暂停时天气过渡和阶段计时冻结；倍速时按游戏时间等比推进。天气 UI 的滑入、5 秒当前天气牌和失败提示另用未缩放时间。
 
+工坊在准备期锁定并保存下一阶段预报。发电预估只用公开雨势和公开台风等级，开波后由同一 Board 的实际天气驱动前线与设备；ReadState 不重抽。按波次限制最大台风等级时，抽取、强制测试与恢复使用同一 MaxEligibleTyphoon 门禁。
+
 无尽模式由 `Game/Board/Board.h` 的 `SURVIVAL_ENDLESS_DEFINITIONS` 集中登记关卡号、背景、显示名和解锁大关，当前包含白天、黑夜、泳池、黑夜泳池、白天屋顶、黑夜屋顶和雪原七种。`GameAPP::GetBackgroundID()`、生存选关入口、`mIsSurvival` 与通用雨势资格消费这张表；选关页仅在 `AdventureProgression::HasCompletedArea(mAdventureLevel, requiredAdventureArea)` 成立时创建入口。无尽模式不再因模式本身禁用台风：前六种背景在玩家总开关开启时允许，雪原仍因 `WINTER_GARDEN` 背景拒绝。迷雾、径流、夜屋顶雷荷和冬日温度仍按实际 `Background` 自动取得资格，关卡号只区分无尽存档与显示名。
 
 提前 5 游戏秒的大雨分级文字警报只由玩家可见的公开预报驱动：公开预报为 `HEAVY` 就显示，

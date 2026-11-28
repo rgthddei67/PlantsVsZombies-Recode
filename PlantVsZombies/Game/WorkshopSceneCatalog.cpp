@@ -16,7 +16,7 @@ const glm::vec4 kCatalogRed{150, 53, 37, 255}; // 锁定及阳光不足提示颜
 
 int Category(Workshop::Machine type) {
     using M = Workshop::Machine;
-    if (type == M::Solar || type == M::Grower || type == M::PressureGrower || type == M::Cooler || type == M::SporeGrower || type == M::MelonGrower || type == M::Recycler || type == M::RepairAssembler) return 0;
+    if (Workshop::IsPowerFacility(type) || type == M::Solar || type == M::Grower || type == M::PressureGrower || type == M::Cooler || type == M::SporeGrower || type == M::MelonGrower || type == M::Recycler || type == M::RepairAssembler) return 0;
     return Workshop::IsLogic(type) ? 2 : 1;
 }
 struct CardLayout { Vector pos, size; };
@@ -33,8 +33,12 @@ void Label(const std::string& value, float x, float y, int size = 16, glm::vec4 
 std::array<std::string, 2> Summary(Workshop::Machine type, int completedWaves) {
     using M = Workshop::Machine;
     switch (type) {
+    case M::Battery: return {"总站储电 +1.50 kWh", "购电与自发余电均可跨波保留"};
+    case M::Photovoltaic: return {"晴天24 kW，大雨4 kW", "用电缆接总站"};
+    case M::Windmill: return {"晴天6 kW，台风30～48 kW", "用电缆接总站"};
+    case M::Reactor: return {"横占两格 · 稳定96 kW", "准备期许可，每波每台180阳光"};
     case M::Solar: return {"前6台全速，其余25%", std::format("额定每秒 {:g} 阳光", Workshop::SolarRate)};
-    case M::PressureGrower: return {"三倍产能 · 两倍耗电", "委托蓝图 · 每颗仍耗2阳光"};
+    case M::PressureGrower: return {"三倍产能 · 两倍耗电", "委托蓝图 · 每颗耗1阳光"};
     case M::Grower: return {std::format("{:g} 阳光 → 1 普通弹", Workshop::GrowEnergy), std::format("每 {:.1f} 秒生产一颗", Workshop::GrowPeriod)};
     case M::Cooler: return {completedWaves >= 8 ? "选择冰豌豆 / 冰瓜配方" : "普通豌豆加工成寒冰弹", "原料 + 阳光 → 冷凝成品"};
     case M::SporeGrower: return {"培养精英菇需要的孢子", std::format("每 {:.1f} 秒一份", Workshop::SporePeriods[0])};
@@ -154,6 +158,7 @@ void WorkshopScene::RememberMachine(Workshop::Machine type) {
 
 /** 直接复用机器图形绘制，不生成小尺寸截图再放大；虚拟 Cell 只用于外观，不加入模拟。 */
 void WorkshopScene::DrawMachineImage(Graphics* g, Workshop::Machine type, float x, float y, float scale, int direction) {
+    if (type == Workshop::Machine::Reactor) scale *= .55f;
     Workshop::Cell cell; cell.type = type; cell.direction = direction;
     g->PushTransform(); g->Translate(x, y); g->Scale(scale, scale);
     DrawMachineVisual(g, cell, 0, 0, scale, true, false);
@@ -247,10 +252,12 @@ int WorkshopScene::BuildPreviewIndex() const {
 std::string WorkshopScene::BuildPreviewReason(int index) const {
     if (index < 0) return "点空地放置机器";
     if (World().State() == Workshop::Phase::Dead) return "基地失守，暂时不能施工";
-    if (World().Cells()[index].type != Workshop::Machine::Empty) return "此格已有机器 · 点选可配置";
+    if (World().FootprintOwner(index) != index || World().Cells()[index].type != Workshop::Machine::Empty) return "此格已有机器 · 点选可配置";
     if (!World().Unlocked(mBuildType)) return "该机器尚未解锁";
     if (World().Energy() < World().BuildCost(mBuildType)) return "阳光不足，放置不会扣费";
-    if (Workshop::RatedPower(mBuildType) > 0) return std::format("放置后需接配电箱 · 额定 {:.0f} 电力 · 总负载预估 {:.0f}% 产速",
+    if (mBuildType == Workshop::Machine::Reactor && !World().CanBuild(index, mBuildType, mDirection)) return "核电站需要横向相邻两格空地";
+    if (Workshop::IsPowerFacility(mBuildType)) return "建成后用电缆接总站";
+    if (Workshop::RatedPower(mBuildType) > 0) return std::format("放置后需接配电箱 · 额定 {:.0f} kW · 总负载预估 {:.0f}% 产速",
         Workshop::RatedPower(mBuildType), World().PowerAfterBuild(mBuildType).speed * 100);
     return "可放置 · 点击后扣费";
 }

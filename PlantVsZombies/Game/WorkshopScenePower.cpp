@@ -4,6 +4,7 @@
 #include "../DeltaTime.h"
 #include <algorithm>
 #include <format>
+#include <cmath>
 
 namespace {
 const glm::vec4 kPowerInk{58, 52, 35, 255}; // 电网正文颜色
@@ -14,16 +15,17 @@ void Label(const std::string& text, float x, float y, int size = 16, glm::vec4 c
 }
 }
 
-/** 电网容量只有此购买入口；集光器增加阳光，不直接增加可同时运行的加工设备。 */
+/** 购电与本波预测共用总站面板；准备期采光和发电都冻结。 */
 void WorkshopScene::OpenPowerGrid() {
     if (mLoadFailed || mUIManager.GetTopActiveMessageBox()) return;
     CancelMapGesture(); mTooltipLines.clear();
     auto builder = GameMessageBox::Builder(Vector(550, 300)).Panel(930, 536);
     builder.Button("返回", Vector(889, 49), Vector(95, 34), 16, [] {});
-    builder.Button("升级电网", Vector(690, 488), Vector(282, 36), 17, [this] { Act("grid_upgrade"); }, ResourceKeys::Textures::IMAGE_BUTTONSMALL, false);
+    builder.Button("买电", Vector(414, 488), Vector(245, 36), 16, [this] { Act("buy_power"); }, ResourceKeys::Textures::IMAGE_BUTTONSMALL, false);
     builder.Button("看调度演示", Vector(127, 488), Vector(200, 36), 17, [this] { OpenGuide(Workshop::PowerGuide); }, ResourceKeys::Textures::IMAGE_BUTTONSMALL, false);
+    builder.Button("补满电池", Vector(687, 488), Vector(265, 36), 16, [this] { Act("fill_power"); }, ResourceKeys::Textures::IMAGE_BUTTONSMALL, false);
     mGridDialog = builder.Show(); mDismissibleDialog = mGridDialog;
-    for (int i = 0; i < 3; ++i) {
+    for (int i = 0; i < 4; ++i) {
         mGridDialog->GetButton(i)->SetTextColor(glm::vec4(255, 228, 142, 255));
         mGridDialog->GetButton(i)->SetHoverTextColor(glm::vec4(255, 250, 201, 255));
     }
@@ -33,41 +35,35 @@ void WorkshopScene::OpenPowerGrid() {
 void WorkshopScene::DrawPowerGrid(Graphics* g) {
     const auto power = World().Power();
     g->FillRect(85, 32, 930, 536, glm::vec4(235, 225, 184, 255)); g->DrawRect(85, 32, 930, 536, kPowerGreen);
-    Label("基地电网 · 总站与配电支路", 125, 53, 25, kPowerGreen);
-    Label(World().LegacyAssault() ? "旧袭击保护：本波与重试保留原产速、原出怪；结算后启用新规则。"
-        : World().State() == Workshop::Phase::Planning ? "准备期全部停机。下方显示开波后的负载预估，可先关闭闲置设备。"
-        : "打开面板时已暂停；关掉多余加工设备，可以把电力让给紧缺产线。", 125, 98, 16);
-    Label(std::format("需求 {:.1f} / 容量 {:.0f}     平均产速 {:.0f}%", power.demand, power.capacity, power.speed * 100), 125, 137, 23,
-        power.speed < .999f ? kPowerRed : kPowerGreen);
-    g->FillRect(125, 175, 840, 13, glm::vec4(117, 112, 81, 255));
-    g->FillRect(125, 175, 840 * std::min(1.0f, power.demand / power.capacity), 13, power.speed < .999f ? kPowerRed : kPowerGreen);
-    for (size_t i = 0; i < Workshop::GridCapacities.size(); ++i) {
-        const float x = 125 + i * 142.0f;
-        g->FillRect(x, 208, 132, 95, i + 1 == World().GridLevel() ? glm::vec4(205, 221, 160, 255) : glm::vec4(220, 211, 170, 255));
-        Label(std::format("Lv.{} · {:.0f} 电力", i + 1, Workshop::GridCapacities[i]), x + 7, 218, 15, kPowerGreen);
-        Label(i == 0 ? "初始电网" : std::format("守住 {} 波", Workshop::GridUnlockWaves[i]), x + 7, 249, 14);
-        Label(i + 1 <= World().GridLevel() ? "已接入" : std::format("{} 阳光", Workshop::GridCosts[i]), x + 7, 276, 13);
+    const auto& world = World();
+    const bool preparing = world.State() == Workshop::Phase::Planning;
+    const double stored = world.StoredElectricity(), capacity = world.StorageCapacity();
+    Label("总站 · 储电与发电", 125, 53, 25, kPowerGreen);
+    Label(WorkshopWeatherText(), 125, 96, 18);
+    Label(std::format("储电  {:.2f} / {:.2f} kWh", stored, capacity), 125, 139, 25, kPowerGreen);
+    g->FillRect(125, 183, 840, 16, glm::vec4(117, 112, 81, 255));
+    g->FillRect(125, 183, static_cast<float>(840 * stored / capacity), 16, kPowerGreen);
+    Label(std::format("{}发电 {:.1f} kW    负载 {:.1f} kW    净功率 {:+.1f} kW",
+        preparing ? "预估" : "实测", power.generation, power.demand, power.generation - power.demand), 125, 225, 20);
+    const float deficit = power.demand - power.generation;
+    Label(world.LegacyAssault() ? "旧袭击沿用原电网，结算后启用储电。"
+        : deficit > .001f ? std::format("按当前负载预计可供电 {:.0f} s", 3600 * stored / deficit)
+        : "当前发电足以覆盖负载", 125, 267, 18, deficit > 0 && stored < .1 ? kPowerRed : kPowerGreen);
+    Label(std::format("{}用电 {:.2f} kWh   发电 {:.2f} kWh   弃电 {:.2f} kWh",
+        preparing ? "上一波" : "本波", world.WaveConsumption(), world.WaveGeneration(), world.WaveSpill()), 125, 313, 17);
+    Label(std::format("本波电价 {} 阳光/度    已许可核电启动费 {} 阳光", world.ElectricityPrice(), world.ReactorStartTotal()), 125, 355, 17);
+    Label("波前购电，余电跨波。发电先供机器，剩余充电；缺电时优先支路先取电。", 125, 398, 16);
+    Label("第1～3波 120 阳光/度，第4～7波 240，第8波起 360。电池接入总站后扩容。", 125, 437, 15);
+    for (const int i : {1, 3}) {
+        const double amount = world.Purchasable(i == 1 ? .25 : capacity);
+        auto button = mGridDialog->GetButton(i);
+        button->SetEnabled(amount > 0);
+        const std::string caption = !preparing ? "袭击中不可购电" : stored >= capacity - 1e-8 ? "电池已满"
+            : amount <= 0 ? "阳光不足" : std::format("{} {:.2f} 度 · {:.1f} 阳光", i == 1 ? "买入" : "补入", amount, amount * world.ElectricityPrice());
+        button->SetText(caption);
+        if (i == 1 && !button->IsEnabled()) Label(caption, 565, 497, 16);
     }
-    Label(World().Unlocked(Workshop::Machine::Switch) ? "工作用额定功率；无料 / 满仓 / 缺阳光时待机用电 15%。关机器或关配电箱后为 0。"
-        : "工作用额定功率；无料 / 满仓 / 缺阳光时待机用电 15%。手动关闭为 0。", 125, 323, 16);
-    Label(World().Unlocked(Workshop::Machine::Switch) ? "先供优先支路，再供普通支路；同级按需求分配，产速是供电比例的平方。"
-        : "先供优先支路，再供普通支路；只得到一半电力时，产速剩四分之一。", 125, 352, 16);
-    Label("集光器只采阳光；加工机器升级的产速增长高于耗电增长。", 125, 381, 16);
-    const int stage = World().AssaultStage();
-    Label(World().FocusRoute(0) < 0 ? "本波各路均匀来敌；第 3 波起分段主攻，其他路线仍有零星敌人。"
-        : std::format("本波主攻：第 {} 路 → 第 {} 路 → 第 {} 路；当前第 {} 段，其他路仍需留弹。",
-            World().FocusRoute(0) + 1, World().FocusRoute(1) + 1, World().FocusRoute(2) + 1, stage + 1), 125, 419, 16, kPowerGreen);
-    const int level = World().GridLevel();
-    auto upgrade = mGridDialog->GetButton(1);
-    upgrade->SetEnabled(World().State() != Workshop::Phase::Dead && level < Workshop::UnlockedGridLevel(World().CompletedWaves()) && World().Energy() >= Workshop::GridCosts[level]);
-    upgrade->SetText(level == static_cast<int>(Workshop::GridCapacities.size()) ? "电网已满级"
-        : level >= Workshop::UnlockedGridLevel(World().CompletedWaves()) ? std::format("守住第 {} 波后可升级", Workshop::GridUnlockWaves[level])
-        : std::format("升级至 {:.0f} 电力 · {} 阳光", Workshop::GridCapacities[level], Workshop::GridCosts[level]));
-    Label("升级按波次开放，阳光再多也不能越过当前阶段上限。", 125, 455, 14);
-    if (!upgrade->IsEnabled()) Label(level == static_cast<int>(Workshop::GridCapacities.size()) ? "电网已满级"
-        : level >= Workshop::UnlockedGridLevel(World().CompletedWaves()) ? std::format("守住第 {} 波后可升级", Workshop::GridUnlockWaves[level])
-        : std::format("升级还需 {} 阳光", Workshop::GridCosts[level] - static_cast<int>(World().Energy())), 690, 498, 16);
-    for (int i = 0; i < 3; ++i) if (mGridDialog->GetButton(i)->IsEnabled()) mGridDialog->GetButton(i)->Draw(g);
+    for (int i = 0; i < 4; ++i) if (mGridDialog->GetButton(i)->IsEnabled()) mGridDialog->GetButton(i)->Draw(g);
 }
 
 /** 三种操作从同一隔离样例开始，走正式 World 生产/接线入口；绝不改动玩家基地。 */
@@ -76,10 +72,13 @@ void WorkshopScene::ResetPowerDemo(int mode) {
     if (mode == 2 && !World().Unlocked(M::Switch)) return;
     mPowerDemoMode = mode; mPowerDemo = std::make_unique<Workshop::World>();
     auto save = mPowerDemo->Save(); auto& state = save["state"];
-    state["completedWaves"] = 2; state["energy"] = 10000;
+    state["completedWaves"] = 3; state["storedKwh"] = 0; state["energy"] = 10000;
     state["lanes"][1]["ammo"] = 60;
     std::string error;
     if (!mPowerDemo->Load(save, error)) { mPowerDemo.reset(); return; }
+    for (int i : {8, 28, 48}) {
+        mPowerDemo->Build(i, M::Photovoltaic, 0); mPowerDemo->ConnectPower(Workshop::MainPowerSource, i);
+    }
     mPowerDemo->Build(41, M::PowerBox, 0); mPowerDemo->ConnectPower(Workshop::MainPowerSource, 41);
     for (int row = 0; row < 10; ++row) {
         const int i = row * Workshop::MaxColumns + 2;
@@ -101,7 +100,7 @@ void WorkshopScene::ResetPowerDemo(int mode) {
 void WorkshopScene::DrawPowerDemo(Graphics* g) {
     if (!mPowerDemo) return;
     g->FillRect(276, 312, 750, 192, glm::vec4(220, 224, 184, 255));
-    Label("同一基地 · 12 电力 · 10 台育豆机 · 模拟 8 秒", 291, 320, 17, kPowerGreen);
+    Label("同一基地 · 72 kW 光伏 · 10 台育豆机 · 模拟 8 秒", 291, 320, 17, kPowerGreen);
     DrawMachineImage(g, Workshop::Machine::Grower, 298, 358, .95f);
     DrawItemIcon(g, Workshop::Ammo::Pea, 534, 371, 25);
     Label("4 台补第 1 路", 362, 365, 16);

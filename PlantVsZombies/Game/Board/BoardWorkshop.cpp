@@ -20,11 +20,29 @@ constexpr float kWorkshopSpawnX = 1060.0f; // 复用草坪右侧正常出生区�
 constexpr int kWorkshopFirstShooterColumn = 2; // 第一株站第三列，增援依次补到房屋方向
 }
 
+/** 准备期锁定开波天气；查看预报、重进场景或读档均不重新抽取。 */
+void Board::PrepareWorkshopWeather()
+{
+    mCurrentWave = mWorkshop->CompletedWaves() + 1;
+    InitializeWeather();
+    PrepareWeatherForecast();
+    RefreshWorkshopPowerWeather();
+}
+
+void Board::RefreshWorkshopPowerWeather()
+{
+    const bool preview = mWorkshop->State() == Workshop::Phase::Planning && HasWeatherForecast();
+    const auto rain = preview ? GetForecastRainIntensity() : GetRainIntensity();
+    const auto wind = preview ? (IsHeavyRainIntensity(rain) ? GetPendingHeavyTyphoonStrength() : TyphoonStrength::NONE) : GetTyphoonStrength();
+    mWorkshop->SetPowerWeather(rain, wind);
+}
+
 void Board::InitializeWorkshopFrontline()
 {
     if (!mWorkshop) return;
     mMaxWave = std::numeric_limits<int>::max(); // 工坊无奖杯终局，清波由独立经营状态结算
     mBoardState = BoardState::GAME;
+    PrepareWorkshopWeather();
     for (int row = 0; row < Workshop::Rows; ++row)
         CreatePlant(PlantType::PLANT_PEASHOOTER, row, kWorkshopFirstShooterColumn);
     RefreshWorkshopObservation();
@@ -115,7 +133,7 @@ bool Board::ClaimWorkshopCommission(int index) {
 }
 
 bool Board::RemoveWorkshopPlant(int row, int column) {
-    if (!mWorkshop || mWorkshop->State() == Workshop::Phase::Dead || row < 0 || row >= Workshop::Rows || column < 0 || column >= Workshop::FrontColumns) return false;
+    if (!mWorkshop || mWorkshop->State() == Workshop::Phase::Dead || row < 0 || row >= Workshop::Rows || column < 0 || column >= mColumns) return false;
     auto* plant = GetNormalPlantAt(row, column);
     if (!plant || !plant->IsActive() || plant->mPlantHealth <= 0) return false;
     plant->Die(); RefreshWorkshopObservation(); return true;
@@ -137,6 +155,8 @@ bool Board::BeginWorkshopAssault()
     if (!GameInfoSaver::CaptureWorkshopFrontline(this, checkpoint) || !mWorkshop->StartAssault()) return false;
     mWorkshopBattleCheckpoint = std::move(checkpoint);
     mCurrentWave = mWorkshop->CompletedWaves() + 1;
+    ConsumeWeatherForecast();
+    RefreshWorkshopPowerWeather();
     AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_FIRSTWAVE, 0.7f);
     return true;
 }
@@ -184,14 +204,14 @@ void Board::RecordWorkshopBreach(int zombieID)
 
 void Board::UpdateWorkshop()
 {
-    if (!mWorkshop) return;
+    if (!mWorkshop || mWorkshop->State() != Workshop::Phase::Assault) return;
     const float dt = DeltaTime::GetDeltaTime();
     // 原生场景事务必须随袭击推进；准备期停表，已提交时间锚不能被提前清波丢弃。
-    if (mWorkshop->State() == Workshop::Phase::Assault) {
-        UpdateIceTrails(dt);
-        UpdatePolarFinaleRituals(dt);
-        mShakeTimer = std::max(0.0f, mShakeTimer - dt);
-    }
+    UpdateWeather(dt);
+    RefreshWorkshopPowerWeather();
+    UpdateIceTrails(dt);
+    UpdatePolarFinaleRituals(dt);
+    mShakeTimer = std::max(0.0f, mShakeTimer - dt);
     RefreshWorkshopObservation();
     mWorkshop->Tick(dt);
     mBoardFrameAccum += dt / DeltaTime::GetFixedStep();
@@ -207,10 +227,12 @@ void Board::UpdateWorkshop()
         const auto* zombie = mEntityRegistry.GetZombie(id);
         if (zombie && zombie->IsActive() && !zombie->IsMindControlled()) { anyZombie = true; break; }
     }
-    if (mWorkshop->State() == Workshop::Phase::Assault && mWorkshop->RemainingSpawns() == 0 && !anyZombie
-        && mTemporalAnchors.empty() && mPendingAuroraRifts.empty()) {
+    if (mWorkshop->State() == Workshop::Phase::Assault && mWorkshop->RemainingSpawns() == 0 && (mWorkshop->TailRemaining() <= 0 || (!anyZombie && mTemporalAnchors.empty() && mPendingAuroraRifts.empty()))) {
         mWorkshop->CompleteAssault();
-        if (mWorkshop->State() == Workshop::Phase::Planning) mWorkshopBattleCheckpoint = nullptr;
+        if (mWorkshop->State() == Workshop::Phase::Planning) {
+            mWorkshopBattleCheckpoint = nullptr;
+            PrepareWorkshopWeather();
+        }
     }
     UpdateZombieMetrics();
     AudioSystem::UpdateAdaptiveMusic(dt, mHostileZombieCountForMusic);
@@ -256,6 +278,8 @@ bool Board::RestoreWorkshopDocument(const nlohmann::json& original, std::string&
         mWorkshopBattleCheckpoint = document.at("battleCheckpoint");
         mMaxWave = std::numeric_limits<int>::max();
         mHxyModeEnabled = false;
+        if (mWorkshop->State() == Workshop::Phase::Planning) PrepareWorkshopWeather();
+        else { InitializeWeather(); RefreshWorkshopPowerWeather(); }
         RefreshWorkshopObservation();
         return true;
     } catch (const std::exception& e) { error = e.what(); return false; }

@@ -174,11 +174,11 @@ void TestWorkshopCommissions() {
     boosted["state"]["commissions"]["traits"][static_cast<int>(Trait::Industry)] = 1;
     boosted["state"]["commissions"]["traits"][static_cast<int>(Trait::EternalDay)] = 1;
     Check(traitFactory->Load(boosted, error), "factory trait fixture restores");
-    Near(traitFactory->Power().capacity, normalFactory->Power().capacity * 2.6f, "industry and eternal day affect actual grid capacity");
     Near(traitFactory->SolarProduction(), normalFactory->SolarProduction() * 2, "eternal day affects actual solar rate");
     for (World* factory : {normalFactory.get(), traitFactory.get()}) {
         Check(factory->Build(1, Machine::Grower, 0) && factory->ConnectPower(StarterPowerBox, 1)
             && factory->Build(2, Machine::Feeder, 0) && factory->StartAssault(), "identical real factory lines run");
+        Near(factory->Power().demand, factory == normalFactory.get() ? 12.0f : 12.0f / 2.6f, "industry and eternal day improve electrical efficiency");
         factory->Tick(30);
     }
     Check(traitFactory->Produced() >= normalFactory->Produced() * 1.5f && traitFactory->Produced() <= normalFactory->Produced() * 1.7f,

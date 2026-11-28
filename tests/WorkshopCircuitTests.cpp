@@ -159,7 +159,11 @@ void TestWorkshopCircuits() {
         && n.Cells()[2].volleyRoute == 0, "mid-volley load preserves remaining shots and locked profile");
     Step(n, 12); Check(n.BeginCannonVolley(2) && n.Cells()[2].volleyRoute == 3 && n.Cells()[2].volleyAmmo == Ammo::IceMelon,
         "next volley uses second profile");
-    Step(n, 180); n.CompleteAssault(); Check(n.State() == Phase::Assault, "wave completion waits for reserved volley");
+    while (n.RemainingSpawns() > 0) Step(n, .1f);
+    n.CompleteAssault(); Check(n.State() == Phase::Assault, "early wave completion waits for reserved volley");
+    Load(*replay, n.Save()); Step(*replay, TailDuration + 1); replay->CompleteAssault();
+    Check(replay->State() == Phase::Planning && replay->Cells()[2].volleyRemaining > 0, "timed carry preserves committed volley");
+    Load(*replay, replay->Save());
     while (n.CannonShotReady(2)) n.CommitCannonShot(2);
     n.CompleteAssault(); Check(n.State() == Phase::Planning, "wave completes once volley emitted");
     auto locked = Fixture(6); Check(locked->Build(2, Machine::Cannon, 0) && !locked->SetFilter(2, 4, 1), "ice cannon profile locked until eight");

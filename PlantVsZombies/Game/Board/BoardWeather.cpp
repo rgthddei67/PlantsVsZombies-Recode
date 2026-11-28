@@ -261,12 +261,12 @@ namespace {
 	};
 
 	/** 返回台风强度的动态权重；满压力强/超强合计 85%，避免只见无位移普通风。 */
-	TyphoonWeights BuildTyphoonWeights(float directorFactor)
+	TyphoonWeights BuildTyphoonWeights(float directorFactor, TyphoonStrength maximum)
 	{
 		return {
 			LerpWeatherWeight(kTyphoonWeight, kLateTyphoonWeight, directorFactor),
-			LerpWeatherWeight(kSevereTyphoonWeight, kLateSevereTyphoonWeight, directorFactor),
-			LerpWeatherWeight(kSuperTyphoonWeight, kLateSuperTyphoonWeight, directorFactor),
+			maximum >= TyphoonStrength::SEVERE ? LerpWeatherWeight(kSevereTyphoonWeight, kLateSevereTyphoonWeight, directorFactor) : 0,
+			maximum >= TyphoonStrength::SUPER ? LerpWeatherWeight(kSuperTyphoonWeight, kLateSuperTyphoonWeight, directorFactor) : 0,
 		};
 	}
 
@@ -668,6 +668,7 @@ float Board::GetZombieRainSpeedMultiplier() const
 /** 返回开局台风保护是否正在约束当前 Board；生存模式只保护第一轮。 */
 bool Board::IsOpeningTyphoonProtectionActive() const
 {
+    if (IsWorkshop()) return MaxEligibleTyphoon() == TyphoonStrength::NONE;
 	if (!GameAPP::GetInstance().mOpeningTyphoonProtectionEnabled || !SupportsTyphoon()) {
 		return false;
 	}
@@ -878,6 +879,7 @@ float Board::GetWeatherLateGameFactor() const
  */
 float Board::GetWeatherPressureFactor() const
 {
+    if (IsWorkshop()) return std::clamp((mCurrentWave - 6) / 16.0f, 0.0f, 1.0f);
 	if (!mIsSurvival) {
 		if (kAdventurePressureFullProgress <= kLateWeatherRampStart) return 1.0f;
 		const float waveProgress = mMaxWave > 0
@@ -1401,7 +1403,7 @@ void Board::PreparePendingHeavyTyphoon(int chanceRoll, int strengthRoll)
 	if (chanceRoll <= 0) chanceRoll = GameRandom::Range(1, 100);
 	if (chanceRoll > chance) return;
 
-	const TyphoonWeights weights = BuildTyphoonWeights(GetWeatherDirectorFactor());
+	const TyphoonWeights weights = BuildTyphoonWeights(GetWeatherDirectorFactor(), MaxEligibleTyphoon());
 	const int totalWeight = weights.Total();
 	const int roll = strengthRoll > 0
 		? std::clamp(strengthRoll, 1, totalWeight)
@@ -1535,7 +1537,7 @@ void Board::StartTyphoonForHeavyPhase(int chanceRoll, int strengthRoll,
 	}
 	mHeavyPhasesWithoutTyphoon = 0;
 
-	const TyphoonWeights weights = BuildTyphoonWeights(GetWeatherDirectorFactor());
+	const TyphoonWeights weights = BuildTyphoonWeights(GetWeatherDirectorFactor(), MaxEligibleTyphoon());
 	const int totalWeight = weights.Total();
 	const int roll = strengthRoll > 0 ? strengthRoll : GameRandom::Range(1, totalWeight);
 	if (roll <= weights.normal) {
@@ -1629,7 +1631,7 @@ void Board::RestorePendingHeavyTyphoon(bool prepared, bool openingProtected,
 		? direction == WindDirection::NONE
 		: (direction == WindDirection::TOWARD_HOUSE
 			|| direction == WindDirection::TOWARD_FRONT);
-	if (!validStrength || !validDirection
+	if (!validStrength || strength > MaxEligibleTyphoon() || !validDirection
 		|| (openingProtected && strength != TyphoonStrength::NONE)) return;
 
 	mPendingHeavyTyphoonPrepared = true;
@@ -1680,7 +1682,7 @@ void Board::RestoreTyphoonState(TyphoonStrength strength, WindDirection directio
 		|| strength == TyphoonStrength::SEVERE || strength == TyphoonStrength::SUPER;
 	const bool validDirection = direction == WindDirection::TOWARD_HOUSE
 		|| direction == WindDirection::TOWARD_FRONT;
-	if (!IsHeavyRainIntensity(mRainIntensity) || !validStrength || !validDirection) return;
+	if (!IsHeavyRainIntensity(mRainIntensity) || !validStrength || strength > MaxEligibleTyphoon() || !validDirection) return;
 
 	mTyphoonStrength = strength;
 	mWindDirection = direction;
@@ -2478,7 +2480,7 @@ bool Board::SetWeatherForecastForTesting(RainIntensity forecast, RainIntensity a
 bool Board::SetPendingHeavyTyphoonForTesting(TyphoonStrength strength, int promptVariant)
 {
 	if (!NeedsPendingHeavyForecastState()
-		|| strength < TyphoonStrength::NONE || strength > TyphoonStrength::SUPER
+		|| strength < TyphoonStrength::NONE || strength > MaxEligibleTyphoon()
 		|| promptVariant < -1 || promptVariant > 2) {
 		return false;
 	}
@@ -2539,7 +2541,7 @@ bool Board::SetTyphoonForTesting(TyphoonStrength strength, WindDirection directi
 	float gustIn, float directionIn, int gustsRemaining, float decayIn)
 {
 	if (!IsHeavyRainIntensity(mRainIntensity)) return false;
-	if (!SupportsTyphoon() && strength != TyphoonStrength::NONE) return false;
+	if (strength > MaxEligibleTyphoon() || (!SupportsTyphoon() && strength != TyphoonStrength::NONE)) return false;
 	if (strength == TyphoonStrength::NONE) {
 		StopTyphoon();
 		RestartRainVisualForWindChange();
@@ -2559,7 +2561,7 @@ bool Board::RerollWindDirectionForTesting(int directionRoll)
 
 bool Board::RollTyphoonForTesting(int chanceRoll, int strengthRoll, WindDirection direction)
 {
-	const int totalWeight = BuildTyphoonWeights(GetWeatherDirectorFactor()).Total();
+	const int totalWeight = BuildTyphoonWeights(GetWeatherDirectorFactor(), MaxEligibleTyphoon()).Total();
 	const bool validDirection = direction == WindDirection::TOWARD_HOUSE
 		|| direction == WindDirection::TOWARD_FRONT;
 	if (!SupportsTyphoon() || !IsHeavyRainIntensity(mRainIntensity)
@@ -2581,8 +2583,18 @@ void Board::TriggerRainGroundSplashForTesting()
 	TriggerRainGroundSplash();
 }
 
+/** 工坊按正在准备或进行的波次限制实况、公开诱饵和恢复路径。 */
+TyphoonStrength Board::MaxEligibleTyphoon() const
+{
+    if (!IsWorkshop()) return TyphoonStrength::SUPER;
+    if (mCurrentWave < 6) return TyphoonStrength::NONE;
+    if (mCurrentWave < 10) return TyphoonStrength::TYPHOON;
+    return mCurrentWave < 16 ? TyphoonStrength::SEVERE : TyphoonStrength::SUPER;
+}
+
 bool Board::SupportsWeather() const
 {
+    if (IsWorkshop()) return true;
 	// 基础天气保留唯一的进度门槛：正式一大关不启用；
 	// 无尽默认启用，但极夜地形始终使用独立三仪表环境。
 	if (IsWeatherStation()) return true;

@@ -66,14 +66,14 @@ SupplyResult CompareDispatch(int mode, int grid = 5, float focusDemand = 1.35f) 
             w->Connect(control, i + 18, 0);
         }
     }
-    // 足够阳光隔离电网瓶颈，三案都具有相同三十六台 L3 集光器。
-    int solar = 0;
-    for (int i = 0; i < CellCount && solar < 36; ++i) {
-        if (i / MaxColumns >= w->FactoryRows() || i % MaxColumns >= w->Columns()) continue;
-        if (w->Cells()[i].type == Machine::Empty) { w->RefundEnergy(10000); w->Build(i, Machine::Solar, 0); }
-        if (w->Cells()[i].type == Machine::Solar) { w->Upgrade(i); w->Upgrade(i); ++solar; }
+    // 以真实光伏提供定额出力；两种调度方案共用相同设备与初始空电池。
+    int pv = 0;
+    for (int i = 0; i < CellCount && pv < grid * 2; ++i) {
+        if (w->Cells()[i].type != Machine::Empty) continue;
+        w->RefundEnergy(5000);
+        if (w->Build(i, Machine::Photovoltaic, 0)) { w->ConnectPower(MainPowerSource, i); ++pv; }
     }
-    auto save = w->Save(); save["state"]["energy"] = 5000;
+    auto save = w->Save(); save["state"]["energy"] = EnergyLimit; save["state"]["storedKwh"] = 0.;
     for (auto& lane : save["state"]["lanes"]) { lane["ammo"] = 20; lane["extraAmmo"][2] = 60; }
     Load(*w, save);
     SupplyResult result; std::array<float, Rows> pea{}, ice{};
@@ -105,24 +105,27 @@ SupplyResult CompareDispatch(int mode, int grid = 5, float focusDemand = 1.35f) 
 void TestWorkshopPower() {
     Check(UpgradeCost(75, 1) == 75 && UpgradeCost(150, 2) == 300 && GridCosts[1] == 225 && GridCosts[5] == 1500, "only grid upgrades cost 1.5 times; machines and plants unchanged");
     auto w = Fixture(2);
-    Check(w->UpgradeGrid() && w->GridLevel() == 2, "wave gated purchase");
-    const auto paid = w->Save(); Check(!w->UpgradeGrid() && paid == w->Save(), "money cannot bypass grid tier cap");
+    Check(!w->BuyElectricity(.25) && w->Build(26, Machine::Battery, 0) && w->ConnectPower(MainPowerSource, 26)
+        && w->StorageCapacity() == 2.5 && w->BuyElectricity(.25) && w->Energy() == 9370, "empty expansion and exact quarter-kWh purchase");
+    Check(w->StoredElectricity() == 1.25 && !w->CanConnectPower(-1, 26), "charged battery cannot be disconnected and lose bought power");
+    Check(w->ElectricityPrice() == 120 && Fixture(3)->ElectricityPrice() == 240 && Fixture(7)->ElectricityPrice() == 360, "wave price boundaries");
     for (int i = 2; i < 10; ++i) Check(w->Build(i, Machine::Grower, 1) && w->ConnectPower(StarterPowerBox, i), "overload machines");
     Check(std::abs(w->Power().speed - 1) < .001f, "exact capacity runs full speed");
     w->Build(22, Machine::Grower, 1); w->ConnectPower(StarterPowerBox, 22);
-    Check(std::abs(w->Power().speed - (16.0f / 18) * (16.0f / 18)) < .001f, "shared overload ratio");
+    Check(w->Power().speed == 1 && w->Power().demand == 108, "stored energy supplies any simultaneous load");
     const auto planning = w->Save(); w->Tick(60); Check(w->Save() == planning, "preparation fully freezes power and progress");
     w->StartAssault(); w->Tick(.5f);
-    Check(std::abs(w->Cells()[2].clock - .5f * (16.0f / 18) * (16.0f / 18)) < .002f && w->Cells()[2].clock == w->Cells()[22].clock, "fair proportional processing independent of cell order");
+    Check(!w->BuyElectricity(.25) && std::abs(w->StoredElectricity() - 1.235) < 1e-6, "meter actual consumption and lock purchases during assault");
+    Check(std::abs(w->Cells()[2].clock - .5f) < .002f && w->Cells()[2].clock == w->Cells()[22].clock, "fair proportional processing independent of cell order");
     w->SetMachineRunning(22, false); const float clock = w->Cells()[22].clock;
     w->Tick(.5f); Check(w->MachinePower(22) == 0 && w->Power().speed == 1 && w->Cells()[22].clock == clock, "manual shutoff releases power and preserves work");
     auto replay = Fixture(); Load(*replay, w->Save()); w->Tick(.25f); replay->Tick(.25f); Check(w->Save() == replay->Save(), "mid-process resume deterministic");
     auto bad = w->Save(); bad["state"]["gridLevel"] = 6; std::string error;
     const auto intact = w->Save(); Check(!w->Load(bad, error) && w->Save() == intact, "invalid future tier rejected atomically");
     w = Fixture(); w->Build(2, Machine::Cooler, 0); w->ConnectPower(StarterPowerBox, 2);
-    Check(std::abs(w->MachinePower(2) - .6f) < .001f, "starved cooler has standby load");
+    Check(std::abs(w->MachinePower(2) - 3.6f) < .001f, "starved cooler has standby load");
     w->Build(4, Machine::Grower, 0); w->ConnectPower(StarterPowerBox, 4); auto full = w->Save(); full["state"]["cells"][4]["stock"] = 5; Load(*w, full);
-    Check(std::abs(w->MachinePower(4) - .3f) < .001f, "blocked machine retains standby draw");
+    Check(std::abs(w->MachinePower(4) - 1.8f) < .001f, "blocked machine retains standby draw");
     w->Build(6, Machine::Switch, 0); w->Configure(6); Check(!w->Connect(6, 4, 0), "processors no longer accept A"); w->Connect(6, StarterPowerBox, 0); w->StartAssault(); w->Tick(.5f);
     Check(w->MachinePower(4) == 0, "A closed releases standby load");
     for (const auto type : {Machine::Grower, Machine::Cooler, Machine::SporeGrower, Machine::MelonGrower, Machine::Recycler, Machine::RepairAssembler})
@@ -131,6 +134,8 @@ void TestWorkshopPower() {
 
     // 两个同级支路先公平分配，再提升其中一条优先级；绝不凭格位抢电。
     w = Fixture();
+    auto depleted = w->Save(); depleted["state"]["storedKwh"] = 0.; Load(*w, depleted);
+    for (int index : {25,26,27}) { Check(w->Build(index, Machine::Photovoltaic, 0) && w->ConnectPower(MainPowerSource, index), "PV generator connected"); }
     Check(w->Build(41, Machine::PowerBox, 0) && w->ConnectPower(MainPowerSource, 41), "second branch");
     Check(!w->ConnectPower(StarterPowerBox, 41) && !w->ConnectPower(MainPowerSource, 2), "no chained boxes or direct machine mains");
     for (int i = 2; i < 10; ++i) {
@@ -170,6 +175,25 @@ void TestWorkshopPower() {
         w->CommitSpawn();
     }
     Check(total == 21 && focused > total / 2 && focused < total && stages[0] && stages[1] && stages[2], "focused waves retain total and secondary route harassment");
+    // 旧档的主状态与检查点成对迁移。重试不重新收费，旧袭击结算后正式消耗储电。
+    auto old = Fixture(17, 4); old->StartAssault();
+    auto v10 = old->Save(); v10["schemaVersion"] = 10;
+    for (const char* key : {"state", "checkpoint"}) for (const char* field : {"storedKwh","usedKwh","generatedKwh","spilledKwh","tailRemaining"}) v10[key].erase(field);
+    Load(*old, v10); Check(old->LegacyAssault() && old->StoredElectricity() == 5.5, "paid grid levels migrate to storage");
+    const auto migrated = old->Save(); Load(*old, migrated);
+    old->RecordBreach(); old->RecordBreach(); old->RecordBreach();
+    Check(old->Retry() && old->StoredElectricity() == 5.5 && old->StartAssault(), "migrated checkpoint survives round trip and retry");
+    Schedule(*old); Check(!old->LegacyAssault(), "migration grace ends after one assault");
+    auto plant = Fixture(17);
+    Check(!plant->Build(9, Machine::Reactor, 0) && plant->Build(5, Machine::Reactor, 0) && !plant->Build(6, Machine::Battery, 0), "two-cell nuclear footprint");
+    plant->ConnectPower(MainPowerSource, 5); plant->SetMachineRunning(5, true);
+    const auto beforeNuclear = plant->Save(); const float initialSun = plant->Energy();
+    Check(plant->StartAssault() && plant->Energy() == initialSun - ReactorStartCost && !plant->SetMachineRunning(5, false), "nuclear fee atomic and locked");
+    plant->Tick(2); const auto active = plant->Save(); Load(*plant, active);
+    Check(plant->Save() == active && plant->WaveGeneration() > 0 && plant->WaveSpill() > 0, "nuclear charge ledger round trip");
+    plant->RecordBreach(); plant->RecordBreach(); plant->RecordBreach();
+    Check(plant->Retry() && plant->Save() == beforeNuclear, "nuclear retry restores unpaid startup");
+    auto corrupt = beforeNuclear; corrupt["state"]["storedKwh"] = 100000; Check(!plant->Load(corrupt, error) && plant->Save() == beforeNuclear, "invalid battery load atomic");
     const auto brute = CompareDispatch(0), basic = CompareDispatch(1), smart = CompareDispatch(2);
     std::cout << "Power supply comparison (10 full-stock-start continuous waves): requested=" << brute.requested
         << " supplied(all/basic/smart)=" << brute.supplied << '/' << basic.supplied << '/' << smart.supplied

@@ -803,6 +803,12 @@ namespace {
 		return dynamic_cast<GameScene*>(SceneManager::GetInstance().GetCurrentScene());
 	}
 
+    Board* CurrentWeatherBoard() {
+        if (auto* gs = CurrentGameScene()) return gs->GetBoard();
+        auto* factory = dynamic_cast<WorkshopScene*>(SceneManager::GetInstance().GetCurrentScene());
+        return factory ? factory->GetBoard() : nullptr;
+    }
+
 	// 只接受不含路径语义的短名，确保快照始终落在 TestDriver 构造的 snapshots 目录。
 	bool IsSafeSnapshotName(const std::string& name) {
 		if (name.empty()) return false;
@@ -1871,16 +1877,16 @@ bool TestDriver::ExecuteCurrent() {
         return true;
     }
 	if (op == "set_weather") {
-		GameScene* gs = CurrentGameScene();
-		if (!gs || !gs->GetBoard()) { Fail("set_weather: 不在 GameScene 或 Board 为空"); return false; }
+		Board* board = CurrentWeatherBoard();
+		if (!board) { Fail("set_weather: 当前场景没有天气棋盘"); return false; }
 		auto it = kRainIntensityNames.find(cmd.value("intensity", ""));
 		if (it == kRainIntensityNames.end()) {
 			Fail("set_weather: intensity 必须是 CLEAR/LIGHT/MEDIUM/HEAVY/TORRENT");
 			return false;
 		}
-		gs->GetBoard()->SetRainForTesting(it->second, cmd.value("duration", 30.0f),
+		board->SetRainForTesting(it->second, cmd.value("duration", 30.0f),
 			cmd.value("canIntensify", false));
-		if ((gs->GetBoard()->GetRainIntensity() == it->second) != cmd.value("expectedSuccess", true)) {
+		if ((board->GetRainIntensity() == it->second) != cmd.value("expectedSuccess", true)) {
 			Fail("set_weather: 当前关卡不支持天气，天气未生效");
 			return false;
 		}
@@ -1971,15 +1977,15 @@ bool TestDriver::ExecuteCurrent() {
 		return true;
 	}
 	if (op == "set_typhoon") {
-		GameScene* gs = CurrentGameScene();
-		if (!gs || !gs->GetBoard()) { Fail("set_typhoon: 不在 GameScene 或 Board 为空"); return false; }
+		Board* board = CurrentWeatherBoard();
+		if (!board) { Fail("set_typhoon: 当前场景没有天气棋盘"); return false; }
 		auto strengthIt = kTyphoonStrengthNames.find(cmd.value("strength", ""));
 		auto directionIt = kWindDirectionNames.find(cmd.value("direction", "NONE"));
 		if (strengthIt == kTyphoonStrengthNames.end() || directionIt == kWindDirectionNames.end()) {
 			Fail("set_typhoon: strength 必须是 NONE/TYPHOON/SEVERE/SUPER，direction 必须是 NONE/HOUSE/FRONT");
 			return false;
 		}
-		const bool changed = gs->GetBoard()->SetTyphoonForTesting(strengthIt->second, directionIt->second,
+		const bool changed = board->SetTyphoonForTesting(strengthIt->second, directionIt->second,
 			cmd.value("gustIn", 30.0f), cmd.value("directionIn", 30.0f),
 			cmd.value("gustsRemaining", 1), cmd.value("decayIn", 30.0f));
 		const bool expectedSuccess = cmd.value("expectedSuccess", true);
@@ -1999,9 +2005,9 @@ bool TestDriver::ExecuteCurrent() {
 		return true;
 	}
 	if (op == "trigger_typhoon_gust") {
-		GameScene* gs = CurrentGameScene();
-		if (!gs || !gs->GetBoard()) { Fail("trigger_typhoon_gust: 不在 GameScene 或 Board 为空"); return false; }
-		if (!gs->GetBoard()->TriggerTyphoonGustForTesting(cmd.value("plantMoveIn", 0.0f))) {
+		Board* board = CurrentWeatherBoard();
+		if (!board) { Fail("trigger_typhoon_gust: 当前场景没有天气棋盘"); return false; }
+		if (!board->TriggerTyphoonGustForTesting(cmd.value("plantMoveIn", 0.0f))) {
 			Fail("trigger_typhoon_gust: 当前不是带台风的大雨");
 			return false;
 		}
@@ -2176,15 +2182,15 @@ bool TestDriver::ExecuteCurrent() {
 		return true;
 	}
 	if (op == "set_weather_forecast") {
-		GameScene* gs = CurrentGameScene();
-		if (!gs || !gs->GetBoard()) { Fail("set_weather_forecast: 不在 GameScene 或 Board 为空"); return false; }
+		Board* board = CurrentWeatherBoard();
+		if (!board) { Fail("set_weather_forecast: 当前场景没有天气棋盘"); return false; }
 		auto forecastIt = kRainIntensityNames.find(cmd.value("forecast", ""));
 		auto actualIt = kRainIntensityNames.find(cmd.value("actual", ""));
 		if (forecastIt == kRainIntensityNames.end() || actualIt == kRainIntensityNames.end()) {
 			Fail("set_weather_forecast: forecast/actual 必须是 CLEAR/LIGHT/MEDIUM/HEAVY");
 			return false;
 		}
-		if (!gs->GetBoard()->SetWeatherForecastForTesting(forecastIt->second, actualIt->second,
+		if (!board->SetWeatherForecastForTesting(forecastIt->second, actualIt->second,
 			cmd.value("revealIn", 1.0f))) {
 			Fail("set_weather_forecast: 当前关卡不支持天气，或天气尚未初始化");
 			return false;
@@ -2192,7 +2198,7 @@ bool TestDriver::ExecuteCurrent() {
 		if (cmd.contains("typhoonStrength")) {
 			auto typhoonIt = kTyphoonStrengthNames.find(cmd.value("typhoonStrength", ""));
 			if (typhoonIt == kTyphoonStrengthNames.end()
-				|| !gs->GetBoard()->SetPendingHeavyTyphoonForTesting(
+				|| !board->SetPendingHeavyTyphoonForTesting(
 					typhoonIt->second, cmd.value("promptVariant", -1))) {
 				Fail("set_weather_forecast: typhoonStrength 仅允许在公开预报或真实下一天气涉及大雨时使用 NONE/TYPHOON/SEVERE/SUPER，promptVariant 必须为 0..2");
 				return false;

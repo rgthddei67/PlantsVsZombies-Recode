@@ -48,15 +48,15 @@ Plant* WorkshopScene::SelectedFrontPlant() const {
 }
 int WorkshopScene::FrontCellAt(Vector point) const {
     if (point.y < 88 || point.y >= 575) return -1;
-    for (int row = 0; row < Workshop::Rows; ++row) for (int col = 0; col < Workshop::FrontColumns; ++col) {
+    for (int row = 0; row < Workshop::Rows; ++row) for (int col = 0; col < mBoard->mColumns; ++col) {
         const auto center = mBoard->GetCellCenterPosition(row, col);
-        if (std::abs(point.x - center.x) < 40 && std::abs(point.y - center.y) < 50) return row * Workshop::FrontColumns + col;
+        if (std::abs(point.x - center.x) < 40 && std::abs(point.y - center.y) < 50) return row * mBoard->mColumns + col;
     }
     return -1;
 }
 Plant* WorkshopScene::FrontPlantAt(Vector point) const {
     const int cell = FrontCellAt(point);
-    return cell >= 0 ? mBoard->GetNormalPlantAt(cell / Workshop::FrontColumns, cell % Workshop::FrontColumns) : nullptr;
+    return cell >= 0 ? mBoard->GetNormalPlantAt(cell / mBoard->mColumns, cell % mBoard->mColumns) : nullptr;
 }
 void WorkshopScene::SelectFrontPlant(PlantType type) {
     const auto* definition = Workshop::FindPlant(type);
@@ -83,12 +83,12 @@ void WorkshopScene::UpdateFrontPreview(Graphics* g) {
     if (mHeldPlantPreview) mHeldPlantPreview->SetPosition(g->LogicalToWorld(mouse.x, mouse.y));
     int cell = FrontCellAt(mouse);
     if (cell >= 0 && !mBoard->WorkshopPlantPlacementReason(mFrontBuildType,
-        cell / Workshop::FrontColumns, cell % Workshop::FrontColumns).empty()) cell = -1;
+        cell / mBoard->mColumns, cell % mBoard->mColumns).empty()) cell = -1;
     if (cell != mPlantPreviewCell) {
         if (mCellPlantPreview) { mCellPlantPreview->Die(); mCellPlantPreview = nullptr; }
         mPlantPreviewCell = cell;
         if (cell >= 0) mCellPlantPreview = mBoard->CreatePlantingPreview(mFrontBuildType,
-            cell / Workshop::FrontColumns, cell % Workshop::FrontColumns);
+            cell / mBoard->mColumns, cell % mBoard->mColumns);
     }
 }
 
@@ -106,7 +106,7 @@ void WorkshopScene::UpdateFrontInput() {
 }
 
 void WorkshopScene::HandleFrontClick(int cell) {
-    const int row = cell / Workshop::FrontColumns, col = cell % Workshop::FrontColumns;
+    const int row = cell / mBoard->mColumns, col = cell % mBoard->mColumns;
     if (mFrontTool == FrontTool::Plant) {
         const auto* definition = Workshop::FindPlant(mFrontBuildType);
         const auto reason = mBoard->WorkshopPlantPlacementReason(mFrontBuildType, row, col);
@@ -285,7 +285,7 @@ void WorkshopScene::DrawFrontOverlay(Graphics* g) {
     const auto* selected = SelectedFrontPlant();
     if (mTouchActionButton->IsEnabled()) mTouchActionButton->Draw(g);
     if (mFrontTool == FrontTool::Remove) {
-        for (int row = 0; row < Workshop::Rows; ++row) for (int col = 0; col < Workshop::FrontColumns; ++col) {
+        for (int row = 0; row < Workshop::Rows; ++row) for (int col = 0; col < mBoard->mColumns; ++col) {
             const auto center = mBoard->GetCellCenterPosition(row, col);
             g->DrawRect(center.x - 40, center.y - 50, 80, 100, glm::vec4(240, 232, 152, 110));
         }
@@ -295,7 +295,7 @@ void WorkshopScene::DrawFrontOverlay(Graphics* g) {
         g->DrawRect(center.x - 39, center.y - 49, 78, 98, glm::vec4(255, 227, 113, 255));
     }
     if (cell >= 0 && !mLeftPanning && mFrontTool != FrontTool::Plant) {
-        const int row = cell / Workshop::FrontColumns, col = cell % Workshop::FrontColumns;
+        const int row = cell / mBoard->mColumns, col = cell % mBoard->mColumns;
         const auto center = mBoard->GetCellCenterPosition(row, col);
         const auto* plant = mBoard->GetNormalPlantAt(row, col);
         const bool remove = mFrontTool == FrontTool::Remove;
@@ -315,7 +315,7 @@ void WorkshopScene::DrawFrontOverlay(Graphics* g) {
         : mFrontTool == FrontTool::Plant ? std::string("种植中：") + Workshop::FindPlant(mFrontBuildType)->name + " · 选格放置" + cancel
         : "打开植物图册 · 点植物查看升级与能力 · 左侧按钮配置本路弹药";
     if (mFrontTool == FrontTool::Plant && cell >= 0) {
-        const auto reason = mBoard->WorkshopPlantPlacementReason(mFrontBuildType, cell / Workshop::FrontColumns, cell % Workshop::FrontColumns);
+        const auto reason = mBoard->WorkshopPlantPlacementReason(mFrontBuildType, cell / mBoard->mColumns, cell % mBoard->mColumns);
         if (!reason.empty()) status = reason + cancel;
     }
     if (mFrontTool == FrontTool::Inspect && World().ChallengeRules().mechanisms > 0)

@@ -1,4 +1,5 @@
 #pragma once
+#include "../WeatherTypes.h"
 #include <array>
 #include <cstdint>
 #include <numeric>
@@ -26,7 +27,7 @@ inline constexpr int MaxShootersPerLane = FrontColumns; // 旧增援入口也服
 inline constexpr int RepairCost = 100; // 修复一点基地生命的阳光费用
 inline constexpr int ExpansionCost = 250; // 工厂宽、高各扩建两格的阳光费用，分别不超过 20 格
 inline constexpr float GrowPeriod = 2.5f; // 基础育豆机制造一颗豌豆的间隔，单位：秒
-inline constexpr float GrowEnergy = 2.0f; // 每颗豌豆消耗的阳光能源
+inline constexpr float GrowEnergy = 1.0f; // 每颗豌豆消耗的阳光能源
 inline constexpr float SolarRate = 1.2f; // 基础集光器每秒产生的阳光能源
 inline constexpr float EnergyLimit = 50000.0f; // 全基地阳光池上限，容纳三倍困难奖励；容量不足时保留待领奖任务
 inline constexpr float TransportPeriod = 0.25f; // 基础物流与电路节拍，单位：秒
@@ -41,7 +42,7 @@ inline constexpr std::array<int, 3> UpgradeWaves{0, 2, 5}; // 达到对应等级
 enum class Machine { Empty, Solar, Grower, Belt, Splitter, Store, Feeder,
     Switch, EnemySensor, StockSensor, And, Or, Not, Timer, Latch, Cooler,
     SporeGrower, MelonGrower, SalvagePort, Recycler, Counter, Cannon, PowerBox, RepairAssembler, PressureGrower,
-    DelayRelay, Pulse, StockRegulator, Count };
+    DelayRelay, Pulse, StockRegulator, Battery, Photovoltaic, Windmill, Reactor, Count };
 // 弹药与维修包进入前线弹仓，残骸只参与工厂物流；本版存档单独校验。
 enum class Ammo { Pea, Ice, Spore, Melon, IceMelon, RepairKit, Scrap, Count };
 inline constexpr int AmmoCount = static_cast<int>(Ammo::Scrap);
@@ -58,7 +59,11 @@ inline constexpr float RepairKitEnergy = 10; // 每份维修包加工消耗的�
 inline constexpr std::array<float, 3> RepairKitPeriods{4, 3.2f, 2.5f}; // 维修机各级生产周期，游戏秒/包
 inline constexpr int MainPowerSource = -2; // 固定总站身份，不占工厂格；-1 表示未接电
 inline constexpr int StarterPowerBox = 2 * MaxColumns; // 开局配电箱格位，位于两台集光器下方
-inline constexpr int SaveVersion = 10; // v10 扩展蓝图与电路；旧档保留委托奖励、已抽出兵名单和旧蓝图资格
+inline constexpr int SaveVersion = 11; // v11 新增蓄电、自发电与携敌收波；同时迁移开波检查点
+inline constexpr double BaseStorage = 1.0, BatteryStorage = 1.5; // 总站和每组接入电池的容量，kWh
+inline constexpr int ReactorStartCost = 180; // 单台核电每波开机费用，阳光
+inline constexpr float TailDuration = 20; // 最后一只计划僵尸进场后至携敌收波的秒数
+bool IsPowerFacility(Machine type);
 inline constexpr int MaxAssaultSpawns = 315; // 原105只波次上限乘最大三倍尸潮，不含僵尸自身召唤
 inline constexpr float PressureGrowerRate = 3, PressureGrowerPower = 2; // 相同等级的产能与耗电倍率
 inline constexpr int HeavyGatlingCost = 600, BlazeTorchCost = 350; // 蓝图解锁后改造/种植费用，阳光
@@ -114,7 +119,7 @@ inline constexpr std::array<float, 6> GridCapacities{12, 16, 24, 36, 48, 60}; //
 inline constexpr std::array<int, 6> GridCosts{0, 225, 450, 750, 1125, 1500}; // 购买目标电网等级的阳光费用，首版报价统一提高至 1.5 倍
 int UnlockedGridLevel(int completedWaves);
 struct PowerInfo {
-    float capacity = 0, demand = 0, speed = 1;
+    float capacity = 0, demand = 0, speed = 1, generation = 0, supplied = 0; // 全部功率为 kW
 };
 struct BranchPower {
     float demand = 0, allocated = 0, speed = 0;
@@ -204,7 +209,22 @@ public:
     bool CanConnectPower(int source, int target) const;
     /** 改线/断线均保留缓存与进度，拆除来源时自动断开引用。 */
     bool ConnectPower(int source, int target);
-    PowerNetwork Distribution() const;
+    PowerNetwork Distribution(float seconds = 1.0f / 60) const;
+    /** 总站交易仅在准备期开放；按本次可容纳并可负担的实际电量扣费。 */
+    bool BuyElectricity(double requested);
+    double Purchasable(double requested) const;
+    int ElectricityPrice() const;
+    double StorageCapacity() const;
+    double StoredElectricity() const { return mStoredKwh; }
+    float TailRemaining() const { return mTailRemaining; }
+    /** 从 Board 实况或公开预报派生的单位出力；只用于当前模拟或准备期预览。 */
+    void SetPowerWeather(RainIntensity rain, TyphoonStrength wind);
+    float UnitGeneration(Machine type) const;
+    int ReactorStartTotal() const;
+    int FootprintOwner(int index) const;
+    double WaveConsumption() const { return mUsedKwh; }
+    double WaveGeneration() const { return mGeneratedKwh; }
+    double WaveSpill() const { return mSpilledKwh; }
     float MachineSpeed(int index) const;
     /** 修复的资源预检与原子付款；任一资源不足时均不扣除。 */
     bool CanRepair(int row, float sunCost) const;
@@ -300,7 +320,7 @@ public:
     bool Enabled(int index) const;
     /** 加工电源开关；与 A 口取 AND，关机保留原料、成品和加工进度。 */
     bool SetMachineRunning(int index, bool running);
-    bool UpgradeGrid();
+
     int GridLevel() const { return mGridLevel; }
     bool LegacyAssault() const { return mLegacyAssault; }
     /** 准备期返回开波后的需求预估；旧袭击宽限期间速度固定为 1。 */
@@ -338,7 +358,10 @@ private:
     int mRemainingSpawns = 0, mSpawned = 0;
     std::uint32_t mSpawnRandom = 0xA341316Cu;
     std::vector<int> mAssaultTypes;
-    int mGridLevel = 1;
+    int mGridLevel = 1; // 历史已购电网等级折算为总站的永久储电扩容
+    double mStoredKwh = BaseStorage, mUsedKwh = 0, mGeneratedKwh = 0, mSpilledKwh = 0;
+    float mSolarKw = 24, mWindKw = 6; // Board 天气的只读派生缓存，不单独存档
+    float mTailRemaining = TailDuration;
     bool mLegacyAssault = false; // 旧档未结束的一波及其重试保留原产速/出怪，首次结算后取消
     int mProduced = 0, mFired = 0, mDelivered = 0;
     int mProcessed = 0, mIceFired = 0;
