@@ -380,7 +380,7 @@ bool World::StartAssault() {
     mPhase = Phase::Assault; mSpawned = 0; mWaveScrap = 0;
     mRewardedZombieIDs.clear();
     mWaveChallenge = mCommissions.ChallengeForWave(mCompletedWaves + 1);
-    mRemainingSpawns = (5 + std::min(100, mCompletedWaves * 2)) * ChallengeRules().count;
+    mRemainingSpawns = BaseAssaultCount(mCompletedWaves + 1, mLegacyAssault) * ChallengeRules().count;
     mAssaultTypes = RollAssaultTypes(mCompletedWaves + 1, mRemainingSpawns, mSpawnRandom, ChallengeRules().eliteWeight);
     mSpawnClock = 1; return true;
 }
@@ -655,6 +655,11 @@ bool World::ReserveAmmo(int row, Ammo type, int count) {
         || count <= 0 || mLanes[row].Inventory(type) < count) return false;
     mLanes[row].Inventory(type) -= count; return true;
 }
+int World::StageSpawnEnd(int stage) const {
+    const int total = mPhase == Phase::Planning ? BaseAssaultCount(mCompletedWaves + 1, mLegacyAssault) * ChallengeRules().count : mSpawned + mRemainingSpawns;
+    return (total * (std::clamp(stage, 0, 2) + 1) + 2) / 3;
+}
+
 int World::NextSpawnRow() const {
     if (mPhase != Phase::Assault || mRemainingSpawns <= 0 || mSpawnClock > 0) return -1;
     const int stage = AssaultStage(), focus = FocusRoute(stage);
@@ -666,10 +671,10 @@ int World::NextSpawnRow() const {
 }
 void World::CommitSpawn() {
     if (NextSpawnRow() < 0) return;
-    const int baseCount = 5 + std::min(100, mCompletedWaves * 2);
+    const int pacingCount = AssaultPacingCount(mCompletedWaves + 1);
     const int totalCount = mSpawned + mRemainingSpawns;
-    // 首只仍在1秒出现；用间隔数的比例保持最后一只到场时刻，尸潮增加同屏压力而非拖长整波。
-    mSpawnClock += std::max(0.8f, 2.5f - mCompletedWaves * 0.08f) * (baseCount - 1.0f) / std::max(1, totalCount - 1);
+    // 保留首尾到场时刻：前八波减量会拉开间隔，尸潮加量会缩短间隔；读档按已排好的名单推进。
+    mSpawnClock += std::max(0.8f, 2.5f - mCompletedWaves * 0.08f) * (pacingCount - 1.0f) / std::max(1, totalCount - 1);
     ++mSpawned; --mRemainingSpawns;
 }
 void World::CompleteAssault() {
@@ -822,7 +827,7 @@ void World::ReadState(const nlohmann::json& s) {
     }
     mEnergy = ReadFloat(s, "energy", 0, EnergyLimit);
     mTransportClock = ReadFloat(s, "transportClock", 0, TransportPeriod);
-    mSpawnClock = ReadFloat(s, "spawnClock", -1, 3);
+    mSpawnClock = ReadFloat(s, "spawnClock", -1, 5); // 首波普通袭击的出兵间隔为 5 s，波前检查点也可能保留该倒计时。
     mRemainingSpawns = ReadInt(s, "remainingSpawns", 0, MaxAssaultSpawns);
     mSpawned = ReadInt(s, "spawned", 0, MaxAssaultSpawns);
     Require(s.at("spawnRandom").is_number_integer() && s.at("spawnRandom") > 0 && s.at("spawnRandom") <= UINT32_MAX, "出怪随机状态错误");

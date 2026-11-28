@@ -48,6 +48,18 @@ inline int PlantCost(const World& world, const PlantDefinition& plant) {
     return world.Tasks().FreeUses(plant.blueprint) > 0 ? 0 : plant.cost;
 }
 
+/** 首尾出兵时刻沿用的参考数量，也是旧版普通波的累计出兵数。wave 从 1 开始。 */
+inline constexpr int AssaultPacingCount(int wave) {
+    return 5 + 2 * std::clamp(wave - 1, 0, 50);
+}
+
+/** 每波新排入名单的基础只数，挑战倍率由开波事务应用。 */
+inline constexpr int BaseAssaultCount(int wave, bool legacyAssault = false) {
+    constexpr std::array earlyCounts{3, 4, 6, 8, 10, 12, 15, 18}; // 第 1～8 波的普通袭击只数，给开局产线留出补弹时间
+    if (!legacyAssault && wave >= 1 && wave <= static_cast<int>(earlyCounts.size())) return earlyCounts[wave - 1];
+    return AssaultPacingCount(wave);
+}
+
 struct Threat {
     int wave; ZombieType type; const char* name;
     int period, slot; // period 同时表达新池稀有度；slot 仅用于旧版定表迁移，零基序号

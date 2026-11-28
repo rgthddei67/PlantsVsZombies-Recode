@@ -59,6 +59,33 @@ void ClearWave(World& world) {
 }
 }
 int main() {
+    {
+        World& world = TestWorld();
+        World& restored = TestWorld();
+        std::string error;
+        for (const int expected : {3, 4, 6, 8, 10, 12, 15, 18, 21}) {
+            Check(world.StageSpawnEnd(2) == expected, "early wave preview uses the new primary count");
+            Check(world.StartAssault() && world.RemainingSpawns() == expected, "early assault matches preview");
+            Step(world, 1.1f);
+            Check(world.RemainingSpawns() == expected - 1, "first zombie enters at one second");
+            const auto afterFirst = world.Save();
+            Check(restored.Load(afterFirst, error) && restored.Save() == afterFirst, "long early spawn countdown survives a save");
+            if (world.CompletedWaves() == 0) {
+                auto oldWave = afterFirst;
+                oldWave["state"]["assaultTypes"] = {0, 0, 0, 0, 0};
+                oldWave["state"]["remainingSpawns"] = 4;
+                oldWave["state"]["spawnClock"] = 2.5;
+                Check(restored.Load(oldWave, error) && restored.Save() == oldWave, "existing five-zombie wave keeps its queue");
+                Step(restored, 2.6f);
+                Check(restored.RemainingSpawns() == 3 && restored.StageSpawnEnd(2) == 5, "saved wave advances on its original schedule");
+                Step(world, 9.8f);
+                Check(world.RemainingSpawns() == 1, "lighter first wave leaves time to produce before its last spawn");
+                Step(world, .2f);
+                Check(world.RemainingSpawns() == 0, "lighter first wave finishes spawning at eleven seconds");
+            }
+            ClearWave(world);
+        }
+    }
     const auto starterGuide = GuideTopics(0);
     Check(starterGuide.size() == 8 && starterGuide.front() == 0, "newcomer guide contains only starter machines and pea");
     const auto firstUnlock = GuideTopics(1, 0), circuitsUnlock = GuideTopics(2, 1);
@@ -86,7 +113,7 @@ int main() {
     {
         for (const auto& threat : Threats) for (std::uint32_t seed = 1; seed <= 30; ++seed) {
             auto random = seed;
-            const auto roster = RollAssaultTypes(threat.wave, 5 + std::min(100, (threat.wave - 1) * 2), random);
+            const auto roster = RollAssaultTypes(threat.wave, BaseAssaultCount(threat.wave), random);
             Check(std::count(roster.begin(), roster.end(), static_cast<int>(threat.type)) == 1, "every debut guarantees one newcomer");
             Check(std::find(roster.begin(), roster.end(), static_cast<int>(ZombieType::ZOMBIE_NORMAL)) != roster.end(), "normal zombies remain in every wave");
             for (int type : roster) if (type != static_cast<int>(ZombieType::ZOMBIE_NORMAL)) {

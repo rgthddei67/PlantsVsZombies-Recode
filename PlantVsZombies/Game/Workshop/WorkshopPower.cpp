@@ -207,11 +207,6 @@ bool World::SpendRepair(int row, float sunCost) {
     mEnergy -= sunCost; --mLanes[row].Inventory(Ammo::RepairKit); return true;
 }
 
-int World::StageSpawnEnd(int stage) const {
-    const int total = mPhase == Phase::Planning ? (5 + std::min(100, mCompletedWaves * 2)) * ChallengeRules().count : mSpawned + mRemainingSpawns;
-    return (total * (std::clamp(stage, 0, 2) + 1) + 2) / 3;
-}
-
 int World::AssaultStage() const {
     return mSpawned < StageSpawnEnd(0) ? 0 : mSpawned < StageSpawnEnd(1) ? 1 : 2;
 }
