@@ -789,6 +789,9 @@ void WorkshopScene::ShowDeath() {
 
 void WorkshopScene::Update() {
     const auto before = World().State(); const int waves = World().CompletedWaves();
+    // 按钮回调和 Esc 都可能关框；本步的其余输入仍归原来的模态层。
+    const auto inputDialog = mUIManager.GetTopActiveMessageBox();
+    const bool hadStandardDialog = mUIManager.HasActiveStandardDialog();
     Scene::Update();
     if (mPending == Pending::Back) { SceneManager::GetInstance().SwitchTo("MainMenuScene"); return; }
     if (mPending == Pending::Reset || mPending == Pending::Retry) {
@@ -812,29 +815,28 @@ void WorkshopScene::Update() {
         if (!TutorialSeen("practice:intro") && (!GameAPP::mAutoTestMode || TestDriver::GetInstance().WorkshopTutorials())) OpenPractice();
     }
     auto& catalogInput = GameAPP::GetInstance().GetInputHandler();
-    bool escapeConsumed = false;
-    if (catalogInput.IsKeyPressed(SDLK_ESCAPE)) {
-        if (mCommissionsDialog && mUIManager.GetTopActiveMessageBox() == mCommissionsDialog) { CloseCommissions(); escapeConsumed = true; }
-        else if (mReasonDialog && mReasonDialog->IsActive()) { mReasonDialog->Close(); escapeConsumed = true; }
-        else if (mPracticeDialog && mPracticeDialog->IsActive()) { ClosePractice(); escapeConsumed = true; }
-        else if (mGuide && mGuide->IsActive()) { CloseGuide(); escapeConsumed = true; }
-        else if (mCleanupDialog && mCleanupDialog->IsActive()) { mCleanupDialog->Close(); escapeConsumed = true; }
-        else if (mMachineConfig && mMachineConfig->IsActive()) { CloseMachineConfig(); escapeConsumed = true; }
-        else if (IsCatalogOpen()) { CloseCatalog(); escapeConsumed = true; }
-        else if (mPlantCatalog && mPlantCatalog->IsActive()) { ClosePlantCatalog(); escapeConsumed = true; }
-        else if (const auto box = mDismissibleDialog.lock(); box && box == mUIManager.GetTopActiveMessageBox()) {
-            box->Close(); mDismissibleDialog.reset(); CancelTool(); escapeConsumed = true;
+    if (catalogInput.IsKeyPressed(SDLK_ESCAPE) && inputDialog && inputDialog == mUIManager.GetTopActiveMessageBox()) {
+        if (inputDialog == mCommissionsDialog) CloseCommissions();
+        else if (inputDialog == mReasonDialog) mReasonDialog->Close();
+        else if (inputDialog == mPracticeDialog) ClosePractice();
+        else if (inputDialog == mGuide) CloseGuide();
+        else if (inputDialog == mCleanupDialog) mCleanupDialog->Close();
+        else if (inputDialog == mMachineConfig) CloseMachineConfig();
+        else if (inputDialog == mCatalog) CloseCatalog();
+        else if (inputDialog == mPlantCatalog) ClosePlantCatalog();
+        else if (inputDialog == mDismissibleDialog.lock()) {
+            inputDialog->Close(); mDismissibleDialog.reset(); CancelTool();
         }
     }
-    if (!mUIManager.GetTopActiveMessageBox() && catalogInput.IsKeyPressed(SDLK_b)) { if (mFrontView) OpenPlantCatalog(); else OpenCatalog(); }
-    const bool modal = mUIManager.GetTopActiveMessageBox() != nullptr;
+    if (catalogInput.IsKeyPressed(SDLK_b) && !inputDialog && !mUIManager.GetTopActiveMessageBox()) { if (mFrontView) OpenPlantCatalog(); else OpenCatalog(); }
+    const bool modal = inputDialog || mUIManager.GetTopActiveMessageBox();
     UpdatePractice();
     UpdateMaterialWarnings();
     if (modal) { CancelMapGesture(); ClearFrontPreview(); }
-    if (World().State() != Workshop::Phase::Dead && catalogInput.IsKeyPressed(SDLK_SPACE)) Act("pause");
+    if (catalogInput.IsKeyPressed(SDLK_SPACE) && !hadStandardDialog && World().State() != Workshop::Phase::Dead) Act("pause");
     if (!modal) {
         auto& input = GameAPP::GetInstance().GetInputHandler();
-        if (!escapeConsumed && (input.IsKeyPressed(SDLK_ESCAPE) || input.IsMouseButtonPressed(SDL_BUTTON_RIGHT))) CancelTool();
+        if (input.IsKeyPressed(SDLK_ESCAPE) || input.IsMouseButtonPressed(SDL_BUTTON_RIGHT)) CancelTool();
         if (!mFrontView && input.IsKeyPressed(SDLK_p)) SelectTool(Tool::Power);
         if (!mFrontView && input.IsKeyPressed(SDLK_r)) RotateMachine(HoveredMachine());
         if (!UpdateViewportTouch()) {

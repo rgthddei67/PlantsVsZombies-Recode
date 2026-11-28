@@ -658,7 +658,8 @@ int GameAPP::Run()
 					skipResumedFrame = true;
 					DeltaTime::ResetFrameClock();
 					mInputHandler->ResetInput();
-					if (!DeltaTime::IsPaused()) AudioSystem::ResumeMusic();
+					// 场景暂停只控制模拟时钟；恢复进入后台时暂停的音乐。
+					AudioSystem::ResumeMusic();
 					Mix_Resume(-1);
 					m_graphics->RecomputeLetterbox();
 					continue;
