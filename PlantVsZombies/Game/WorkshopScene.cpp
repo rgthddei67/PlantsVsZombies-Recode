@@ -95,6 +95,10 @@ bool WorkshopScene::RebuildFrontline(const nlohmann::json& document) {
     mGridDialog.reset();
     mMaterialWarnings.fill({}); mMaterialNotice.clear(); mMaterialCheckAt = 0; mMaterialNoticeUntil = 0;
     CloseGuide(false);
+    CloseCatalog(false);
+    ClosePlantCatalog(false);
+    if (mQuotaDialog) mQuotaDialog->Close();
+    mQuotaDialog.reset();
     ClearFrontPreview();
     GameObjectManager::GetInstance().DestroyAllGameObjects();
     if (auto* particles = GetParticleSystem()) particles->ClearAll();
@@ -325,7 +329,10 @@ void WorkshopScene::CreateControls() {
     mRotateButton = MakeButton("　旋转 R", 180, 92, 90, [this] { RotateMachine(TouchControls() ? mSelected : HoveredMachine()); });
     mWireAButton = MakeButton("　接 A", 275, 92, 90, [this] { SelectTool(Tool::WireA); });
     mWireBButton = MakeButton("　接 B", 370, 92, 90, [this] { SelectTool(Tool::WireB); });
-    mDisconnectButton = MakeButton("　断线", 465, 92, 100, [this] { Act("disconnect", mSelected); });
+    mDisconnectButton = MakeButton("　断线", 465, 92, 100, [this] {
+        if (mTracedWire) CutWire(*mTracedWire);
+        else OpenWireList();
+    });
     mConfigButton = MakeButton("　配置", 570, 92, 90, [this] { OpenMachineConfig(mSelected); });
     mFitButton = MakeButton("　全图", 670, 92, 95, [this] { FitFactory(); });
     mZoomOutButton = MakeButton("－", 775, 92, 45, [this] { ZoomFactory(mMapZoom / 1.2f, Vector(kGridX + kViewW / 2, kGridY + kViewH / 2)); });
@@ -401,8 +408,10 @@ std::shared_ptr<Button> WorkshopScene::GetControlButton(const std::string& actio
         if (action == "wire_list_close") return mWireListDialog->GetButton(0);
         if (action == "wire_prev") return mWireListDialog->GetButton(1);
         if (action == "wire_next") return mWireListDialog->GetButton(2);
-        for (int row = 0; row < 8; ++row)
+        for (int row = 0; row < 8; ++row) {
             if (action == "wire_row_" + std::to_string(row)) return mWireListDialog->GetButton(3 + row);
+            if (action == "wire_cut_" + std::to_string(row)) return mWireListDialog->GetButton(11 + row);
+        }
     }
     if (action == "grid_close") return mGridDialog && mGridDialog->IsActive() ? mGridDialog->GetButton(0) : nullptr;
     if (action == "fill_power") return mGridDialog && mGridDialog->IsActive() ? mGridDialog->GetButton(3) : nullptr;
@@ -479,7 +488,6 @@ void WorkshopScene::UpdateUpgradeControls() {
     for (const auto& button : {mWireAButton, mWireBButton}) if (button) {
         button->SetSkipDraw(mFrontView || !circuits); button->SetEnabled(!mFrontView && circuits);
     }
-    if (mDisconnectButton) mDisconnectButton->SetSkipDraw(mFrontView || !circuits);
     if (mRotateButton) {
         const bool rotatePreview = !TouchControls() && mTool == Tool::Build;
         mRotateButton->SetEnabled(!mFrontView && (rotatePreview ? Workshop::HasDirectionalOutput(mBuildType)
@@ -496,7 +504,10 @@ void WorkshopScene::UpdateUpgradeControls() {
         else if (repeat) mTouchActionButton->SetText(mContinuousTouch ? "连续：开" : "连续：关");
     }
     if (mConfigButton) mConfigButton->SetEnabled(!mFrontView && selected && selected->type != M::Empty);
-    if (mDisconnectButton) mDisconnectButton->SetEnabled(!mFrontView && circuits && selected && (selected->inputs[0] >= 0 || selected->inputs[1] >= 0));
+    if (mDisconnectButton) {
+        mDisconnectButton->SetText(mTracedWire ? "　断开此线" : "　断线");
+        mDisconnectButton->SetEnabled(!mFrontView);
+    }
     for (size_t i = 0; i < mQuickButtons.size(); ++i)
         mQuickButtons[i]->SetEnabled(!mFrontView && i < mRecentMachines.size() && World().Unlocked(mRecentMachines[i]));
     if (mSidebarConfigButton) mSidebarConfigButton->SetEnabled(!mFrontView && selected && selected->type != M::Empty);
@@ -628,7 +639,7 @@ bool WorkshopScene::Act(const std::string& action, int index, const std::string&
     else if (action == "fit") { FitFactory(); return true; }
     else if (action == "zoom") { ZoomFactory(static_cast<float>(value) / 100, Vector(kGridX + kViewW / 2, kGridY + kViewH / 2)); return true; }
     else if (action == "repair") result = World().Repair();
-    else if (action == "start") { result = mBoard->BeginWorkshopAssault(); if (result) { mPaused = false; SetFrontView(true); DeltaTime::SetPaused(false); } }
+    else if (action == "start") { result = mBoard->BeginWorkshopAssault(); if (result) SetFrontView(true); }
     else if (action == "view_front") { SetFrontView(true); return true; }
     else if (action == "view_factory") { SetFrontView(false); return true; }
     else if (action == "pause") { mPaused = !mPaused; DeltaTime::SetPaused(mPaused); return true; }
@@ -656,6 +667,8 @@ bool WorkshopScene::Act(const std::string& action, int index, const std::string&
     } else {
         mNotice = action == "start" && World().Energy() < World().ReactorStartTotal() ? "核电启动费不足：请关闭部分核电站，或预留开波阳光。"
             : action == "remove" && index >= 0 && World().Cells()[index].type == Workshop::Machine::Battery ? "剩余电量超出拆除后的容量；用掉部分储电后再拆。"
+            : action == "disconnect_power" && index >= 0 && index < Workshop::CellCount && World().Cells()[index].type == Workshop::Machine::Battery ? "先用掉超出剩余容量的储电，再断开电池。"
+            : action == "disconnect_power" && index >= 0 && index < Workshop::CellCount && World().Cells()[index].type == Workshop::Machine::Reactor ? "核电站仅可在准备期断开。"
             : action == "expand" ? "扩建需守住第 3 波、250 阳光，宽高各增加 2 格，最多 20×20。"
             : action == "shooter" || action == "ice_shooter" ? "前线左侧六列可种植；检查空格、解锁波次与阳光。"
             : action == "recipe" ? "冰瓜配方需守住第8波；已开工时做完当前一份再切换。"
@@ -752,6 +765,8 @@ void WorkshopScene::ShowHelp() {
     OpenGuide();
 }
 void WorkshopScene::ShowDeath() {
+    // 战斗可在嵌套面板内结束，失败后应立即接管输入。
+    while (auto box = mUIManager.GetTopActiveMessageBox()) box->Close();
     CancelTool();
     mDeathShown = true;
     GameMessageBox::Builder(Vector(550, 290)).Title("防线被突破了")
@@ -805,9 +820,9 @@ void WorkshopScene::Update() {
     UpdatePractice();
     UpdateMaterialWarnings();
     if (modal) { CancelMapGesture(); ClearFrontPreview(); }
+    if (World().State() != Workshop::Phase::Dead && catalogInput.IsKeyPressed(SDLK_SPACE)) Act("pause");
     if (!modal) {
         auto& input = GameAPP::GetInstance().GetInputHandler();
-        if (input.IsKeyPressed(SDLK_SPACE)) Act("pause");
         if (!escapeConsumed && (input.IsKeyPressed(SDLK_ESCAPE) || input.IsMouseButtonPressed(SDL_BUTTON_RIGHT))) CancelTool();
         if (!mFrontView && input.IsKeyPressed(SDLK_p)) SelectTool(Tool::Power);
         if (!mFrontView && input.IsKeyPressed(SDLK_r)) RotateMachine(HoveredMachine());
@@ -816,7 +831,7 @@ void WorkshopScene::Update() {
             else UpdateFactoryInput();
         }
     }
-    if (!mPaused && !modal) {
+    if (!mPaused && World().State() != Workshop::Phase::Dead) {
         const float dt = DeltaTime::GetDeltaTime();
         if (World().State() == Workshop::Phase::Assault) {
             mVisualTime += dt;
@@ -827,10 +842,16 @@ void WorkshopScene::Update() {
     }
     if (before != World().State()) SaveBase();
     if (waves != World().CompletedWaves()) mNotice = std::format("第 {} 波结束，留场 {} 只敌人，下波继续。", World().CompletedWaves(), std::accumulate(World().EnemyCounts().begin(), World().EnemyCounts().end(), 0));
-    if (World().State() == Workshop::Phase::Dead && !mDeathShown && !modal) ShowDeath();
+    if (waves != World().CompletedWaves()) {
+        if (IsCatalogOpen()) RefreshCatalog();
+        if (mPlantCatalog && mPlantCatalog->IsActive()) RefreshPlantCatalog();
+    }
+    if (mMachineConfig && mMachineConfig->IsActive()) RefreshMachineConfig();
+    RefreshCommissions();
+    if (World().State() == Workshop::Phase::Dead && !mDeathShown) ShowDeath();
     CheckGuideUnlocks();
     RefreshTouchViewport();
-    DeltaTime::SetPaused(mPaused || mUIManager.GetTopActiveMessageBox() != nullptr || World().State() == Workshop::Phase::Dead);
+    DeltaTime::SetPaused(mPaused || World().State() == Workshop::Phase::Dead);
     mPauseButton->SetText(mPaused ? "　继续" : "　暂停");
     mStartButton->SetEnabled(World().State() == Workshop::Phase::Planning);
     UpdateUpgradeControls();

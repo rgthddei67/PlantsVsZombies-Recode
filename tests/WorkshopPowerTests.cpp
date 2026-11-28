@@ -106,9 +106,10 @@ void TestWorkshopPower() {
     Check(UpgradeCost(75, 1) == 75 && UpgradeCost(150, 2) == 300 && GridCosts[1] == 225 && GridCosts[5] == 1500, "only grid upgrades cost 1.5 times; machines and plants unchanged");
     auto w = Fixture(2);
     Check(!w->BuyElectricity(.25) && w->Build(26, Machine::Battery, 0) && w->ConnectPower(MainPowerSource, 26)
-        && w->StorageCapacity() == 2.5 && w->BuyElectricity(.25) && w->Energy() == 9370, "empty expansion and exact quarter-kWh purchase");
+        && w->StorageCapacity() == 2.5 && w->BuyElectricity(.25) && w->Energy() == 9385, "empty expansion and exact quarter-kWh purchase");
     Check(w->StoredElectricity() == 1.25 && !w->CanConnectPower(-1, 26), "charged battery cannot be disconnected and lose bought power");
-    Check(w->ElectricityPrice() == 120 && Fixture(3)->ElectricityPrice() == 240 && Fixture(7)->ElectricityPrice() == 360, "wave price boundaries");
+    Check(w->ElectricityPrice() == 60 && Fixture(7)->ElectricityPrice() == 60 && Fixture(8)->ElectricityPrice() == 90
+        && Fixture(9)->ElectricityPrice() == 120 && Fixture(16)->ElectricityPrice() == 330 && Fixture(17)->ElectricityPrice() == 360 && Fixture(25)->ElectricityPrice() == 360, "wave price boundaries");
     for (int i = 2; i < 10; ++i) Check(w->Build(i, Machine::Grower, 1) && w->ConnectPower(StarterPowerBox, i), "overload machines");
     Check(std::abs(w->Power().speed - 1) < .001f, "exact capacity runs full speed");
     w->Build(22, Machine::Grower, 1); w->ConnectPower(StarterPowerBox, 22);

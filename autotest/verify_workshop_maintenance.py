@@ -28,6 +28,8 @@ def generate():
     wait(90); add('click', target='main_menu_workshop', hold_frames=6, trace=True); wait(20)
     act('pause'); snap('starter'); picture('01_starter_controls')
     load('starter', {'/state/completedWaves':9,'/guideSeenWave':9,'/powerGuideSeen':True,'/state/energy':9000})
+    # The wave-nine fixture also unlocks the commission, relay and pulse introductions.
+    for _ in range(3): act('guide_close'); wait()
     for index, kind in [(2,'melon_grower'),(3,'cooler'),(4,'belt'),(5,'feeder'),(6,'switch')]: act('build', index, kind)
     act('wire_b', 5, value=6)
     snap('layout')
@@ -74,7 +76,8 @@ def verify():
     def state(name): return read(name)['workshop']
     assert read('status')['status'] == 'passed'
     initial = state('01_starter_controls')['visibleControls']
-    assert not set(initial) & {'repair','expand','configure_tool','disconnect_tool','rotate_tool','front_ability','front_auto'}
+    assert not set(initial) & {'repair','expand','configure_tool','rotate_tool','front_ability','front_auto'}
+    assert 'disconnect_tool' in initial
     config = state('02_feeder_config')['configControls']
     assert 'cfg_disconnect_a' not in config and 'cfg_disconnect_b' in config and 'cfg_cleanup' in config
     assert 'cfg_cleanup' not in state('04_cleaned_config')['configControls']

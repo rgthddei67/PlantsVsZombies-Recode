@@ -1,7 +1,6 @@
 #include "WorkshopScene.h"
 #include "Workshop/WorkshopGuide.h"
 #include "../GameApp.h"
-#include "../DeltaTime.h"
 #include "../Logger.h"
 #include <algorithm>
 #include <cmath>
@@ -440,7 +439,7 @@ void WorkshopScene::OpenGuide(int topic, bool newUnlocks) {
         mGuide->GetButton(i)->SetHoverTextColor(glm::vec4(255, 250, 201, 255));
     }
     mGuide->SetCustomDraw([this](Graphics* g) { DrawGuide(g); });
-    RefreshGuide(); DeltaTime::SetPaused(true);
+    RefreshGuide();
 }
 
 void WorkshopScene::CloseGuide(bool acknowledge) {

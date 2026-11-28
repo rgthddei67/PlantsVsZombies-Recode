@@ -47,7 +47,7 @@
     {
       "op": "assert_state",
       "path": "workshop.effectivePaused",
-      "equals": true
+      "equals": false
     },
     {
       "op": "assert_state",
@@ -590,6 +590,9 @@
         }
       ]
     },
+    {"op":"wait_frames","value":4},
+    {"op":"workshop","action":"guide_close"},
+    {"op":"wait_frames","value":4},
     {
       "op": "click",
       "hold_frames": 6,
@@ -978,6 +981,8 @@
       "op": "workshop",
       "action": "start"
     },
+    {"op":"assert_state","path":"workshop.paused","equals":true},
+    {"op":"workshop","action":"pause"},
     {
       "op": "workshop",
       "action": "view_factory"
@@ -1009,7 +1014,7 @@
     {
       "op": "assert_state",
       "path": "workshop.effectivePaused",
-      "equals": true
+      "equals": false
     },
     {
       "op": "assert_state",

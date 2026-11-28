@@ -1,6 +1,5 @@
 #include "WorkshopScene.h"
 #include "../GameApp.h"
-#include "../DeltaTime.h"
 #include <algorithm>
 #include <cmath>
 #include <format>
@@ -114,7 +113,6 @@ void WorkshopScene::OpenCatalog() {
         mMachineGuideButtons.back()->SetHoverTextColor(glm::vec4(255, 250, 201, 255));
     }
     RefreshCatalog();
-    DeltaTime::SetPaused(true);
 }
 
 void WorkshopScene::CloseCatalog(bool cancelTool) {
@@ -122,7 +120,6 @@ void WorkshopScene::CloseCatalog(bool cancelTool) {
     if (mCatalog) mCatalog->Close();
     mCatalog.reset(); mCatalogPowerBoxButton.reset(); mMachineButtons.clear(); mMachineGuideButtons.clear(); mCatalogNotice.clear();
     mHoverKey = -1; mTooltipLines.clear();
-    // Scene::Update 在模态释放帧结束后统一恢复时钟，避免释放事件穿透或覆盖手动暂停。
 }
 
 void WorkshopScene::RefreshCatalog() {
@@ -180,7 +177,7 @@ void WorkshopScene::DrawCatalog(Graphics* g) {
     }
     Label("戴夫的施工图册", 75, 49, 27, kCatalogGreen);
     Label("阳光 " + std::to_string(static_cast<int>(World().Energy())), 770, 55, 18);
-    Label(std::format("第 {} 页 · 已暂停", mCatalogPage + 1), 380, 59, 16);
+    Label(std::format("第 {} 页", mCatalogPage + 1), 380, 59, 16);
     for (int i = 0; i < 5; ++i) mCatalog->GetButton(i)->Draw(g);
     mCatalogPowerBoxButton->Draw(g);
     const int pager = 6 + 2 * (static_cast<int>(Workshop::Machine::Count) - 1);

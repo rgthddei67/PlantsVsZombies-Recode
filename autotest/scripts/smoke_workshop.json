@@ -461,6 +461,7 @@
       "op": "dump_state",
       "name": "after_reload.json"
     },
+    {"op":"workshop","action":"pause"},
     {
       "op": "click",
       "hold_frames": 6,
@@ -593,7 +594,7 @@
     {
       "op": "assert_state",
       "path": "workshop.effectivePaused",
-      "equals": true
+      "equals": false
     },
     {
       "op": "screenshot",
@@ -643,7 +644,7 @@
     {
       "op": "assert_state",
       "path": "workshop.effectivePaused",
-      "equals": true
+      "equals": false
     },
     {
       "op": "screenshot",
@@ -841,7 +842,7 @@
     {
       "op": "assert_state",
       "path": "workshop.effectivePaused",
-      "equals": true
+      "equals": false
     },
     {
       "op": "screenshot",

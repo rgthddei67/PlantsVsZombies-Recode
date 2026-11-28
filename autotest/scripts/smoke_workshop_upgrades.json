@@ -723,6 +723,7 @@
         }
       ]
     },
+    {"op":"workshop","action":"pause"},
     {
       "op": "workshop",
       "action": "start"
@@ -1131,6 +1132,7 @@
       "op": "workshop",
       "action": "upgrade"
     },
+    {"op":"workshop","action":"pause"},
     {
       "op": "workshop",
       "action": "start"

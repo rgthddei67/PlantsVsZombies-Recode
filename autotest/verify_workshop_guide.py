@@ -11,9 +11,9 @@ def read(name):
 
 
 assert read("status")["status"] == "passed"
-before, after = read("guide_paused_before"), read("guide_paused_after")
-assert before == after, "guide advanced factories or native combat while paused"
-assert read("guide_resumed") != after, "closing guide did not resume combat"
+before, after = read("guide_running_before"), read("guide_running_after")
+assert before["state"] != after["state"] and before["battle"] != after["battle"], "open guide stalled combat"
+assert read("guide_resumed") != after, "combat stalled after closing the guide"
 initial, finished = read("initial")["workshop"], read("finished")["workshop"]
 assert initial["uiButtonCount"] == finished["uiButtonCount"], "guide/catalog controls leaked"
 assert not any(finished[key] for key in ("guideOpen", "catalogOpen", "plantCatalogOpen"))

@@ -156,11 +156,13 @@ private:
     std::string WorkshopWeatherText() const;
     float mWindRotorAngle = 0;
     struct WireLink {
+        bool operator==(const WireLink&) const = default;
         int source, target, port; // port 为 -1 时是电缆，0/1 为接收端 A/B
     };
     bool PowerLayerVisible() const;
     void OpenWireList();
     void FocusWire(int row);
+    void CutWire(WireLink wire);
     void DrawWireList(Graphics* g);
     bool ShowWire(int source, int target, int port) const;
     std::string WireDescription(const WireLink& link) const;
@@ -169,6 +171,7 @@ private:
     std::vector<WireLink> mListedWires;
     std::optional<WireLink> mTracedWire;
     int mWirePage = 0;
+    std::string mWireNotice;
     void SelectPowerStation();
     void DrawPowerNetwork(Graphics* g);
     void HandlePowerClick(int index);

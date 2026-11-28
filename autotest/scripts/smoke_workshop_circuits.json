@@ -701,6 +701,7 @@
       "op": "wait_frames",
       "value": 4
     },
+    {"op":"workshop","action":"pause"},
     {
       "op": "workshop",
       "action": "start",

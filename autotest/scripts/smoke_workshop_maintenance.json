@@ -78,6 +78,39 @@
     },
     {
       "op": "workshop",
+      "action": "guide_close",
+      "index": -1,
+      "type": "",
+      "value": 0
+    },
+    {
+      "op": "wait_frames",
+      "value": 5
+    },
+    {
+      "op": "workshop",
+      "action": "guide_close",
+      "index": -1,
+      "type": "",
+      "value": 0
+    },
+    {
+      "op": "wait_frames",
+      "value": 5
+    },
+    {
+      "op": "workshop",
+      "action": "guide_close",
+      "index": -1,
+      "type": "",
+      "value": 0
+    },
+    {
+      "op": "wait_frames",
+      "value": 5
+    },
+    {
+      "op": "workshop",
       "action": "build",
       "index": 2,
       "type": "melon_grower",

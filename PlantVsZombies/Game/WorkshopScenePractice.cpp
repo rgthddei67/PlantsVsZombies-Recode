@@ -1,7 +1,6 @@
 #include "WorkshopScene.h"
 #include "Workshop/WorkshopGuide.h"
 #include "../GameApp.h"
-#include "../DeltaTime.h"
 #include <algorithm>
 #include <format>
 
@@ -73,7 +72,7 @@ void WorkshopScene::OpenPractice(int lesson) {
         control->SetHoverTextColor(glm::vec4(255, 252, 210, 255)); mPracticeControls.emplace(keys[i], control);
     }
     mPracticeDialog->SetCustomDraw([this](Graphics* g) { DrawPractice(g); });
-    RefreshPractice(); DeltaTime::SetPaused(true);
+    RefreshPractice();
 }
 
 /** 入口按所读主题固定指向课程，避免同一个按钮因已完成进度跳到无关内容。 */
@@ -149,7 +148,7 @@ void WorkshopScene::DrawPractice(Graphics* g) {
     const auto& model = mPractice->Model(); const int lesson = mPractice->Lesson();
     g->FillRect(40, 20, 1020, 560, glm::vec4(235, 225, 184, 255)); g->DrawRect(40, 20, 1020, 560, kPracticeGreen);
     Text("戴夫的动手练习", 72, 40, 25, kPracticeGreen);
-    Text("独立样例 · 正式基地暂停 · 不消耗您的资源", 340, 49, 15);
+    Text("独立样例 · 练习使用独立的物料和时钟", 340, 49, 15);
     Text(mPractice->Complete() ? "本课完成" : mPractice->IsChallenge() ? std::format("独立验收 {}/2", mPractice->Step()) : std::format("第 {} / {} 步", mPractice->Step() + 1, mPractice->StepCount()), 72, 136, 18, kPracticeGreen);
     Text(mPractice->Instruction(), 220, 136, 17);
     const bool connecting = mPractice->SelectedTool() == Workshop::Practice::Tool::WireA || mPractice->SelectedTool() == Workshop::Practice::Tool::WireB;

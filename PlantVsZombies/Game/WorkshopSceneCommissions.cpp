@@ -1,6 +1,5 @@
 #include "WorkshopScene.h"
 #include "../GameApp.h"
-#include "../DeltaTime.h"
 #include <algorithm>
 #include <cmath>
 #include <format>
@@ -37,7 +36,7 @@ void WorkshopScene::CloseCommissions() {
     mCommissionsDialog.reset(); mCommissionNotice.clear();
 }
 
-/** 使用正式模态输入和暂停；刷新由守波结算驱动，任务时限由袭击 Tick 推进。 */
+/** 面板只接管输入；刷新由守波结算驱动，任务时限由袭击 Tick 推进。 */
 void WorkshopScene::OpenCommissions() {
     if (mLoadFailed || (mCommissionsDialog && mCommissionsDialog->IsActive())) return;
     CancelMapGesture(); ClearFrontPreview(); mTooltipLines.clear();
@@ -81,7 +80,7 @@ void WorkshopScene::OpenCommissions() {
         mCommissionsDialog->GetButton(i)->SetHoverTextColor(glm::vec4(255, 250, 201, 255));
     }
     mCommissionsDialog->SetCustomDraw([this](Graphics* g) { DrawCommissions(g); });
-    RefreshCommissions(); DeltaTime::SetPaused(true);
+    RefreshCommissions();
 }
 
 void WorkshopScene::RefreshCommissions() {

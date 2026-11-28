@@ -4,7 +4,6 @@
 #include "Plant/GameDataManager.h"
 #include "Workshop/WorkshopGuide.h"
 #include "../GameApp.h"
-#include "../DeltaTime.h"
 #include <algorithm>
 #include <format>
 
@@ -155,7 +154,6 @@ void WorkshopScene::OpenPlantCatalog() {
     }
     mPlantCatalog->SetCustomDraw([this](Graphics* g) { DrawPlantCatalog(g); });
     RefreshPlantCatalog();
-    DeltaTime::SetPaused(true);
 }
 
 void WorkshopScene::RefreshPlantCatalog() {
@@ -235,7 +233,7 @@ void WorkshopScene::OpenAmmoQuotas(int row) {
         mQuotaDialog->Close(); OpenAmmoQuotas(-1);
     }, ResourceKeys::Textures::IMAGE_BUTTONSMALL, false);
     mQuotaDialog = builder.Show(); mDismissibleDialog = mQuotaDialog;
-    mQuotaDialog->SetCustomDraw([this, row](Graphics* g) { DrawAmmoQuotas(g, row); }); DeltaTime::SetPaused(true);
+    mQuotaDialog->SetCustomDraw([this, row](Graphics* g) { DrawAmmoQuotas(g, row); });
 }
 void WorkshopScene::DrawAmmoQuotas(Graphics* g, int row) {
     const bool all = row < 0;

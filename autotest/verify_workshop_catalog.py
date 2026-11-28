@@ -11,10 +11,10 @@ def read(name):
 
 
 assert read("status")["status"] == "passed"
-for before, after in (("running_modal_before", "running_modal_after"), ("manual_before", "manual_after")):
-    a, b = read(before), read(after)
-    assert a == b, f"catalog advanced factory or native battle: {before}"
-assert read("running_modal_after")["state"] != read("running_resumed")["state"], "closing catalog failed to resume simulation"
+before, after = read("running_modal_before"), read("running_modal_after")
+assert before["state"] != after["state"] and before["battle"] != after["battle"], "open catalog stalled combat"
+assert after["state"] != read("running_resumed")["state"], "closing catalog stalled combat"
+assert read("manual_before") == read("manual_after"), "opening catalog resumed a manually paused game"
 initial, recent, finished = (read(n)["workshop"] for n in ("initial", "recent", "finished"))
 assert initial["uiButtonCount"] == recent["uiButtonCount"] == finished["uiButtonCount"], "catalog leaked controls across repeated opens"
 assert not finished["catalogOpen"] and finished["paused"] and finished["effectivePaused"]

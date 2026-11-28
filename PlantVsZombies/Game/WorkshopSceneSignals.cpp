@@ -1,6 +1,5 @@
 #include "WorkshopScene.h"
 #include "../GameApp.h"
-#include "../DeltaTime.h"
 #include <algorithm>
 #include <cmath>
 #include <format>
@@ -18,7 +17,7 @@ void Text(const std::string& text, float x, float y, int size = 16, glm::vec4 co
 std::string WorkshopScene::PausedSignalHint() const {
     if (!World().Unlocked(Workshop::Machine::Switch)) return {};
     if (World().State() == Workshop::Phase::Planning) return "准备期信号停机：灯为上次结果，开波后逐拍刷新。";
-    if (mPaused || mUIManager.GetTopActiveMessageBox()) return "暂停中：信号灯为上次结果，继续运行后逐拍刷新。";
+    if (mPaused) return "暂停中：信号灯为上次结果，继续运行后逐拍刷新。";
     return {};
 }
 
@@ -57,7 +56,6 @@ void WorkshopScene::OpenMachineReason(int index) {
     mReasonDialog = builder.Show();
     for (int i = 0; i < 3; ++i) mReasonDialog->GetButton(i)->SetTextColor(glm::vec4(255, 226, 135, 255));
     mReasonDialog->SetCustomDraw([this, index](Graphics* g) { DrawMachineReason(g, index); });
-    DeltaTime::SetPaused(true);
 }
 
 void WorkshopScene::DrawMachineReason(Graphics* g, int index) {
@@ -86,7 +84,7 @@ void WorkshopScene::DrawMachineReason(Graphics* g, int index) {
     mReasonPage = std::clamp(mReasonPage, 0, pages - 1);
     for (int row = 0, at = mReasonPage * kReasonLinesPerPage; row < kReasonLinesPerPage && at < static_cast<int>(lines.size()); ++row, ++at)
         Text(lines[at], 120, 155 + row * 25.0f, 15);
-    Text(circuits ? PausedSignalHint() : "查看时基地暂停；关闭窗口后继续，准备期仍停机。", 120, 532, 14, kSignalGreen);
+    Text(PausedSignalHint(), 120, 532, 14, kSignalGreen);
     mReasonDialog->GetButton(1)->SetEnabled(mReasonPage > 0); mReasonDialog->GetButton(2)->SetEnabled(mReasonPage + 1 < pages);
     if (pages > 1) { Text(std::format("{} / {}", mReasonPage + 1, pages), 680, 530, 14); mReasonDialog->GetButton(1)->Draw(g); mReasonDialog->GetButton(2)->Draw(g); }
     mReasonDialog->GetButton(0)->Draw(g);

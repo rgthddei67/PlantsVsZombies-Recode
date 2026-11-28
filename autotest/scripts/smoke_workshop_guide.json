@@ -280,17 +280,7 @@
       "path": "workshop.guideOpen",
       "equals": true
     },
-    {
-      "op": "assert_state",
-      "path": "workshop.guideTopics",
-      "equals": [
-        43,
-        4,
-        5,
-        18,
-        19
-      ]
-    },
+    {"op":"assert_state","path":"workshop.guideTopics","equals":[43,4,5,18,19,28]},
     {
       "op": "click",
       "target": "message_box_button",
@@ -623,6 +613,12 @@
         }
       ]
     },
+    {"op":"wait_frames","value":4},
+    {"op":"workshop","action":"guide_close"},
+    {"op":"wait_frames","value":4},
+    {"op":"workshop","action":"guide_close"},
+    {"op":"wait_frames","value":4},
+    {"op":"workshop","action":"guide_close"},
     {
       "op": "wait_frames",
       "value": 4
@@ -1054,6 +1050,7 @@
       "op": "set_timescale",
       "value": 2
     },
+    {"op":"workshop","action":"pause"},
     {
       "op": "workshop",
       "action": "start"
@@ -1090,7 +1087,7 @@
     {
       "op": "assert_state",
       "path": "workshop.effectivePaused",
-      "equals": true
+      "equals": false
     },
     {
       "op": "assert_state",
@@ -1100,7 +1097,7 @@
     {
       "op": "workshop_snapshot",
       "action": "save",
-      "name": "guide_paused_before"
+      "name": "guide_running_before"
     },
     {
       "op": "wait_frames",
@@ -1109,7 +1106,7 @@
     {
       "op": "workshop_snapshot",
       "action": "save",
-      "name": "guide_paused_after"
+      "name": "guide_running_after"
     },
     {
       "op": "key",

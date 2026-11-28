@@ -29,8 +29,10 @@ int UnlockedGridLevel(int completedWaves) {
 bool IsPowerFacility(Machine type) { return type >= Machine::Battery && type <= Machine::Reactor; }
 
 int World::ElectricityPrice() const {
-    constexpr std::array<int, 3> prices{120, 240, 360}; // 每度电的阳光价，第4与第8波上调
-    return prices[mCompletedWaves < 3 ? 0 : mCompletedWaves < 7 ? 1 : 2];
+    constexpr int earlyPrice = 60;   // 前八波购电单价，阳光/kWh
+    constexpr int waveIncrease = 30; // 从第九波起，每波每 kWh 增收的阳光
+    constexpr int maxSteps = 10;     // 连涨十次，第十八波达到 360 阳光/kWh
+    return earlyPrice + waveIncrease * std::clamp(mCompletedWaves - 7, 0, maxSteps);
 }
 
 double World::StorageCapacity() const {

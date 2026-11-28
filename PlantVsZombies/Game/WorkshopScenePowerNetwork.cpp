@@ -1,7 +1,6 @@
 #include "WorkshopScene.h"
 #include "../GameApp.h"
 #include <format>
-#include "../DeltaTime.h"
 #include <algorithm>
 #include <cmath>
 
@@ -128,7 +127,7 @@ std::string WorkshopScene::WireDescription(const WireLink& wire) const {
 void WorkshopScene::OpenWireList() {
     if (mFrontView || mLoadFailed || mUIManager.GetTopActiveMessageBox()) return;
     const int anchor = mSelected < 0 ? Workshop::MainPowerSource : mSelected;
-    mWirePage = 0; mListedWires.clear(); CancelMapGesture();
+    mWirePage = 0; mListedWires.clear(); mWireNotice.clear(); CancelMapGesture();
     for (int i = 0; i < Workshop::CellCount; ++i) {
         const auto& c = World().Cells()[i];
         if (c.powerSource != -1 && (i == anchor || c.powerSource == anchor)) mListedWires.push_back({c.powerSource, i, -1});
@@ -140,10 +139,28 @@ void WorkshopScene::OpenWireList() {
     builder.Button("上一页", Vector(708, 509), Vector(115, 34), 15, [this] { --mWirePage; }, ResourceKeys::Textures::IMAGE_BUTTONSMALL, false);
     builder.Button("下一页", Vector(845, 509), Vector(115, 34), 15, [this] { ++mWirePage; }, ResourceKeys::Textures::IMAGE_BUTTONSMALL, false);
     for (int row = 0; row < 8; ++row)
-        builder.Button("", Vector(135, 131 + row * 45.f), Vector(827, 37), 16, [this, row] { FocusWire(row); }, ResourceKeys::Textures::IMAGE_BUTTONSMALL, false);
+        builder.Button("", Vector(135, 131 + row * 45.f), Vector(680, 37), 16, [this, row] { FocusWire(row); }, ResourceKeys::Textures::IMAGE_BUTTONSMALL, false);
+    for (int row = 0; row < 8; ++row)
+        builder.Button("断开", Vector(832, 131 + row * 45.f), Vector(130, 37), 16, [this, row] {
+            const int index = mWirePage * 8 + row;
+            if (index >= 0 && index < static_cast<int>(mListedWires.size())) CutWire(mListedWires[index]);
+        }, ResourceKeys::Textures::IMAGE_BUTTONSMALL, false);
     mWireListDialog = builder.Show(); mDismissibleDialog = mWireListDialog;
     mWireListDialog->SetCustomDraw([this](Graphics* g) { DrawWireList(g); });
-    DeltaTime::SetPaused(true);
+}
+
+/** 按接收端和端口断开单条线路，同源的另一信号口和同箱支路保持原接法。 */
+void WorkshopScene::CutWire(WireLink wire) {
+    const auto& target = World().Cells()[wire.target];
+    if ((wire.port < 0 ? target.powerSource : target.inputs[wire.port]) != wire.source) return;
+    const std::string description = WireDescription(wire);
+    if (Act(wire.port < 0 ? "disconnect_power" : wire.port == 0 ? "disconnect_a" : "disconnect_b", wire.target)) {
+        std::erase_if(mListedWires, [&](const WireLink& listed) { return listed == wire; });
+        if (mTracedWire == wire) mTracedWire.reset();
+        mWirePage = std::min(mWirePage, std::max(0, static_cast<int>(mListedWires.size()) - 1) / 8);
+        mNotice = "已断开：" + description;
+    }
+    mWireNotice = mNotice;
 }
 
 void WorkshopScene::FocusWire(int row) {
@@ -162,7 +179,7 @@ void WorkshopScene::FocusWire(int row) {
     }
     mNotice = WireDescription(*mTracedWire);
     if (mTracedWire->port >= 0) mNotice += World().Cells()[mTracedWire->source].signal ? " · 信号开" : " · 信号关";
-    mNotice += " · 点其他格结束查线";
+    mNotice += " · 点断开此线拆线，点其他格结束查线";
     mWireListDialog->Close();
 }
 
@@ -175,7 +192,7 @@ void WorkshopScene::DrawWireList(Graphics* g) {
     const auto title = mSelected < 0 ? std::string("总站") : std::format("{} · {}行{}列", Workshop::Describe(World().Cells()[mSelected].type).name,
         mSelected / Workshop::MaxColumns + 1, mSelected % Workshop::MaxColumns + 1);
     label("查线 · " + title, 132, 53, 23);
-    label(mListedWires.empty() ? "这台设备尚未接线。" : "点一条线路，回到地图查看两端。", 134, 97, 15);
+    label(!mWireNotice.empty() ? mWireNotice : mListedWires.empty() ? "这台设备尚未接线。" : "点线路查看两端，点右侧断开这条连接。", 134, 97, 15);
     const int count = static_cast<int>(mListedWires.size()), pages = std::max(1, (count + 7) / 8);
     mWirePage = std::clamp(mWirePage, 0, pages - 1);
     label(std::format("{} 条连接     {}/{} 页", count, mWirePage + 1, pages), 139, 515, 16);
@@ -185,10 +202,11 @@ void WorkshopScene::DrawWireList(Graphics* g) {
         auto button = mWireListDialog->GetButton(3 + row);
         const int index = mWirePage * 8 + row;
         button->SetEnabled(index < count);
+        mWireListDialog->GetButton(11 + row)->SetEnabled(index < count);
         if (index < count) button->SetText(WireDescription(mListedWires[index]), ResourceKeys::Fonts::FONT_FZCQ, 16);
     }
-    for (int i = 0; i < 11; ++i) {
+    for (int i = 0; i < 19; ++i) {
         auto button = mWireListDialog->GetButton(i);
-        if (button->IsEnabled()) { button->SetTextColor(glm::vec4(255, 228, 142, 255)); button->Draw(g); }
+        if (button->IsEnabled()) { button->SetTextColor(i < 11 ? glm::vec4(255, 228, 142, 255) : glm::vec4(255, 183, 140, 255)); button->Draw(g); }
     }
 }

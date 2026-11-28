@@ -607,6 +607,7 @@
       "action": "save",
       "name": "planning"
     },
+    {"op":"workshop","action":"pause"},
     {
       "op": "workshop",
       "action": "start",

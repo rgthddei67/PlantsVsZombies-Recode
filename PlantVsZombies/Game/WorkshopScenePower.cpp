@@ -1,7 +1,6 @@
 #include "WorkshopScene.h"
 #include "Workshop/WorkshopGuide.h"
 #include "../GameApp.h"
-#include "../DeltaTime.h"
 #include <algorithm>
 #include <format>
 #include <cmath>
@@ -29,7 +28,7 @@ void WorkshopScene::OpenPowerGrid() {
         mGridDialog->GetButton(i)->SetTextColor(glm::vec4(255, 228, 142, 255));
         mGridDialog->GetButton(i)->SetHoverTextColor(glm::vec4(255, 250, 201, 255));
     }
-    mGridDialog->SetCustomDraw([this](Graphics* g) { DrawPowerGrid(g); }); DeltaTime::SetPaused(true);
+    mGridDialog->SetCustomDraw([this](Graphics* g) { DrawPowerGrid(g); });
 }
 
 void WorkshopScene::DrawPowerGrid(Graphics* g) {
@@ -53,7 +52,7 @@ void WorkshopScene::DrawPowerGrid(Graphics* g) {
         preparing ? "上一波" : "本波", world.WaveConsumption(), world.WaveGeneration(), world.WaveSpill()), 125, 313, 17);
     Label(std::format("本波电价 {} 阳光/度    已许可核电启动费 {} 阳光", world.ElectricityPrice(), world.ReactorStartTotal()), 125, 355, 17);
     Label("波前购电，余电跨波。发电先供机器，剩余充电；缺电时优先支路先取电。", 125, 398, 16);
-    Label("第1～3波 120 阳光/度，第4～7波 240，第8波起 360。电池接入总站后扩容。", 125, 437, 15);
+    Label("第 1～8 波 60 阳光/度，第 9 波起每波涨 30，第 18 波起 360 封顶。", 125, 437, 15);
     for (const int i : {1, 3}) {
         const double amount = world.Purchasable(i == 1 ? .25 : capacity);
         auto button = mGridDialog->GetButton(i);

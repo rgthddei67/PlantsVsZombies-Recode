@@ -1506,6 +1506,10 @@
       "hold_frames": 6,
       "trace": true
     },
+    {"op":"wait_frames","value":4},
+    {"op":"click","target":"workshop_control","control":"wire_cut_0","hold_frames":5},
+    {"op":"wait_frames","value":4},
+    {"op":"click","target":"workshop_control","control":"wire_list_close","hold_frames":5},
     {
       "op": "wait_frames",
       "value": 3

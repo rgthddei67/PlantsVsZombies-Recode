@@ -1,6 +1,5 @@
 #include "WorkshopScene.h"
 #include "../GameApp.h"
-#include "../DeltaTime.h"
 #include <algorithm>
 #include <format>
 
@@ -22,7 +21,7 @@ void WorkshopScene::CloseMachineConfig() {
     mMachineConfig.reset(); mConfigControls.clear(); mConfigMachine = -1; mConfigNotice.clear();
 }
 
-/** 显式配置两套方案与计量方式；打开只暂停模拟，不改接线或工作进度。 */
+/** 显式配置两套方案与计量方式；查看时保留手动暂停状态。 */
 void WorkshopScene::OpenMachineConfig(int index) {
     if (mLoadFailed || index < 0 || index >= Workshop::CellCount || World().Cells()[index].type == M::Empty
         || mUIManager.GetTopActiveMessageBox()) return;
@@ -108,7 +107,7 @@ void WorkshopScene::OpenMachineConfig(int index) {
             });
     }
     if (type == M::Switch || type == M::Cannon || type == M::PowerBox)
-        add("cfg_manual", "自动 / 待机", type == M::Cannon ? 628.0f : 140.0f, type == M::Cannon ? 458.0f : type == M::PowerBox ? 420.0f : 190.0f, 150, [action] { action("configure"); });
+        add("cfg_manual", "自动 / 待机", type == M::Cannon ? 628.0f : type == M::PowerBox ? 565.0f : 140.0f, type == M::Cannon ? 458.0f : type == M::PowerBox ? 253.0f : 190.0f, 150, [action] { action("configure"); });
     if (Workshop::RatedPower(type) > 0 || type == M::Reactor)
         add("cfg_power", "加工电源", 140, 458, 190, [this, action] { action("machine_running", !World().Cells()[mConfigMachine].manual); });
     if (type == M::Cannon) add("cfg_fire", "手动齐射", 798, 458, 150, [action] { action("fire_cannon"); });
@@ -140,7 +139,7 @@ void WorkshopScene::OpenMachineConfig(int index) {
         mConfigControls.emplace(keys[i], button);
     }
     mMachineConfig->SetCustomDraw([this](Graphics* g) { DrawMachineConfig(g); });
-    RefreshMachineConfig(); DeltaTime::SetPaused(true);
+    RefreshMachineConfig();
 }
 
 void WorkshopScene::RefreshMachineConfig() {
@@ -198,7 +197,7 @@ void WorkshopScene::DrawMachineConfig(Graphics* g) {
         Label(c.level == Workshop::MaxUpgradeLevel ? "已满级" : World().CompletedWaves() < Workshop::UpgradeWaves[c.level]
             ? std::format("守住第 {} 波后可升级", Workshop::UpgradeWaves[c.level]) : std::format("升级需 {} 阳光", cost), 480, 82, 12);
     }
-    Label(type == M::Feeder ? "这是一台配送设备：把弹药送进指定路线的公共弹仓，植物按自身弹种取用。" : "查看时已暂停；配置保留库存与进度，关闭窗口后继续运行。", 130, 96, 15);
+    Label(type == M::Feeder ? "这是一台配送设备：把弹药送进指定路线的公共弹仓，植物按自身弹种取用。" : "配置保留库存与进度。", 130, 96, 15);
     auto connection = [&](int port) {
         const int source = c.inputs[port];
         const bool measuring = port == 0 && (Workshop::IsStockSensor(c.type) || (c.type == M::Counter && c.counterMode != Workshop::CounterMode::Signal));
@@ -263,12 +262,12 @@ void WorkshopScene::DrawMachineConfig(Graphics* g) {
     }
     g->PushClipRect(125, 509, 846, 46);
     const auto warning = World().MaterialWarning(mConfigMachine);
-    Label(!warning.empty() ? warning : mConfigNotice.empty() ? (PausedSignalHint().empty() ? "准备期全厂停机，开波后生效" : PausedSignalHint()) : mConfigNotice, 140, 521, 14, warning.empty() ? kConfigInk : glm::vec4(163, 53, 33, 255));
+    Label(!warning.empty() ? warning : mConfigNotice.empty() ? PausedSignalHint() : mConfigNotice, 140, 521, 14, warning.empty() ? kConfigInk : glm::vec4(163, 53, 33, 255));
     g->PopClipRect();
     for (const auto& entry : mConfigControls) if (!entry.first.starts_with("cfg_card") && entry.second->IsEnabled()) entry.second->Draw(g);
 }
 
-/** 清理必须由玩家确认具体丢弃数量；模态期间暂停，因此预览与正式事务使用同一布局。 */
+/** 清理必须由玩家确认具体丢弃数量；战斗中物料会继续流动，确认时重新核对。 */
 void WorkshopScene::ConfirmCargoCleanup() {
     if (mConfigMachine < 0) return;
     const auto items = World().ObsoleteCargo(mConfigMachine);
@@ -280,7 +279,11 @@ void WorkshopScene::ConfirmCargoCleanup() {
     mCleanupDialog = GameMessageBox::Builder(Vector(550, 300)).Title("确认丢弃旧料")
         .Message("将丢弃：" + list + "。范围仅含本装填口和连入它的上游运输带、分流器；生产机、仓库及前线弹仓不变。共享支路也会受影响。")
         .Button("取消", Vector(0, 0), Vector(200, 45), 18, [] {})
-        .Button("确认丢弃", Vector(0, 0), Vector(200, 45), 18, [this, index] {
+        .Button("确认丢弃", Vector(0, 0), Vector(200, 45), 18, [this, index, items] {
+            if (World().ObsoleteCargo(index) != items) {
+                mConfigNotice = "旧料数量已变化，请重新查看后确认。";
+                return;
+            }
             if (Act("clear_cargo", index)) mConfigNotice = "旧料已清理，可继续接收当前弹种。";
         }).Show();
 }
