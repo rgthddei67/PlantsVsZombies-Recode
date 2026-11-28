@@ -297,7 +297,7 @@ int main() {
     const float solarBefore = upgrades.Energy();
     Check(upgrades.Remove(2), "remove grower before measuring solar");
     Step(upgrades, 10);
-    Check(std::abs(upgrades.Energy() - solarBefore - 150 - 10 * (SolarRates[1] + SolarRates[0])) < 0.1f, "solar levels use the reduced production rates");
+    Check(std::abs(upgrades.Energy() - solarBefore - 150 - 10 * (2.7f + 1.8f)) < 0.1f, "level two and level one collectors earn the wave-three rate");
     FinishSchedule(upgrades);
     fixture = upgrades.Save(); fixture["state"]["completedWaves"] = 5;
     fixture["state"]["cells"][3]["stock"] = 120;
@@ -345,7 +345,7 @@ int main() {
     Check(cold.StartAssault(), "run cold production");
     const float coldEnergy = cold.Energy(); Step(cold, 13.25f);
     Check(cold.Lanes()[4].iceAmmo == 5 && cold.Lanes()[4].ammo == 0 && cold.Cells()[142].TotalStock() == 0, "one pea becomes one ice pea");
-    Check(std::abs(cold.Energy() - coldEnergy - (13.25f * 2 * SolarRate - 5 * CoolingEnergy)) < 0.1f, "cold energy accounting");
+    Check(std::abs(cold.Energy() - coldEnergy - (13.25f * 2 * SolarCollectorRate(1, cold.CompletedWaves()) - 5 * CoolingEnergy)) < 0.1f, "cold energy accounting");
     Check(cold.SetQuota(4, 80) && cold.Lanes()[4].iceAmmo == 5, "quota change preserves existing inventory");
     Check(!cold.ReserveAmmo(4, Ammo::Pea) && cold.ReserveAmmo(4, Ammo::Ice), "no ammo type substitution");
     Check(cold.Upgrade(142) && cold.Upgrade(142), "cooler shares three level upgrades");

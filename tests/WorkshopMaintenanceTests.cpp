@@ -14,9 +14,15 @@ void TestWorkshopMaintenance() {
     using namespace Workshop;
     auto world = std::make_unique<World>();
     auto fixture = world->Save();
+    std::string error;
+    for (const int completed : {0, 4, 7, 8}) {
+        fixture["state"]["completedWaves"] = completed;
+        const float expected = completed < 8 ? 3.6f : 2.4f;
+        Check(world->Load(fixture, error) && std::abs(world->SolarProduction() - expected) < .001f,
+            "two starter collectors earn the full bonus through wave eight");
+    }
     fixture["state"]["completedWaves"] = 9;
     fixture["state"]["energy"] = 9000;
-    std::string error;
     Check(world->Load(fixture, error), "late factory fixture");
     Check(world->Build(2, Machine::MelonGrower, 0) && world->Build(3, Machine::Belt, 0)
         && world->Build(4, Machine::Splitter, 0) && world->Build(5, Machine::Feeder, 0)

@@ -41,6 +41,11 @@ bool World::ClearObsoleteCargo(int index) {
     return changed;
 }
 
+float SolarCollectorRate(int level, int completedWaves) {
+    const float multiplier = completedWaves < EarlySolarWaves ? 1.0f + EarlySolarBonusPercent / 100.0f : 1.0f;
+    return SolarRates.at(level - 1) * multiplier;
+}
+
 float World::SolarProduction() const {
     std::array<int, MaxUpgradeLevel> counts{};
     for (int i = 0; i < CellCount; ++i)
@@ -49,7 +54,7 @@ float World::SolarProduction() const {
     int remaining = FullSolarCount;
     for (int level = MaxUpgradeLevel - 1; level >= 0; --level) {
         const int full = std::min(remaining, counts[level]); remaining -= full;
-        rate += SolarRates[level] * (full + (counts[level] - full) * ExtraSolarRatio);
+        rate += SolarCollectorRate(level + 1, mCompletedWaves) * (full + (counts[level] - full) * ExtraSolarRatio);
     }
     return rate * mCommissions.Bonuses().sunshine;
 }

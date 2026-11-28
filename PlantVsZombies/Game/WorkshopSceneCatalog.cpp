@@ -36,7 +36,7 @@ std::array<std::string, 2> Summary(Workshop::Machine type, int completedWaves) {
     case M::Photovoltaic: return {"晴天24 kW，大雨4 kW", "用电缆接总站"};
     case M::Windmill: return {"晴天6 kW，台风30～48 kW", "用电缆接总站"};
     case M::Reactor: return {"横占两格 · 稳定96 kW", "准备期许可，每波每台180阳光"};
-    case M::Solar: return {"前6台全速，其余25%", std::format("额定每秒 {:g} 阳光", Workshop::SolarRate)};
+    case M::Solar: return {"前6台全速，其余25%", std::format("本波额定 {:g} 阳光/s", Workshop::SolarCollectorRate(1, completedWaves))};
     case M::PressureGrower: return {"三倍产能 · 两倍耗电", "委托蓝图 · 每颗耗1阳光"};
     case M::Grower: return {std::format("{:g} 阳光 → 1 普通弹", Workshop::GrowEnergy), std::format("每 {:.1f} 秒生产一颗", Workshop::GrowPeriod)};
     case M::Cooler: return {completedWaves >= 8 ? "选择冰豌豆 / 冰瓜配方" : "普通豌豆加工成寒冰弹", "原料 + 阳光 → 冷凝成品"};

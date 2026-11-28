@@ -33,7 +33,9 @@ inline constexpr float EnergyLimit = 50000.0f; // 全基地阳光池上限，容
 inline constexpr float TransportPeriod = 0.25f; // 基础物流与电路节拍，单位：秒
 inline constexpr int MaxUpgradeLevel = 3; // 每台机器或每株射手的等级上限
 inline constexpr std::array<float, 3> GrowPeriods{GrowPeriod, 2.0f, 1.6f}; // 各级育豆机与冷凝机生产间隔，单位：秒/颗
-inline constexpr std::array<float, 3> SolarRates{SolarRate, 1.8f, 2.4f}; // 各级集光器产能，单位：阳光/秒
+inline constexpr std::array<float, 3> SolarRates{SolarRate, 1.8f, 2.4f}; // 各级集光器基础产能，单位：阳光/s
+inline constexpr int EarlySolarWaves = 8; // 开局采光加成覆盖的波数
+inline constexpr int EarlySolarBonusPercent = 50; // 前期各级集光器额定产量的加成百分比
 inline constexpr int FullSolarCount = 6; // 全速采光名额，按等级从高到低分配给运行中的集光器
 inline constexpr float ExtraSolarRatio = 0.25f; // 超过全速名额的集光器产能比例
 inline constexpr std::array<int, 3> StoreCapacities{60, 120, 200}; // 各级弹药仓容量，单位：颗
@@ -110,6 +112,8 @@ int Capacity(Machine type, int level = 1);
 const char* AmmoName(int filter);
 /** 生产和升级共用的周期，秒；非生产设备返回 0。 */
 float ProductionPeriod(Machine type, int level);
+/** 单台集光器本波满速产量（阳光/s），计入开局加成，未计全厂名额衰减和委托词条。 */
+float SolarCollectorRate(int level, int completedWaves);
 Ammo ProducedItem(Machine type);
 /** 额定加工功率；集光器、物流、电路与炮台为零，升级后单位产品更省电。 */
 float RatedPower(Machine type, int level = 1);

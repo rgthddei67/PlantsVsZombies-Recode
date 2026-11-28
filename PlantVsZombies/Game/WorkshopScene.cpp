@@ -37,10 +37,10 @@ const glm::vec4 kGold{255, 223, 130, 255}; // 选中、等级与提示边框颜�
 const glm::vec4 kGreen{66, 107, 51, 255}; // 工坊标题颜色
 
 /** 展示值直接读取模拟参数；升级预览和 tooltip 不维护第二套数值。 */
-std::string MachineEffect(Workshop::Machine type, int level) {
+std::string MachineEffect(Workshop::Machine type, int level, int completedWaves) {
     using M = Workshop::Machine;
     if (const float period = Workshop::ProductionPeriod(type, level); period > 0) return std::format("{:.2g} 秒/份", period);
-    if (type == M::Solar) return std::format("额定 {:g} 阳光/秒", Workshop::SolarRates[level - 1]);
+    if (type == M::Solar) return std::format("本波额定 {:g} 阳光/s", Workshop::SolarCollectorRate(level, completedWaves));
     if (type == M::Store) return std::to_string(Workshop::Capacity(type, level)) + " 颗容量";
     return {};
 }
@@ -945,14 +945,14 @@ void WorkshopScene::UpdateTooltip() {
         if (type == Workshop::Machine::Solar)
             lines.push_back(std::format("高等级优先6台全速，其余25%；全基地 {:.1f} 阳光/秒", World().SolarProduction()));
         if (type == Workshop::Machine::Grower)
-            lines.push_back("产速：" + MachineEffect(type, level) + std::format("；消耗：{:.0f} 阳光/颗", Workshop::GrowEnergy));
+            lines.push_back("产速：" + MachineEffect(type, level, World().CompletedWaves()) + std::format("；消耗：{:.0f} 阳光/颗", Workshop::GrowEnergy));
         else if (type == Workshop::Machine::Cooler) {
-            lines.push_back("加工：" + MachineEffect(type, level));
+            lines.push_back("加工：" + MachineEffect(type, level, World().CompletedWaves()));
             lines.push_back(World().CompletedWaves() >= 8 ? "普通弹 + 2阳光 → 寒冰弹；西瓜 + 6阳光 → 冰瓜" : "普通弹 + 2阳光 → 寒冰弹");
         } else if (type == Workshop::Machine::SporeGrower || type == Workshop::Machine::MelonGrower)
-            lines.push_back("产速：" + MachineEffect(type, level) + std::format("；每份消耗 {:g} 阳光", type == Workshop::Machine::SporeGrower ? Workshop::SporeEnergy : Workshop::MelonEnergy));
-        else if (type == Workshop::Machine::Recycler) lines.push_back("加工：" + MachineEffect(type, level) + "；每份残骸获得5阳光");
-        else if (type == Workshop::Machine::Solar) lines.push_back("产能：" + MachineEffect(type, level) + "；全基地共享");
+            lines.push_back("产速：" + MachineEffect(type, level, World().CompletedWaves()) + std::format("；每份消耗 {:g} 阳光", type == Workshop::Machine::SporeGrower ? Workshop::SporeEnergy : Workshop::MelonEnergy));
+        else if (type == Workshop::Machine::Recycler) lines.push_back("加工：" + MachineEffect(type, level, World().CompletedWaves()) + "；每份残骸获得5阳光");
+        else if (type == Workshop::Machine::Solar) lines.push_back("产能：" + MachineEffect(type, level, World().CompletedWaves()) + "；全基地共享");
         else if (info.capacity > 0) lines.push_back(std::format("输送：每 {:.2f} 秒至多 1 颗", Workshop::TransportPeriod));
         if (info.capacity > 0) lines.push_back("内部容量：" + std::to_string(Workshop::Capacity(type, level)) + " 颗");
         if (const float watts = Workshop::RatedPower(type, level); watts > 0) {
@@ -995,7 +995,7 @@ void WorkshopScene::UpdateTooltip() {
             if (type == Workshop::Machine::Cannon) lines.push_back(std::format("充能 {:.1f}/12秒 · 每轮3发 · 不限台数", cell.clock));
         } else if (!World().Unlocked(type)) lines.push_back("解锁：守住第 " + std::to_string(info.unlockWave) + " 波");
         if (Workshop::CanUpgradeMachine(type) && level < Workshop::MaxUpgradeLevel)
-            lines.push_back("下一级：" + MachineEffect(type, level + 1));
+            lines.push_back("下一级：" + MachineEffect(type, level + 1, World().CompletedWaves()));
     }
     if ((hoveredShooter && Workshop::FindPlant(hoveredShooter->mPlantType) && Workshop::FindPlant(hoveredShooter->mPlantType)->upgrades) || (!hoveredShooter && Workshop::CanUpgradeMachine(type))) {
         if (level < Workshop::MaxUpgradeLevel)

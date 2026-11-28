@@ -250,10 +250,11 @@ void WorkshopScene::DrawMachineConfig(Graphics* g) {
     } else {
         Label(Workshop::Describe(type).description, 140, 285, 17, kConfigGreen);
         if (type == M::Solar) {
-            Label(std::format("本机额定 {:.1f}/秒 · 全基地有效 {:.1f}/秒", Workshop::SolarRates[c.level - 1], World().SolarProduction()), 140, 320, 17);
+            Label(std::format("本波单台额定 {:.2f} 阳光/s · 全基地有效 {:.2f} 阳光/s", Workshop::SolarCollectorRate(c.level, World().CompletedWaves()), World().SolarProduction()), 140, 320, 17);
             Label("等级最高的 6 台按全速计算，其余运行中的集光器只计 25% 产能。", 140, 355, 15);
-        }
-        Label(circuits ? "需要接法示例时可点右上角图解；A / B 的作用以本页端口说明为准。" : "需要使用示例时可点右上角图解；也可以进入动手练习。", 140, 390, 15);
+            Label(std::format("第 1～{} 波采光增加 {}%，第 {} 波起按基础产量。",
+                Workshop::EarlySolarWaves, Workshop::EarlySolarBonusPercent, Workshop::EarlySolarWaves + 1), 140, 390, 15);
+        } else Label(circuits ? "需要接法示例时可点右上角图解；A / B 的作用以本页端口说明为准。" : "需要使用示例时可点右上角图解；也可以进入动手练习。", 140, 390, 15);
     }
     if (Workshop::RatedPower(type, c.level) > 0) {
         Label(std::format("用电 {:.1f} / 额定 {:.1f} · 待机 {:.0f}% · 加工速度 {:.0f}%", World().MachinePower(mConfigMachine),
