@@ -11,6 +11,12 @@ def read(name):
 
 
 assert read("status")["status"] == "passed"
+for prefix in ("reset", "abandon"):
+    opened, waited, resumed = (read(prefix + suffix) for suffix in ("_open", "_waited", "_cancelled"))
+    assert opened == waited, f"{prefix} confirmation advanced the saved factory or frontline"
+    assert resumed["state"] != waited["state"] and resumed["battle"] != waited["battle"], f"{prefix} cancellation failed to resume"
+assert read("manual_confirmed") == read("manual_closed"), "closing the parent resumed a manually paused assault"
+
 for tag in ("build", "remove", "wire", "cancel", "outside"):
     assert read(tag + "_before") == read(tag + "_after"), f"{tag} gesture mutated the factory or battle"
 for tag in ("build", "remove", "wire"):

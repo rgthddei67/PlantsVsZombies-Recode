@@ -70,6 +70,13 @@ public:
 		return nullptr;
 	}
 
+	/** 任一活动层使用标准提示/确认框时返回 true；自绘操作面板可与它嵌套。 */
+	bool HasActiveStandardDialog() const {
+		return std::any_of(messageBoxes.begin(), messageBoxes.end(), [](const auto& box) {
+			return box && box->IsActive() && box->UsesAdaptiveStandardSkin();
+		});
+	}
+
 	/** 活动模态层数，供导航回归验证父子框生命周期。 */
 	size_t GetActiveMessageBoxCount() const {
 		return std::count_if(messageBoxes.begin(), messageBoxes.end(),

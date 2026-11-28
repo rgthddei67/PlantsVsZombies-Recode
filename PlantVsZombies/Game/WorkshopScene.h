@@ -127,6 +127,8 @@ private:
 
     void BuildDrawCommands() override;
     void UpdateAfterGameObjects() override;
+    /** 合并手动暂停、标准确认框与终止状态，不把弹窗的临时暂停写入玩家选择。 */
+    bool ShouldPauseWorld() const;
     bool SimulatesWorld() const override;
     void DrawGameObjects(Graphics* g) override;
     bool RebuildFrontline(const nlohmann::json& document);

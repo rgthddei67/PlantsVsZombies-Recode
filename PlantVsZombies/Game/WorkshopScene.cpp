@@ -115,8 +115,13 @@ bool WorkshopScene::RebuildFrontline(const nlohmann::json& document) {
     mLoadFailed = false;
     return true;
 }
+bool WorkshopScene::ShouldPauseWorld() const {
+    return mPaused || mLoadFailed || World().State() == Workshop::Phase::Dead || mUIManager.HasActiveStandardDialog();
+}
+
 bool WorkshopScene::SimulatesWorld() const {
-    return mBoard && !mLoadFailed && !mPaused && !DeltaTime::IsPaused() && World().State() == Workshop::Phase::Assault;
+    // 按钮回调可能在本步打开确认框，此时全局时钟还保有开框前的倍速。
+    return mBoard && !ShouldPauseWorld() && !DeltaTime::IsPaused() && World().State() == Workshop::Phase::Assault;
 }
 
 void WorkshopScene::UpdateAfterGameObjects() {
@@ -642,7 +647,12 @@ bool WorkshopScene::Act(const std::string& action, int index, const std::string&
     else if (action == "start") { result = mBoard->BeginWorkshopAssault(); if (result) SetFrontView(true); }
     else if (action == "view_front") { SetFrontView(true); return true; }
     else if (action == "view_factory") { SetFrontView(false); return true; }
-    else if (action == "pause") { mPaused = !mPaused; DeltaTime::SetPaused(mPaused); return true; }
+    else if (action == "pause") {
+        if (mUIManager.HasActiveStandardDialog()) return false;
+        mPaused = !mPaused;
+        DeltaTime::SetPaused(ShouldPauseWorld());
+        return true;
+    }
     else if (action == "retry") { CancelTool(); const auto retry = mBoard->WorkshopRetryDocument(); result = !retry.is_null() && RebuildFrontline(retry); mDeathShown = false; mPaused = false; mSelectedShooter = -1; SetFrontView(false); FitFactory(); DeltaTime::SetPaused(false); }
     else if (action == "reset") {
         if (mLoadFailed && FileManager::FileExists(mSavePath)) {
@@ -832,7 +842,7 @@ void WorkshopScene::Update() {
             else UpdateFactoryInput();
         }
     }
-    if (!mPaused && World().State() != Workshop::Phase::Dead) {
+    if (!ShouldPauseWorld()) {
         const float dt = DeltaTime::GetDeltaTime();
         if (World().State() == Workshop::Phase::Assault) {
             mVisualTime += dt;
@@ -852,7 +862,7 @@ void WorkshopScene::Update() {
     if (World().State() == Workshop::Phase::Dead && !mDeathShown) ShowDeath();
     CheckGuideUnlocks();
     RefreshTouchViewport();
-    DeltaTime::SetPaused(mPaused || World().State() == Workshop::Phase::Dead);
+    DeltaTime::SetPaused(ShouldPauseWorld());
     mPauseButton->SetText(mPaused ? "　继续" : "　暂停");
     mStartButton->SetEnabled(World().State() == Workshop::Phase::Planning);
     UpdateUpgradeControls();

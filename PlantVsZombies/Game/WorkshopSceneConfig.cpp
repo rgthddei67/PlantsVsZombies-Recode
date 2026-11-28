@@ -268,7 +268,7 @@ void WorkshopScene::DrawMachineConfig(Graphics* g) {
     for (const auto& entry : mConfigControls) if (!entry.first.starts_with("cfg_card") && entry.second->IsEnabled()) entry.second->Draw(g);
 }
 
-/** 清理必须由玩家确认具体丢弃数量；战斗中物料会继续流动，确认时重新核对。 */
+/** 确认框暂停正式基地，提交清理前再核对玩家确认的丢弃数量。 */
 void WorkshopScene::ConfirmCargoCleanup() {
     if (mConfigMachine < 0) return;
     const auto items = World().ObsoleteCargo(mConfigMachine);
