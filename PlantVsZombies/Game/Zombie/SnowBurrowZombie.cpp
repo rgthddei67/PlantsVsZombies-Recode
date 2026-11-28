@@ -218,8 +218,8 @@ void SnowBurrowZombie::BeginSurfacing(bool naturalImpact)
 	ApplyAltitude();
 	ApplyPhasePresentation();
 	AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_DIRT_RISE, kRiseSoundVolume);
-	if (g_particleSystem) {
-		g_particleSystem->EmitEffect("SnowBurrowRise",
+	if (auto* particles = GetParticleSystem()) {
+		particles->EmitEffect("SnowBurrowRise",
 			GetStableVisualOrigin() + Vector(55.0f, 112.0f));
 	}
 }
@@ -269,8 +269,8 @@ void SnowBurrowZombie::ApplyNaturalEmergenceImpact()
 		const Vector impactPosition = mBoard->GetCellCenterPosition(mRow, mEmergenceColumn)
 			+ Vector(0.0f, -12.0f);
 		target->TakeDamage(kEmergenceImpactDamage, DamageSource::ZOMBIE);
-		if (g_particleSystem) {
-			g_particleSystem->EmitEffect("SnowBurrowImpact", impactPosition);
+		if (auto* particles = GetParticleSystem()) {
+			particles->EmitEffect("SnowBurrowImpact", impactPosition);
 		}
 	}
 }
@@ -286,8 +286,8 @@ void SnowBurrowZombie::TryBeginReburrowWindup()
 	mPhase = Phase::REBURROW_WINDUP;
 	mPhaseRemaining = kReburrowWindupSeconds;
 	PlayTrack("anim_idle", 0.0f, 0.1f);
-	if (g_particleSystem) {
-		g_particleSystem->EmitEffect("SnowBurrowWindup",
+	if (auto* particles = GetParticleSystem()) {
+		particles->EmitEffect("SnowBurrowWindup",
 			GetStableVisualOrigin() + Vector(52.0f, 108.0f));
 	}
 	ApplyPhasePresentation();
@@ -415,7 +415,7 @@ void SnowBurrowZombie::HeadDrop()
 	mAnimator->SetTrackVisible("anim_head2", false);
 	mAnimator->SetTrackVisible("Zombie_digger_head_eye", false);
 	mAnimator->SetTrackVisible("Zombie_digger_hardhat", false);
-	if (g_particleSystem) EmitFallingPart("ZombieSnowBurrowHeadOff", origin, ZombiePartMotion::Head);
+	if (GetParticleSystem()) EmitFallingPart("ZombieSnowBurrowHeadOff", origin, ZombiePartMotion::Head);
 	AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_ARM_HEAD_DROP, kLimbSoundVolume);
 }
 
@@ -428,7 +428,7 @@ void SnowBurrowZombie::ArmDrop()
 	mAnimator->SetTrackImage("Zombie_digger_outerarm_upper",
 		ResourceManager::GetInstance().GetTexture(
 			ResourceKeys::Textures::IMAGE_ZOMBIE_SNOWBURROW_OUTERARM_UPPER2));
-	if (g_particleSystem) EmitFallingPart("ZombieSnowBurrowArmOff", origin, ZombiePartMotion::Arm);
+	if (GetParticleSystem()) EmitFallingPart("ZombieSnowBurrowArmOff", origin, ZombiePartMotion::Arm);
 	AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_ARM_HEAD_DROP, kLimbSoundVolume);
 }
 
@@ -494,8 +494,8 @@ void SnowBurrowZombie::UpdateFacing()
 
 void SnowBurrowZombie::EmitBurrowTrail()
 {
-	if (g_particleSystem) {
-		g_particleSystem->EmitEffect("SnowBurrowTrail",
+	if (auto* particles = GetParticleSystem()) {
+		particles->EmitEffect("SnowBurrowTrail",
 			GetStableVisualOrigin() + Vector(54.0f, 112.0f));
 	}
 }

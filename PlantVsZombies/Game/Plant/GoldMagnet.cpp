@@ -58,7 +58,7 @@ void GoldMagnet::OnZombieMagneticItemExtracted(
 			zombie->ApplyParalysis(kParalysisSeconds);
 		});
 	}
-	if (g_particleSystem) {
-		g_particleSystem->EmitEffect("GoldMagnetEMP", targetCenter);
+	if (auto* particles = GetParticleSystem()) {
+		particles->EmitEffect("GoldMagnetEMP", targetCenter);
 	}
 }

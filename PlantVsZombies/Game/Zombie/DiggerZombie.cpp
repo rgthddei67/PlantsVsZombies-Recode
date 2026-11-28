@@ -450,8 +450,8 @@ void DiggerZombie::UpdateFacing()
 
 void DiggerZombie::EmitTunnelDust()
 {
-	if (g_particleSystem) {
-		g_particleSystem->EmitEffect("DiggerTunnel",
+	if (auto* particles = GetParticleSystem()) {
+		particles->EmitEffect("DiggerTunnel",
 			GetStableVisualOrigin() + Vector(60.0f, 100.0f));
 	}
 }
@@ -462,8 +462,8 @@ void DiggerZombie::EmitRiseEffects(bool playWakeup)
 	if (playWakeup) {
 		AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_WAKEUP, kRiseVolume);
 	}
-	if (g_particleSystem) {
-		g_particleSystem->EmitEffect("DiggerRise",
+	if (auto* particles = GetParticleSystem()) {
+		particles->EmitEffect("DiggerRise",
 			GetStableVisualOrigin() + Vector(60.0f, 118.0f));
 	}
 	GameObjectManager::GetInstance().CreateGameObjectImmediate<DiggerOneShotVisual>(
@@ -570,7 +570,7 @@ void DiggerZombie::HelmDrop()
 	Zombie::HelmDrop();
 	mHelmStage = ArmorBrokenState::NONE;
 	mAnimator->SetTrackVisible("Zombie_digger_hardhat", false);
-	if (g_particleSystem) {
+	if (GetParticleSystem()) {
 		EmitFallingPart(GetHelmDropEffectName(), GetPosition(), ZombiePartMotion::Armor);
 	}
 	AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_ARM_HEAD_DROP, kLimbVolume);
@@ -582,7 +582,7 @@ void DiggerZombie::HeadDrop()
 	mAnimator->SetTrackVisible("anim_head1", false);
 	mAnimator->SetTrackVisible("anim_head2", false);
 	mAnimator->SetTrackVisible("Zombie_digger_head_eye", false);
-	if (g_particleSystem) {
+	if (GetParticleSystem()) {
 		EmitFallingPart("ZombieDiggerHeadOff", GetPosition(), ZombiePartMotion::Head);
 	}
 	AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_ARM_HEAD_DROP, kLimbVolume);
@@ -597,7 +597,7 @@ void DiggerZombie::ArmDrop()
 	mAnimator->SetTrackImage("Zombie_digger_outerarm_upper",
 		ResourceManager::GetInstance().GetTexture(
 			GetBrokenOuterArmTexture()));
-	if (g_particleSystem) {
+	if (GetParticleSystem()) {
 		EmitFallingPart(GetArmDropEffectName(), GetPosition(), ZombiePartMotion::Arm);
 	}
 	AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_ARM_HEAD_DROP, kLimbVolume);

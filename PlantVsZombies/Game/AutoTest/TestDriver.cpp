@@ -1658,12 +1658,17 @@ bool TestDriver::ExecuteCurrent() {
 			}
 			cards.push_back(it->second);
 		}
-		GameAPP::GetInstance().mHaveCards = std::move(cards);
+		auto& app = GameAPP::GetInstance();
+		auto progress = app.GetAdventureProgress();
+		progress.cards = std::move(cards);
+		app.RestoreAdventureProgress(std::move(progress));
 		return true;
 	}
 	if (op == "set_all_owned_cards") {
 		// 只在 AutoTest 内存中按正式冒险奖励顺序布置完整卡池，不读写真实 PlayerInfo。
-		auto& ownedCards = GameAPP::GetInstance().mHaveCards;
+		auto& app = GameAPP::GetInstance();
+		auto progress = app.GetAdventureProgress();
+		auto& ownedCards = progress.cards;
 		ownedCards.clear();
 		ownedCards.push_back(PlantType::PLANT_PEASHOOTER);
 		auto& gameData = GameDataManager::GetInstance();
@@ -1680,6 +1685,7 @@ bool TestDriver::ExecuteCurrent() {
 		const int maxCards = cmd.value("maxCards", static_cast<int>(ownedCards.size()));
 		if (maxCards < 1) { Fail("set_all_owned_cards: maxCards 必须为正数"); return false; }
 		if (maxCards < static_cast<int>(ownedCards.size())) ownedCards.resize(maxCards);
+		app.RestoreAdventureProgress(std::move(progress));
 		return true;
 	}
 	if (op == "reset_test_state") {
@@ -2240,10 +2246,17 @@ bool TestDriver::ExecuteCurrent() {
 		}
 		return true;
 	}
+	if (op == "fail_next_player_save") {
+		mFailNextPlayerSave = true;
+		return true;
+	}
 	if (op == "set_adventure_level") {
 		const int level = cmd.value("level", 1);
 		if (level < 1) { Fail("set_adventure_level: level 必须为正数"); return false; }
-		GameAPP::GetInstance().mAdventureLevel = level;
+		auto& app = GameAPP::GetInstance();
+		auto progress = app.GetAdventureProgress();
+		progress.level = level;
+		app.RestoreAdventureProgress(std::move(progress));
 		return true;
 	}
 	if (op == "force_trophy") {
@@ -4846,14 +4859,14 @@ bool TestDriver::BuildStateJson(const std::string& opName, nlohmann::json& out)
         "PARTICLE_PEA_SPLATS_PART_2", "PARTICLE_PEA_SPLATS_PART_3"})
         lotusHitResources = lotusHitResources && ResourceManager::GetInstance().GetTexture(key, false);
     out["lotusHitResourcesReady"] = lotusHitResources;
-	out["adventureLevel"] = gameApp.mAdventureLevel;
-	out["firstAreaEntryChoiceMade"] = gameApp.mFirstAreaEntryChoiceMade;
+	out["adventureLevel"] = gameApp.GetAdventureProgress().level;
+	out["firstAreaEntryChoiceMade"] = gameApp.GetAdventureProgress().firstAreaEntryChoiceMade;
 	out["coldStorageEntryNoticeSeen"] = gameApp.mColdStorageEntryNoticeSeen;
 	out["weatherStationEntryNoticeSeen"] = gameApp.mWeatherStationEntryNoticeSeen;
 	// 奖励页和选关页同样需要验证发卡结果，不依赖正在运行的 Board。
-	out["haveCardCount"] = static_cast<int>(gameApp.mHaveCards.size());
+	out["haveCardCount"] = static_cast<int>(gameApp.GetAdventureProgress().cards.size());
 	out["haveCards"] = nlohmann::json::array();
-	for (PlantType type : gameApp.mHaveCards)
+	for (PlantType type : gameApp.GetAdventureProgress().cards)
 		out["haveCards"].push_back(PlantTypeName(type));
 	out["difficulty"] = gameApp.Difficulty;
 	out["encounteredEliteDancer"] = gameApp.HasEncounteredEliteDancer();
@@ -6932,7 +6945,7 @@ bool TestDriver::BuildStateJson(const std::string& opName, nlohmann::json& out)
 	out["devSelectedZombie"] = gameApp.mDeveloperSelectedZombie;
 	out["timeScaleOn1000"] =
 		static_cast<int>(std::lround(DeltaTime::GetTimeScale() * 1000.0f));
-	out["adventureLevel"] = gameApp.mAdventureLevel;
+	out["adventureLevel"] = gameApp.GetAdventureProgress().level;
 	out["plantDefinitions"] = nlohmann::json::object();
 	for (PlantType type : GameDataManager::GetInstance().GetAllPlantTypes()) {
 		const PlantSimulationProfile& simulation =
@@ -7902,16 +7915,17 @@ bool TestDriver::BuildStateJson(const std::string& opName, nlohmann::json& out)
 		});
 	}
 	out["mistFuelVisualCount"] = mistFuelVisualCount;
-	out["zamboniExplosionParticleCount"] = g_particleSystem
-		? g_particleSystem->GetEffectActiveParticleCount("ZamboniExplosion") : 0;
-	out["zamboniSmokeParticleCount"] = g_particleSystem
-		? g_particleSystem->GetEffectActiveParticleCount("ZamboniSmoke") : 0;
-	out["zamboniTireParticleCount"] = g_particleSystem
-		? g_particleSystem->GetEffectActiveParticleCount("ZamboniTire") : 0;
-	out["catapultExplosionParticleCount"] = g_particleSystem
-		? g_particleSystem->GetEffectActiveParticleCount("CatapultExplosion") : 0;
-	out["eliteCatapultExplosionParticleCount"] = g_particleSystem
-		? g_particleSystem->GetEffectActiveParticleCount("EliteCatapultExplosion") : 0;
+	auto* particles = GetParticleSystem();
+	out["zamboniExplosionParticleCount"] = particles
+		? particles->GetEffectActiveParticleCount("ZamboniExplosion") : 0;
+	out["zamboniSmokeParticleCount"] = particles
+		? particles->GetEffectActiveParticleCount("ZamboniSmoke") : 0;
+	out["zamboniTireParticleCount"] = particles
+		? particles->GetEffectActiveParticleCount("ZamboniTire") : 0;
+	out["catapultExplosionParticleCount"] = particles
+		? particles->GetEffectActiveParticleCount("CatapultExplosion") : 0;
+	out["eliteCatapultExplosionParticleCount"] = particles
+		? particles->GetEffectActiveParticleCount("EliteCatapultExplosion") : 0;
 	out["cooldownZombieSoundRequestCount"] =
 		AudioSystem::GetSoundPlayRequestCount(ResourceKeys::Sounds::SOUND_COOLDOWNZOMBIE);
 	out["snowPeaSparklesSoundRequestCount"] =
@@ -7932,16 +7946,16 @@ bool TestDriver::BuildStateJson(const std::string& opName, nlohmann::json& out)
 		+ AudioSystem::GetSoundPlayRequestCount(ResourceKeys::Sounds::SOUND_IMP2);
 	out["gargantuarDeathSoundRequestCount"] =
 		AudioSystem::GetSoundPlayRequestCount(ResourceKeys::Sounds::SOUND_GARGANTUDEATH);
-	out["impHeadParticleCount"] = g_particleSystem
-		? g_particleSystem->GetEffectActiveParticleCount("ImpZombieHeadOff") : 0;
-	out["impArmParticleCount"] = g_particleSystem
-		? g_particleSystem->GetEffectActiveParticleCount("ImpZombieArmOff") : 0;
-	out["bobsledHeadParticleCount"] = g_particleSystem
-		? g_particleSystem->GetEffectActiveParticleCount("ZombieBobsledHeadOff") : 0;
-	out["bobsledArmParticleCount"] = g_particleSystem
-		? g_particleSystem->GetEffectActiveParticleCount("ZombieBobsledArmOff") : 0;
-	out["bobsledPlantImpactParticleCount"] = g_particleSystem
-		? g_particleSystem->GetEffectActiveParticleCount("ZombieBobsledPlantImpact") : 0;
+	out["impHeadParticleCount"] = particles
+		? particles->GetEffectActiveParticleCount("ImpZombieHeadOff") : 0;
+	out["impArmParticleCount"] = particles
+		? particles->GetEffectActiveParticleCount("ImpZombieArmOff") : 0;
+	out["bobsledHeadParticleCount"] = particles
+		? particles->GetEffectActiveParticleCount("ZombieBobsledHeadOff") : 0;
+	out["bobsledArmParticleCount"] = particles
+		? particles->GetEffectActiveParticleCount("ZombieBobsledArmOff") : 0;
+	out["bobsledPlantImpactParticleCount"] = particles
+		? particles->GetEffectActiveParticleCount("ZombieBobsledPlantImpact") : 0;
 	out["puffSoundRequestCount"] =
 		AudioSystem::GetSoundPlayRequestCount(ResourceKeys::Sounds::SOUND_PUFF);
 	out["firePeaSoundRequestCount"] =
@@ -10308,8 +10322,8 @@ bool TestDriver::BuildStateJson(const std::string& opName, nlohmann::json& out)
     for (const char* name : {"SludgeArmorRepair", "SludgeMuzzle", "SludgeHit", "ThornLilyStrike"}) out["particleEffectNameCounts"][name] = 0;
     out["particleEffectNameCounts"]["LotusSeedHit"] = 0;
     out["particleEffectNameCounts"]["LotusFragmentHit"] = 0;
-	if (g_particleSystem) {
-		for (const auto& effect : g_particleSystem->GetEffectsForTesting()) {
+	if (auto* particles = GetParticleSystem()) {
+		for (const auto& effect : particles->GetEffectsForTesting()) {
 			if (!effect) continue;
 			const Vector origin = effect->GetPosition();
 			const ParticleRenderProbe probe = effect->GetLastRenderProbe();

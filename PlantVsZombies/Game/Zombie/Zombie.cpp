@@ -1229,8 +1229,8 @@ void Zombie::PlayPoolSplashVisual(const Vector& origin) const
 	GameObjectManager::GetInstance().CreateGameObjectImmediate<PoolSplashVisual>(
 		LAYER_EFFECTS_WORLD, mBoard,
 		origin + Vector(kPoolSplashAnimOffsetX, kPoolSplashAnimOffsetY));
-	if (g_particleSystem) {
-		g_particleSystem->EmitEffect("PlantingPool", origin, LAYER_EFFECTS_WORLD);
+	if (auto* particles = GetParticleSystem()) {
+		particles->EmitEffect("PlantingPool", origin, LAYER_EFFECTS_WORLD);
 	}
 }
 
@@ -2326,8 +2326,8 @@ ZombiePartTerrain Zombie::GetPartTerrain(ZombiePartMotion motion) const
 
 void Zombie::EmitFallingPart(const std::string& effectName, const Vector& origin, ZombiePartMotion motion) const
 {
-	if (g_particleSystem) {
-		g_particleSystem->EmitZombiePartEffect(effectName, origin, mAnimator->GetActiveOverlayColor(), GetPartTerrain(motion));
+	if (auto* particles = GetParticleSystem()) {
+		particles->EmitZombiePartEffect(effectName, origin, mAnimator->GetActiveOverlayColor(), GetPartTerrain(motion));
 	}
 }
 

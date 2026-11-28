@@ -89,7 +89,7 @@ void Board::UpdateWatersideFlood(float seconds) {
         for (int id : mWatersideFlood.GetTargets()) {
             Plant* lily = mEntityRegistry.GetPlant(id);
             if (!IsWatersideSurgeTarget(lily)) continue;
-            if (g_particleSystem) g_particleSystem->EmitEffect("PlantingPool", GetCellCenterPosition(lily->mRow, lily->mColumn));
+            if (auto* particles = GetParticleSystem()) particles->EmitEffect("PlantingPool", GetCellCenterPosition(lily->mRow, lily->mColumn));
             lily->Die(); // 只释放睡莲层，保留上层植物与原有15秒救援规则。
         }
         mWatersideFlood.FinishSurge();

@@ -12,12 +12,14 @@
 #include <string>
 #include <map>
 #include <memory>
+#include <optional>
 #include <functional>
 #include <stdexcept>
 #include "ResourceKeys.h"
 #include "./Game/Definit.h"
 #include "./ParticleSystem/ParticleSystem.h"
 #include "GameInfoSaver.h"
+#include "Game/AdventureProgression.h"
 #include "./Game/Plant/PlantType.h"
 #include "./Game/Zombie/ZombieType.h"
 #include "Graphics.h"
@@ -25,6 +27,7 @@
 constexpr int SCENE_WIDTH = 1100;
 constexpr int SCENE_HEIGHT = 600;
 
+class ResourceManager;
 class InputHandler;
 class Board;
 class Plant;
@@ -45,8 +48,6 @@ class GameAPP
 public:
 	std::array<float, 4> mColdStorageHabits{}; // 冷藏站近期战术画像，按正式落种衰减更新
 	int Difficulty = 3; // 难度系数
-	int mAdventureLevel = 1;    // 玩到的冒险模式关卡
-	bool mFirstAreaEntryChoiceMade = false; // 1-1 入场询问已选择；继续或跳关均只询问一次
 	bool mColdStorageEntryNoticeSeen = false; // 已确认 10-1 的 AI 难度与性能说明
 	bool mWeatherStationEntryNoticeSeen = false; // 已确认 11-1 的 AI 难度与性能说明
 	bool mEncounteredEliteDancer = false; // 是否曾由正式波次实际刷出精英舞王
@@ -66,29 +67,31 @@ public:
 	bool mVsync = true;    // 是否开启垂直同步
 	bool mFullscreen = false;   // 是否全屏（等比 letterbox，无边框桌面全屏）
 
-	std::vector<PlantType> mHaveCards;      // 玩家拥有的卡牌
 	std::vector<std::string> mLastSelectedCards; // 上一次已提交选卡的稳定植物枚举名（保持点击顺序）
 
 	GameInfoSaver mGameInfoSaver;
 
 private:
-	std::unique_ptr<InputHandler> mInputHandler;
-	std::unique_ptr<Graphics> m_graphics;   // 改用 Graphics
-
-	SDL_Window* mWindow;
+	AdventureProgression::PlayerProgress mAdventureProgress;
+	SDL_Window* mWindow = nullptr;
 	// 两套后端互斥拥有自己的窗口渲染资源；Graphics 只持非 owning 接口。
 	std::unique_ptr<pvz::VulkanContext>     m_vulkanCtx;
 	std::unique_ptr<pvz::VulkanRenderer>    m_vulkanRenderer;
 	std::unique_ptr<pvz::VulkanTexturePool> m_vulkanTexPool;
 	std::unique_ptr<pvz::OpenGLRenderer> m_openGLRenderer;
 	std::unique_ptr<pvz::OpenGLTextureBackend> m_openGLTextureBackend;
+	// 依赖后端的对象排在其后，成员析构也按借用关系逆序进行。
+	std::unique_ptr<Graphics> m_graphics;
+	std::unique_ptr<InputHandler> mInputHandler;
+	std::unique_ptr<ResourceManager> mResources;
+	std::unique_ptr<ParticleSystem> mParticles;
 	pvz::RendererBackend m_selectedRenderer = pvz::RendererBackend::Vulkan;
 	std::string m_vulkanStartupError;
 	std::string m_openGLStartupError;
 
-	bool mRunning;
+	bool mRunning = false;
 	bool mRenderFailed = false;
-	bool mInitialized;
+	bool mInitialized = false;
 
 	GameAPP();
 	~GameAPP();
@@ -113,10 +116,12 @@ private:
 	void DestroyRenderWindow();
 	bool InitializeResourceManager();
 	bool LoadAllResources();
-	void CleanupResources();
 	/** 绘制并处理可恢复的交换链变化；不可恢复的帧错误会结束主循环。 */
 	void Draw();
 	void Shutdown();
+	/** 应用初始化中断和正常退出共用，按依赖逆序释放平台资源。 */
+	void ReleasePlatformResources();
+	bool CommitAdventureProgress(AdventureProgression::PlayerProgress progress);
 
 public:
 	inline static bool mDebugMode = false;        // 是否是调试模式
@@ -136,6 +141,16 @@ public:
 	inline static bool mDevSpawnPaused = false;       // 开发者作弊：暂停自然出波（面板内切换；面板「下一波」不受影响）
 
 	static GameAPP& GetInstance();
+
+	/** 借用已创建的资源管理器；仅在选定渲染后端后、销毁后端前可用。 */
+	ResourceManager& GetResources() const;
+	ParticleSystem* GetParticles() const { return mParticles.get(); }
+	const AdventureProgression::PlayerProgress& GetAdventureProgress() const { return mAdventureProgress; }
+	/** 用于读档及隔离测试布置，保留旧档中的卡牌顺序和重复项。 */
+	void RestoreAdventureProgress(AdventureProgression::PlayerProgress progress);
+	/** 保存成功才提交进度；nullopt 表示写入失败，NO_PLANT_REWARD 表示成功但未发新卡。 */
+	std::optional<PlantType> CompleteAdventureLevel(int level);
+	bool ConfirmFirstAreaEntry(bool skip);
 
 	int Run();
 	bool Initialize();

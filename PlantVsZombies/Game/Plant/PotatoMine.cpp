@@ -84,8 +84,8 @@ void PotatoMine::Detonate()
 	mIsBoom = true;
 	AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_POTATO_MINE, 0.4f);
 	KillZombiesInBlastRadius();
-	if (g_particleSystem) {
-		g_particleSystem->EmitEffect("PotatoMine", GetPosition());
+	if (auto* particles = GetParticleSystem()) {
+		particles->EmitEffect("PotatoMine", GetPosition());
 	}
 	mBoard->ShakeBoard(3.0f, -4.0f);
 	Die();

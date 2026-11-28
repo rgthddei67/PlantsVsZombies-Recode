@@ -93,9 +93,9 @@ void GroundRift::ResolveColumn(int column)
 			std::clamp(response.downstreamDamageMultiplierCap, 0.0f, 1.0f));
 	}
 
-	if (g_particleSystem) {
+	if (auto* particles = GetParticleSystem()) {
 		const Vector center = mBoard->GetCellCenterPosition(mRow, column);
-		g_particleSystem->EmitEffect("IceCrackDrillRift",
+		particles->EmitEffect("IceCrackDrillRift",
 			Vector(center.x, mBoard->GetZombieCollisionY(mRow, center.x)
 				+ kRiftGroundOffsetY - 8.0f));
 	}

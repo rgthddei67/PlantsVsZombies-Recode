@@ -131,6 +131,6 @@ void Board::ApplyFloodMortarImpact(const Vector& target,int row,int damage,bool 
             p && p->IsActive() && inArea(*p) && !FindPumpkinAreaProtector(*p,0)) p->ApplyFloodSlow();
         ApplyPumpkinProtectedZombieAreaDamage(damage,FloodMortarRules::PumpkinMultiplier,inArea,0);
     }
-    if(g_particleSystem) g_particleSystem->EmitEffect("FloodMortarExplosion",target+Vector(0,-18));
+    if (auto* particles = GetParticleSystem()) particles->EmitEffect("FloodMortarExplosion",target+Vector(0,-18));
     AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_CHERRYBOMB,.6f);
 }

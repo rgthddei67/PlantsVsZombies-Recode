@@ -279,7 +279,7 @@ void GameSelectScene::BuildAvailableLevels()
 		return;
 	}
 	if (mSelectMode == SelectMode::ADVENTURE) {
-		const int unlockedLevel = std::clamp(GameAPP::GetInstance().mAdventureLevel,
+		const int unlockedLevel = std::clamp(GameAPP::GetInstance().GetAdventureProgress().level,
 			1, AdventureProgression::LAST_ADVENTURE_LEVEL);
 		mAvailableLevels.reserve(static_cast<std::size_t>(unlockedLevel));
 		for (int level = 1; level <= unlockedLevel; ++level) {
@@ -291,7 +291,7 @@ void GameSelectScene::BuildAvailableLevels()
 	mAvailableLevels.reserve(SURVIVAL_ENDLESS_DEFINITIONS.size());
 	for (const auto& definition : SURVIVAL_ENDLESS_DEFINITIONS) {
 		if (AdventureProgression::HasCompletedArea(
-			GameAPP::GetInstance().mAdventureLevel,
+			GameAPP::GetInstance().GetAdventureProgress().level,
 			definition.requiredAdventureArea)) {
 			mAvailableLevels.push_back(definition.level);
 		}
@@ -308,7 +308,7 @@ bool GameSelectScene::IsAdventureLevelCompleted(int level) const
 {
 	return mSelectMode == SelectMode::ADVENTURE
 		&& AdventureProgression::IsAdventureLevel(level)
-		&& level < GameAPP::GetInstance().mAdventureLevel;
+		&& level < GameAPP::GetInstance().GetAdventureProgress().level;
 }
 
 void GameSelectScene::CreateCurrentPageCards()
@@ -368,7 +368,7 @@ void GameSelectScene::RefreshPageButtonState()
 
 int GameSelectScene::GetSkippableLevel() const
 {
-	const int level = GameAPP::GetInstance().mAdventureLevel;
+	const int level = GameAPP::GetInstance().GetAdventureProgress().level;
 	return mSelectMode == SelectMode::ADVENTURE
 		&& AdventureProgression::IsAdventureLevel(level)
 		&& std::find(mCurrentPageLevels.begin(), mCurrentPageLevels.end(), level)
@@ -396,13 +396,8 @@ void GameSelectScene::CompleteSkippedLevel(int level)
 	// 只提交确认框里显示的关卡；即使进度在确认期间变化，也不能顺带跳下一关。
 	if (level != GetSkippableLevel()) return;
 	auto& app = GameAPP::GetInstance();
-	const auto oldCardCount = app.mHaveCards.size();
-	const PlantType reward = AdventureProgression::AdvanceProgress(level,
-		app.mAdventureLevel, app.mHaveCards);
-	if (!app.mGameInfoSaver.SavePlayerInfo()) {
-		// 保存失败不消耗跳关，不删除原续局；允许玩家关闭提示后重试。
-		app.mAdventureLevel = level;
-		app.mHaveCards.resize(oldCardCount);
+	const auto reward = app.CompleteAdventureLevel(level);
+	if (!reward) {
 		GameMessageBox::Builder(Vector(SCENE_WIDTH / 2, SCENE_HEIGHT / 2))
 			.Title("保存失败")
 			.Message("未能保存进度，本关尚未跳过，请重试。")
@@ -412,9 +407,9 @@ void GameSelectScene::CompleteSkippedLevel(int level)
 		return;
 	}
 	app.mGameInfoSaver.DeleteLevelData(level);
-	if (reward != AdventureProgression::NO_PLANT_REWARD) {
+	if (*reward != AdventureProgression::NO_PLANT_REWARD) {
 		auto& scenes = SceneManager::GetInstance();
-		scenes.RegisterScene<PlantAlmanacScene>("PlantRewardScene", reward);
+		scenes.RegisterScene<PlantAlmanacScene>("PlantRewardScene", *reward);
 		scenes.SwitchTo("PlantRewardScene");
 		return;
 	}

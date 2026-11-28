@@ -102,8 +102,8 @@ bool Board::CommitAuroraPriestRitual(int ownerZombieID, int sourceRow, bool whit
 		rift.transactionID = mNextDiscontinuousTransactionID++;
 		rift.ownerZombieID = ownerZombieID;
 		mPendingAuroraRifts.push_back(rift);
-		if (g_particleSystem) {
-			g_particleSystem->EmitEffect("AuroraRiftUnfold",
+		if (auto* particles = GetParticleSystem()) {
+			particles->EmitEffect("AuroraRiftUnfold",
 				GetCellCenterPosition(target.row, target.column));
 		}
 	}
@@ -187,8 +187,8 @@ void Board::CommitPolarClockAnchor(int ownerZombieID, int sourceRow)
 			}
 		}
 		anchor.targets.push_back(target);
-		if (g_particleSystem) {
-			g_particleSystem->EmitEffect("PolarClockMark", PolarFinaleVisuals::ClockCenter(*zombie));
+		if (auto* particles = GetParticleSystem()) {
+			particles->EmitEffect("PolarClockMark", PolarFinaleVisuals::ClockCenter(*zombie));
 		}
 	}
 	mTemporalAnchors.push_back(std::move(anchor));
@@ -263,8 +263,8 @@ void Board::UpdatePolarFinaleRituals(float deltaTime)
 				AddPolarFinaleBurst(center,center,false);
 			}
 		}
-		if (g_particleSystem) {
-			g_particleSystem->EmitEffect(rejected ? "BoundaryEntryRedirect"
+		if (auto* particles = GetParticleSystem()) {
+			particles->EmitEffect(rejected ? "BoundaryEntryRedirect"
 				: "AuroraRiftArrival", Vector(spawnX,
 				GetRowCenterYAtX(it->row, spawnX)));
 		}
@@ -273,7 +273,7 @@ void Board::UpdatePolarFinaleRituals(float deltaTime)
 
 	for (auto it = mTemporalAnchors.begin(); it != mTemporalAnchors.end();) {
 		it->visualPulseTimer -= deltaTime;
-		if (it->visualPulseTimer <= 0.0f && g_particleSystem) {
+		if (auto* particles = GetParticleSystem(); it->visualPulseTimer <= 0.0f && particles) {
 			// 持续钟印由 shader 跟随真实计时器；短光屑只补充局部运动，不复制倒计时。
 			for (const TemporalTargetSnapshot& target : it->targets) {
 				if (target.irreversible) continue;
@@ -282,7 +282,7 @@ void Board::UpdatePolarFinaleRituals(float deltaTime)
 					? PolarFinaleVisuals::ClockCenter(*marked)
 					: Vector(target.x, GetRowCenterYAtX(target.row, target.x)
 						+PolarFinaleVisuals::AbsentFootY-PolarFinaleVisuals::MarkLift);
-				g_particleSystem->EmitEffect("PolarClockMark", position);
+				particles->EmitEffect("PolarClockMark", position);
 			}
 			it->visualPulseTimer = kTemporalMarkPulseSeconds;
 		}
@@ -348,8 +348,8 @@ void Board::UpdatePolarFinaleRituals(float deltaTime)
 			// 局部阶段可以覆盖轨道，故啮食表现必须在全部阶段恢复之后最终对齐。
 			zombie->ReconcileTemporalEatingPresentation();
 			AddPolarFinaleBurst(previous,PolarFinaleVisuals::ClockCenter(*zombie),true);
-			if (g_particleSystem) {
-				g_particleSystem->EmitEffect("PolarClockRewind", PolarFinaleVisuals::ClockCenter(*zombie));
+			if (auto* particles = GetParticleSystem()) {
+				particles->EmitEffect("PolarClockRewind", PolarFinaleVisuals::ClockCenter(*zombie));
 			}
 		}
 		it = mTemporalAnchors.erase(it);
@@ -376,7 +376,7 @@ bool Board::ActivateDawnLotus(int sourcePlantID, int dangerMask)
 		const float targetX = target->GetPosition().x;
 		const float splashRadius = CELL_COLLIDER_SIZE_X * DawnLotusRules::SplashRadiusCells;
 		const auto origin = PlantDamageOrigin::FromPlant(source->mPlantType);
-		if (g_particleSystem) {
+		if (auto* particles = GetParticleSystem()) {
 			// 死亡或破甲前取当前受击区域中心，离体短爆发不依赖随后变化的动画轨。
 			Vector strikeCenter = target->GetVisualPosition();
 			if (const ColliderComponent* collider = target->GetColliderComponent()) {
@@ -384,7 +384,7 @@ bool Board::ActivateDawnLotus(int sourcePlantID, int dangerMask)
 				strikeCenter = Vector(bounds.x + bounds.w * 0.5f,
 					bounds.y + bounds.h * 0.5f);
 			}
-			g_particleSystem->EmitEffect("DawnLotusStrike", strikeCenter);
+			particles->EmitEffect("DawnLotusStrike", strikeCenter);
 		}
 		target->TakeDamage(DawnLotusRules::Damage, DamageSource::PLANT, false, false, false, origin);
 		mEntityRegistry.ForEachZombieInRow(row, [&](Zombie* candidate) {
@@ -407,8 +407,8 @@ bool Board::ActivateDawnLotus(int sourcePlantID, int dangerMask)
 	if ((dangerMask & 4) != 0) {
 		mDawnNavigationTimer = std::max(mDawnNavigationTimer, kDawnNavigationSeconds);
 	}
-	if (g_particleSystem) {
-		g_particleSystem->EmitEffect("DawnLotusRelease", source->GetVisualPosition());
+	if (auto* particles = GetParticleSystem()) {
+		particles->EmitEffect("DawnLotusRelease", source->GetVisualPosition());
 	}
 	return true;
 }

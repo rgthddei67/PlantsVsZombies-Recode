@@ -66,6 +66,7 @@ private:
 	void CleanupInactiveEffects();
 };
 
-extern std::unique_ptr<ParticleSystem> g_particleSystem;
+/** 借用应用的粒子系统；创建之前和释放之后返回 nullptr。 */
+ParticleSystem* GetParticleSystem();
 
 #endif

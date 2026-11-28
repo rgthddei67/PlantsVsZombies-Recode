@@ -101,9 +101,13 @@ public:
 	/** 训练脚本全静音；普通 AutoTest 默认只关闭背景音乐，不写玩家偏好。 */
 	bool MuteAudio() const { return mMuteAudio; }
 
+	/** 仅显式 AutoTest 命令可让下一次玩家档保存返回失败，全程保持真人档隔离。 */
+	bool ConsumePlayerSaveFailure() { return std::exchange(mFailNextPlayerSave, false); }
+
 	const std::string& OutDir() const { return mOutDir; }
 
 private:
+	bool mFailNextPlayerSave = false;
 	bool mCommanderCombatTrace = false, mCommanderCombatTruncated = false, mCommanderCombatFailed = false;
 	std::size_t mCommanderCombatLimit = 50000, mCommanderCombatRecordCount = 0;
 	std::unordered_map<std::uint64_t,std::size_t> mCommanderImpactEvents;

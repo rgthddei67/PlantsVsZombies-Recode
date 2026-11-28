@@ -450,7 +450,7 @@ void Bullet::Update()
 						+ (nextY - previousPosition.y) * segmentProgress);
 					if (normal && normal->TryInterceptHostileStraightProjectile(
 						mVelocityX, impact)) {
-						if (g_particleSystem) g_particleSystem->EmitEffect(
+						if (auto* particles = GetParticleSystem()) particles->EmitEffect(
 							"ThermalPulseHit", impact);
 						Die();
 						return;
@@ -467,7 +467,7 @@ void Bullet::Update()
 						else {
 							plant->TakeDamage(mDamage, DamageSource::ZOMBIE);
 						}
-						if (g_particleSystem) g_particleSystem->EmitEffect(
+						if (auto* particles = GetParticleSystem()) particles->EmitEffect(
 							"ThermalPulseHit", impact);
 						AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_BLEEP, 0.42f);
 						Die();
@@ -476,7 +476,7 @@ void Bullet::Update()
 				}
 			}
 			if (reachedEndpoint) {
-				if (g_particleSystem) g_particleSystem->EmitEffect(
+				if (auto* particles = GetParticleSystem()) particles->EmitEffect(
 						"ThermalPulseHit", Vector(nextX, nextY));
 				AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_BLEEP, 0.3f);
 				Die();
@@ -744,8 +744,8 @@ void Bullet::HitRoofTerrain()
 	const Vector position = GetPosition();
 	if (mBulletType == BulletType::BULLET_AURORA_PEA) {
 		AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_CERAMIC, 0.3f);
-		if (g_particleSystem) {
-			g_particleSystem->EmitEffect("AuroraPeaBreak", position);
+		if (auto* particles = GetParticleSystem()) {
+			particles->EmitEffect("AuroraPeaBreak", position);
 		}
 	}
 	else if (mBulletType == BulletType::BULLET_FIREBALL
@@ -758,7 +758,7 @@ void Bullet::HitRoofTerrain()
 			position + Vector(impactOffsetX, kFireballImpactOffsetY),
 			IsToxicFireball());
 	}
-	else if (g_particleSystem) {
+	else if (auto* particles = GetParticleSystem()) {
 		const char* effectName = nullptr;
 		switch (mBulletType) {
 		case BulletType::BULLET_SNOWPEA: effectName = "SnowPeaBulletHit"; break;
@@ -770,7 +770,7 @@ void Bullet::HitRoofTerrain()
 		case BulletType::BULLET_BUTTER: effectName = "ButterSplat"; break;
 		default: break;
 		}
-		if (effectName) g_particleSystem->EmitEffect(effectName, position);
+		if (effectName) particles->EmitEffect(effectName, position);
 	}
 	Die();
 }
@@ -885,7 +885,7 @@ void Bullet::BulletHitZombie(Zombie* zombie)
 		zombie->ApplyButter();
 	}
 	if (mBulletType == BulletType::BULLET_LOTUS_SEED || mBulletType == BulletType::BULLET_LOTUS_FRAGMENT) {
-        if (g_particleSystem) g_particleSystem->EmitEffect(
+        if (auto* particles = GetParticleSystem()) particles->EmitEffect(
             mBulletType == BulletType::BULLET_LOTUS_SEED ? "LotusSeedHit" : "LotusFragmentHit", GetPosition());
     }
 
@@ -897,48 +897,48 @@ void Bullet::BulletHitZombie(Zombie* zombie)
 			}
 			zombie->SetCooldown(7.5f, bypassShield);
 		}
-		if (g_particleSystem) {
-			g_particleSystem->EmitEffect("SnowPeaBulletHit", GetPosition());
+		if (auto* particles = GetParticleSystem()) {
+			particles->EmitEffect("SnowPeaBulletHit", GetPosition());
 		}
 	}
 	else if (mBulletType == BulletType::BULLET_PUFF) {
-		if (g_particleSystem) {
-			g_particleSystem->EmitEffect("PuffShroomHit", GetPosition());
+		if (auto* particles = GetParticleSystem()) {
+			particles->EmitEffect("PuffShroomHit", GetPosition());
 		}
 	}
 	else if (mBulletType == BulletType::BULLET_TOXICPEA) {
-		if (g_particleSystem) {
-			g_particleSystem->EmitEffect("ToxicPeaBulletHit", GetPosition());
+		if (auto* particles = GetParticleSystem()) {
+			particles->EmitEffect("ToxicPeaBulletHit", GetPosition());
 		}
 	}
 	else if (mBulletType == BulletType::BULLET_PEA) {
-		if (g_particleSystem) {
-			g_particleSystem->EmitEffect("PeaBulletHit", GetPosition());
+		if (auto* particles = GetParticleSystem()) {
+			particles->EmitEffect("PeaBulletHit", GetPosition());
 		}
 	}
 	else if (mBulletType == BulletType::BULLET_STAR) {
-		if (g_particleSystem) {
-			g_particleSystem->EmitEffect("StarSplat", GetPosition());
+		if (auto* particles = GetParticleSystem()) {
+			particles->EmitEffect("StarSplat", GetPosition());
 		}
 	}
 	else if (mBulletType == BulletType::BULLET_CABBAGE) {
-		if (g_particleSystem) {
-			g_particleSystem->EmitEffect("CabbageSplat", GetPosition());
+		if (auto* particles = GetParticleSystem()) {
+			particles->EmitEffect("CabbageSplat", GetPosition());
 		}
 	}
 	else if (mBulletType == BulletType::BULLET_MELT_SNOW) {
-		if (g_particleSystem) {
-			g_particleSystem->EmitEffect("MeltSnowPultHit", GetPosition());
+		if (auto* particles = GetParticleSystem()) {
+			particles->EmitEffect("MeltSnowPultHit", GetPosition());
 		}
 	}
 	else if (mBulletType == BulletType::BULLET_SALT_CRYSTAL) {
-		if (g_particleSystem) {
-			g_particleSystem->EmitEffect("SaltCrystalHit", GetPosition());
+		if (auto* particles = GetParticleSystem()) {
+			particles->EmitEffect("SaltCrystalHit", GetPosition());
 		}
 	}
 	else if (mBulletType == BulletType::BULLET_BUTTER) {
-		if (g_particleSystem) {
-			g_particleSystem->EmitEffect("ButterSplat", GetPosition());
+		if (auto* particles = GetParticleSystem()) {
+			particles->EmitEffect("ButterSplat", GetPosition());
 		}
 	}
 }
@@ -1015,8 +1015,8 @@ void Bullet::HitMelonZombie(Zombie* zombie)
 		}
 	}
 
-	if (g_particleSystem) {
-		g_particleSystem->EmitEffect(
+	if (auto* particles = GetParticleSystem()) {
+		particles->EmitEffect(
 			isWinterMelon ? "WinterMelonSplash" : "MelonSplash", GetPosition());
 	}
 }
@@ -1425,7 +1425,7 @@ void Bullet::HitLobbedGround()
 void Bullet::PlayLobbedImpactFeedback()
 {
 	if (mBulletType == BulletType::BULLET_LOTUS_SEED) {
-        if (g_particleSystem) g_particleSystem->EmitEffect("LotusSeedHit", GetPosition());
+        if (auto* particles = GetParticleSystem()) particles->EmitEffect("LotusSeedHit", GetPosition());
         return;
     }
 	if (mBulletType == BulletType::BULLET_KERNEL) {
@@ -1433,8 +1433,8 @@ void Bullet::PlayLobbedImpactFeedback()
 	}
 	else if (IsMelonBullet(mBulletType)) {
 		PlayMelonImpactSound();
-		if (g_particleSystem) {
-			g_particleSystem->EmitEffect(
+		if (auto* particles = GetParticleSystem()) {
+			particles->EmitEffect(
 				mBulletType == BulletType::BULLET_WINTERMELON
 					? "WinterMelonSplash" : "MelonSplash",
 				GetPosition());
@@ -1443,8 +1443,8 @@ void Bullet::PlayLobbedImpactFeedback()
 	else if (mBulletType == BulletType::BULLET_BUTTER) {
 		AudioSystem::PlaySound(
 			ResourceKeys::Sounds::SOUND_BUTTER, kButterImpactVolume);
-		if (g_particleSystem) {
-			g_particleSystem->EmitEffect("ButterSplat", GetPosition());
+		if (auto* particles = GetParticleSystem()) {
+			particles->EmitEffect("ButterSplat", GetPosition());
 		}
 	}
 	else if (mBulletType == BulletType::BULLET_BASKETBALL) {
@@ -1452,17 +1452,17 @@ void Bullet::PlayLobbedImpactFeedback()
 			ResourceKeys::Sounds::SOUND_PEABULLET_HIT_BODY1, 0.2f);
 	}
 	else if (mBulletType == BulletType::BULLET_MELT_SNOW) {
-		if (g_particleSystem) {
-			g_particleSystem->EmitEffect("MeltSnowPultHit", GetPosition());
+		if (auto* particles = GetParticleSystem()) {
+			particles->EmitEffect("MeltSnowPultHit", GetPosition());
 		}
 	}
 	else if (mBulletType == BulletType::BULLET_SALT_CRYSTAL) {
-		if (g_particleSystem) {
-			g_particleSystem->EmitEffect("SaltCrystalHit", GetPosition());
+		if (auto* particles = GetParticleSystem()) {
+			particles->EmitEffect("SaltCrystalHit", GetPosition());
 		}
 	}
-	else if (g_particleSystem) {
-		g_particleSystem->EmitEffect("CabbageSplat", GetPosition());
+	else if (auto* particles = GetParticleSystem()) {
+		particles->EmitEffect("CabbageSplat", GetPosition());
 	}
 }
 
@@ -1478,8 +1478,8 @@ bool Bullet::HitIceWallIfNeeded(float fromX, float toX)
 	wall->TakeProjectileDamage(GetWindAdjustedDamage(), fireDamage);
 	if (mBulletType == BulletType::BULLET_AURORA_PEA) {
 		AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_CERAMIC, 0.3f);
-		if (g_particleSystem) {
-			g_particleSystem->EmitEffect("AuroraPeaBreak", GetPosition());
+		if (auto* particles = GetParticleSystem()) {
+			particles->EmitEffect("AuroraPeaBreak", GetPosition());
 		}
 	}
 	mHasHit = true;
@@ -1552,8 +1552,8 @@ void Bullet::HandlePlantContact(ColliderComponent* other)
 			mHasHit = true;
 			AudioSystem::PlaySound(
 				ResourceKeys::Sounds::SOUND_PEABULLET_HIT_BODY1, 0.2f);
-			if (g_particleSystem) {
-				g_particleSystem->EmitEffect("UmbrellaReflect", GetPosition());
+			if (auto* particles = GetParticleSystem()) {
+				particles->EmitEffect("UmbrellaReflect", GetPosition());
 			}
 			Die();
 			return;
@@ -1714,7 +1714,7 @@ void Bullet::HitWorkshopHeavyZombie(Zombie* zombie) {
 	PlayStandardImpactSound(zombie);
 	zombie->TakeProjectileDamage(zombie->ModifyProjectileDamage(damage, mBulletType), DamageSource::PLANT,
 		mVelocityX, false, false, false, mPlantDamageOrigin);
-	if (g_particleSystem) g_particleSystem->EmitEffect("PeaBulletHit", GetPosition());
+	if (auto* particles = GetParticleSystem()) particles->EmitEffect("PeaBulletHit", GetPosition());
 	if (mWorkshopHitZombieIDs.size() == 2) { mHasHit = true; Die(); }
 }
 
@@ -1752,8 +1752,8 @@ void Bullet::HitAuroraZombie(Zombie* zombie)
 	}
 
 	const bool finalHit = aurora.count >= kAuroraPierceLimit;
-	if (g_particleSystem) {
-		g_particleSystem->EmitEffect(
+	if (auto* particles = GetParticleSystem()) {
+		particles->EmitEffect(
 			finalHit ? "AuroraPeaBreak" : "AuroraPeaPass", GetPosition());
 	}
 	if (!finalHit) return;
@@ -2123,7 +2123,7 @@ void Bullet::UpdateHostileStraightProjectile(float deltaTime) {
         if(target) { target->TakeProjectileDamage(mDamage,DamageSource::ZOMBIE,mVelocityX); impact=Vector(best,to.y);hit=true; }
     }
     if(hit) {
-        if(g_particleSystem) g_particleSystem->EmitEffect(sludge ? "SludgeHit" : "PressureHit",impact);
+        if (auto* particles = GetParticleSystem()) particles->EmitEffect(sludge ? "SludgeHit" : "PressureHit",impact);
         if(hitPlant) {
             // 植物实际接弹才随机播放肉身 splat；镜片拦截仍保留冰镜自己的碎裂声。
             const int variant=GameRandom::Range(0,2);

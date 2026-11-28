@@ -27,7 +27,7 @@ void RainBamboo::PlantUpdate() {
     if(!bullet) return;
     bullet->SetVelocityX(RainBambooRules::Speed);
     mCharge=0; ++mShots;
-    if(g_particleSystem) g_particleSystem->EmitEffect("RainBambooMuzzle",muzzle);
+    if (auto* particles = GetParticleSystem()) particles->EmitEffect("RainBambooMuzzle",muzzle);
     AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_SHOOTER_SHOOT,.25f);
 }
 

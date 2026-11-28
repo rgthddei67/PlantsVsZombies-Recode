@@ -1201,17 +1201,18 @@ void Board::RefreshZombieWeatherSpeeds()
 
 void Board::EmitRainEffect(float duration)
 {
-	if (!g_particleSystem || mRainIntensity == RainIntensity::CLEAR || duration <= 0.0f) return;
+	auto* particleSystem = GetParticleSystem();
+	if (!particleSystem || mRainIntensity == RainIntensity::CLEAR || duration <= 0.0f) return;
 	const std::string effectName = PrecipitationEffectName(
 		mRainIntensity, mWindDirection, IsWinterPrecipitationSnow());
 	if (effectName.empty()) return;
 	if (!mRainVisualEffectName.empty() && mRainVisualEffectName != effectName) {
 		// 风向或雨势切换时只停旧雨的发射器；在途雨丝保留到自然淡出。
-		g_particleSystem->StopEffect(mRainVisualEffectName);
+		particleSystem->StopEffect(mRainVisualEffectName);
 	}
 	// Box 发射器以屏幕上沿中央为基准铺满逻辑画面；运行期时长覆盖 XML 上限，
 	// 使随机雨长与读档剩余时间都能和玩法倍率同步结束。
-	g_particleSystem->EmitEffect(effectName,
+	particleSystem->EmitEffect(effectName,
 		Vector(static_cast<float>(SCENE_WIDTH) * 0.5f, -60.0f),
 		LAYER_EFFECTS_WORLD, duration);
 	mRainVisualActive = true;
@@ -1229,7 +1230,8 @@ void Board::RestartRainVisualForWindChange()
 /** 在当前地形的逻辑网格内随机选择落点，播放短促的原版雨滴水花与扩散圆圈。 */
 void Board::TriggerRainGroundSplash()
 {
-	if (!g_particleSystem || mRows <= 0 || mColumns <= 0) return;
+	auto* particleSystem = GetParticleSystem();
+	if (!particleSystem || mRows <= 0 || mColumns <= 0) return;
 
 	// 用完整网格边界而非窗口随机值，既覆盖战场又给 33px 水花留下屏内余量。
 	const float minX = CELL_INITALIZE_POS_X + kRainSplashEdgePadding;
@@ -1258,7 +1260,7 @@ void Board::TriggerRainGroundSplash()
 		const int row = static_cast<int>(std::floor((splashY - mCellInitialY) / mCellHeight));
 		if (IsPoolWorldPosition(row, splashX)) return;
 	}
-	g_particleSystem->EmitEffect("RainGroundSplash", Vector(splashX, splashY),
+	particleSystem->EmitEffect("RainGroundSplash", Vector(splashX, splashY),
 		LAYER_EFFECTS_WORLD);
 }
 
@@ -1275,8 +1277,9 @@ void Board::UpdateRainGroundSplash(float deltaTime)
 
 bool Board::IsRainEffectEmitting() const
 {
-	return g_particleSystem && mRainIntensity != RainIntensity::CLEAR
-		&& g_particleSystem->IsEffectEmitting(
+	auto* particleSystem = GetParticleSystem();
+	return particleSystem && mRainIntensity != RainIntensity::CLEAR
+		&& particleSystem->IsEffectEmitting(
 			PrecipitationEffectName(mRainIntensity, mWindDirection,
 				IsWinterPrecipitationSnow()));
 }
@@ -1792,14 +1795,15 @@ bool Board::RedirectTyphoonFromBlover(WindDirection direction)
  */
 void Board::UpdateTyphoonWindVisual(float deltaTime)
 {
-	if (!g_particleSystem || !HasTyphoon() || mWindDirection == WindDirection::NONE) return;
+	auto* particleSystem = GetParticleSystem();
+	if (!particleSystem || !HasTyphoon() || mWindDirection == WindDirection::NONE) return;
 	mWindParticleTimer -= deltaTime;
 	if (mWindParticleTimer > 0.0f) return;
 
 	const float originX = mWindDirection == WindDirection::TOWARD_FRONT
 		? -kWindParticleOriginPadding
 		: static_cast<float>(SCENE_WIDTH) + kWindParticleOriginPadding;
-	g_particleSystem->EmitEffect(WindEffectName(mWindDirection),
+	particleSystem->EmitEffect(WindEffectName(mWindDirection),
 		Vector(originX, static_cast<float>(SCENE_HEIGHT) * 0.5f), LAYER_EFFECTS_WORLD);
 	mWindParticleTimer = TyphoonWindParticleInterval(mTyphoonStrength);
 }
@@ -2317,8 +2321,8 @@ void Board::EndRain()
 	ClearPendingHeavyRainWarning();
 	StopTyphoon();
 	// 付费天气能提前结束长时雨段，必须先停止发射；在途雨丝仍自然落完。
-	if (g_particleSystem && !mRainVisualEffectName.empty())
-		g_particleSystem->StopEffect(mRainVisualEffectName);
+	if (auto* particles = GetParticleSystem(); particles && !mRainVisualEffectName.empty())
+		particles->StopEffect(mRainVisualEffectName);
 	BeginWeatherTransition(RainIntensity::CLEAR);
 	mForecastRainIntensity = RainIntensity::CLEAR;
 	mActualForecastRainIntensity = RainIntensity::CLEAR;
@@ -2420,7 +2424,7 @@ void Board::SetRainForTesting(RainIntensity intensity, float duration, bool canI
 {
     if (intensity == RainIntensity::TORRENT && !SupportsWatersideFlood()) return;
 	if (!SupportsWeather()) return;
-	if (g_particleSystem) g_particleSystem->ClearAll();
+	if (auto* particles = GetParticleSystem()) particles->ClearAll();
 	StopRainAudio();
 	mWeatherInitialized = true;
 	mPreviousRainIntensity = mRainIntensity;
@@ -2515,7 +2519,7 @@ bool Board::AdvanceRainPhaseForTesting(int transitionRoll)
 	if (total > 0 && (transitionRoll < 1 || transitionRoll > total)) return false;
 
 	// 测试会在雨段尚未自然到期时强制切档；先清旧雨丝，模拟生产路径中旧发射器已到期。
-	if (g_particleSystem) g_particleSystem->ClearAll();
+	if (auto* particles = GetParticleSystem()) particles->ClearAll();
 	mRainVisualActive = false;
 	mRainVisualEffectName.clear();
 	if (total > 0) FinishRainPhase(transitionRoll);

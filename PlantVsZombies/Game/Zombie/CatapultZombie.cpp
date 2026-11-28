@@ -164,8 +164,8 @@ void CatapultZombie::ZombieUpdate(float scaledTime)
 		mSmokeTimer -= scaledTime;
 		if (mSmokeTimer <= 0.0f) {
 			mSmokeTimer += kSmokeInterval;
-			if (g_particleSystem) {
-				g_particleSystem->EmitEffect("ZamboniSmoke",
+			if (auto* particles = GetParticleSystem()) {
+				particles->EmitEffect("ZamboniSmoke",
 					GetPosition() + mVisualOffset
 						+ Vector(kSmokeFromVisualX, kSmokeFromVisualY));
 			}
@@ -418,8 +418,8 @@ bool CatapultZombie::HandleCaltropHit(Caltrop& caltrop)
 	ApplyDamageVisuals();
 	if (mCollider) mCollider->mEnabled = false;
 	AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_BALLOON_POP, 0.5f);
-	if (g_particleSystem) {
-		g_particleSystem->EmitZombiePartEffect("ZamboniTire",
+	if (auto* particles = GetParticleSystem()) {
+		particles->EmitZombiePartEffect("ZamboniTire",
 			GetPosition() + mVisualOffset + Vector(kTireFromVisualX, kTireFromVisualY), mAnimator->GetActiveOverlayColor());
 	}
 	PlayTrackOnce("anim_bounce", "", kBounceClipSpeed, 0.1f);
@@ -432,8 +432,8 @@ void CatapultZombie::Die()
 	if (!mSuppressDeathEffects && !IsRetiringForTemporalReplacement()
 		&& !mIsPreview && !mDeathEffectsEmitted) {
 		mDeathEffectsEmitted = true;
-		if (g_particleSystem) {
-			g_particleSystem->EmitEffect(GetCatapultExplosionEffectName(),
+		if (auto* particles = GetParticleSystem()) {
+			particles->EmitEffect(GetCatapultExplosionEffectName(),
 				GetPosition() + mVisualOffset
 					+ Vector(kDeathEffectFromVisualX, kDeathEffectFromVisualY));
 		}

@@ -142,7 +142,7 @@ void BackupDancerZombie::HeadDrop()
 	mAnimator->SetTrackVisible("anim_head2", false);
 	mAnimator->SetTrackVisible("anim_hair", false);
 	mAnimator->SetTrackVisible("anim_earing", false);	// 耳环挂在头上，随头走
-	if (g_particleSystem) {
+	if (GetParticleSystem()) {
 		EmitFallingPart("ZombieBackupDancerHeadOff", GetPosition(), ZombiePartMotion::Head);
 	}
 	AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_ARM_HEAD_DROP, 0.25f);

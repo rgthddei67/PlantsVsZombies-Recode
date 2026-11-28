@@ -135,8 +135,8 @@ void TangleKelp::UpdateGrab()
 
 void TangleKelp::EmitSplashAt(const Vector& position) const
 {
-	if (g_particleSystem) {
-		g_particleSystem->EmitEffect(
+	if (auto* particles = GetParticleSystem()) {
+		particles->EmitEffect(
 			"SquashPoolSplash", position + Vector(0.0f, kSplashOffsetY));
 	}
 }

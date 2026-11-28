@@ -121,8 +121,8 @@ void GloomShroom::AdvanceAttack(float scaledDeltaTime)
 
 void GloomShroom::EmitCloud() const
 {
-	if (g_particleSystem) {
-		g_particleSystem->EmitEffect("GloomCloud", GetVisualAnchorPosition(),
+	if (auto* particles = GetParticleSystem()) {
+		particles->EmitEffect("GloomCloud", GetVisualAnchorPosition(),
 			LAYER_EFFECTS_WORLD);
 	}
 }

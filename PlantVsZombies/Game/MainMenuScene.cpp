@@ -121,7 +121,7 @@ void MainMenuScene::BuildDrawCommands()
 			if (this->mOpenMenu || this->mOpenConsole) return;
 			auto& gameApp = GameAPP::GetInstance();
 			// 通关哨兵用于保存完成状态，不作为尚未存在的下一大关显示。
-			const int displayLevel = std::clamp(gameApp.mAdventureLevel, 1, AdventureProgression::LAST_ADVENTURE_LEVEL);
+			const int displayLevel = std::clamp(gameApp.GetAdventureProgress().level, 1, AdventureProgression::LAST_ADVENTURE_LEVEL);
 			int mBigLevel = AdventureProgression::GetAreaNumber(displayLevel);
 			int mSmallLevel = AdventureProgression::GetLevelNumberInArea(displayLevel);
 			// 坐标与冒险按钮 (545,85) 缩放 1.00 绑定：石碑贴图内角标的相对位置换算而来

@@ -355,7 +355,7 @@ void PogoZombie::BreakPogo(bool emitParticle)
 	// 持杆时寒冰不减慢弹跳动画；弃杆后立即恢复普通 0.6x 动画倍率。
 	UpdateAnimSpeed();
 	PlayWalkAnimation(0.0f);
-	if (emitParticle && g_particleSystem) {
+	if (emitParticle && GetParticleSystem()) {
 		EmitFallingPart(GetPogoBreakEffectName(), particlePosition, ZombiePartMotion::Armor);
 	}
 }
@@ -423,7 +423,7 @@ void PogoZombie::ArmDrop()
 {
 	if (!mHasArm) return;
 	ApplyArmDamagePresentation();
-	if (g_particleSystem) {
+	if (GetParticleSystem()) {
 		EmitFallingPart("PogoArmOff",
 			GetPosition() + Vector(0.0f, -mAltitude), ZombiePartMotion::Arm);
 	}
@@ -440,7 +440,7 @@ void PogoZombie::HeadDrop()
 	mAnimator->SetTrackVisible("anim_head2", false);
 	mAnimator->SetTrackVisible("anim_head_glasses", false);
 	mAnimator->SetTrackVisible("anim_hair", false);
-	if (g_particleSystem) EmitFallingPart("ZombiePogoHeadOff", headPosition, ZombiePartMotion::Head);
+	if (GetParticleSystem()) EmitFallingPart("ZombiePogoHeadOff", headPosition, ZombiePartMotion::Head);
 	AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_LIMBS_POP, kLimbVolume);
 }
 

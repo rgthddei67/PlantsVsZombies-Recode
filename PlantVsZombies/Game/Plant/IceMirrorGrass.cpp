@@ -109,8 +109,8 @@ bool IceMirrorGrass::TryInterceptHostileStraightProjectile(
 	if (mMirrorCount <= 0 || !IsActive() || mIsPreview || IsSquished()) return false;
 	--mMirrorCount;
 	AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_CERAMIC, 0.42f);
-	if (g_particleSystem) {
-		g_particleSystem->EmitEffect("IceMirrorBreak",
+	if (auto* particles = GetParticleSystem()) {
+		particles->EmitEffect("IceMirrorBreak",
 			impactPosition + Vector(velocityX < 0.0f ? 12.0f : -12.0f, 0.0f));
 	}
 	return true;

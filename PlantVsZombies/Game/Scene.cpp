@@ -24,9 +24,9 @@ void Scene::BuildDrawCommands() {
 	// 注册粒子系统绘制
 	RegisterDrawCommand("ParticleSystem",
 		[](Graphics* g) {
-			if (g_particleSystem) {
+			if (auto* particles = GetParticleSystem()) {
 				// 顶层特效（>= LAYER_UI）：世界层粒子由 GameObjectManager 的 pre-overlay hook 绘制
-				g_particleSystem->DrawFrom(LAYER_UI);
+				particles->DrawFrom(LAYER_UI);
 			}
 		},
 		LAYER_EFFECTS);
@@ -75,9 +75,9 @@ void Scene::Update()
 {
 	{
 		PROFILE_SCOPE("1.Particles_Update");
-		if (g_particleSystem)
+		if (auto* particles = GetParticleSystem())
 		{
-			g_particleSystem->UpdateAll();
+			particles->UpdateAll();
 		}
 	}
 	auto input = &GameAPP::GetInstance().GetInputHandler();

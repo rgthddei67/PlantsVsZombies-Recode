@@ -56,15 +56,15 @@ void GildedZamboniZombie::UpdateAccelerationVisuals(
 	// 不继承低血量车身抖动；向后留在世界中的短尾流表现实际位移，不会钉在旧车位持续喷射。
 	const Vector origin = GetPosition() + mVisualOffset
 		+ Vector(kBoostRearX, kBoostRearY) * GetTransform()->GetScale();
-	if (g_particleSystem && multiplier > previousMultiplier) {
-		g_particleSystem->EmitEffect("GildedZamboniBoostKick", origin);
+	if (auto* particles = GetParticleSystem(); particles && multiplier > previousMultiplier) {
+		particles->EmitEffect("GildedZamboniBoostKick", origin);
 	}
 	mBoostParticleTimer -= deltaTime;
 	if (mBoostParticleTimer <= 0.0f) {
 		const bool capped = multiplier >= GoldenIceRules::AccelerationCap;
 		mBoostParticleTimer = capped ? kOverdriveInterval : kBoostInterval;
-		if (g_particleSystem) {
-			g_particleSystem->EmitEffect(capped ? "GildedZamboniOverdrive" : "GildedZamboniBoost", origin);
+		if (auto* particles = GetParticleSystem()) {
+			particles->EmitEffect(capped ? "GildedZamboniOverdrive" : "GildedZamboniBoost", origin);
 		}
 	}
 }

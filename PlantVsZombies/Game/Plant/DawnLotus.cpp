@@ -47,8 +47,8 @@ void DawnLotus::PlantUpdate()
 {
 	if (mIsPreview || !mBoard || IsShutdown() || IsFullyCharged()) return;
 	mEnergy = std::min(DawnLotusRules::MaxEnergy,mEnergy + DeltaTime::GetDeltaTime() * GetIndependentActionSpeedMultiplier() * GetEnergyRate());
-	if (IsFullyCharged() && g_particleSystem) {
-		g_particleSystem->EmitEffect("DawnLotusReady", GetVisualPosition());
+	if (auto* particles = GetParticleSystem(); IsFullyCharged() && particles) {
+		particles->EmitEffect("DawnLotusReady", GetVisualPosition());
 	}
 	RefreshPresentation();
 }

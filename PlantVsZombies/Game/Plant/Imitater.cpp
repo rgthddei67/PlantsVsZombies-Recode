@@ -88,8 +88,8 @@ void Imitater::BeginMorph()
 void Imitater::EmitMorphParticle()
 {
 	mMorphParticleEmitted = true;
-	if (g_particleSystem) {
-		g_particleSystem->EmitEffect("ImitaterMorph",
+	if (auto* particles = GetParticleSystem()) {
+		particles->EmitEffect("ImitaterMorph",
 			GetVisualAnchorPosition() + Vector(0.0f, kMorphParticleOffsetY));
 	}
 }

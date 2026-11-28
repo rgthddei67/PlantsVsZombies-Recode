@@ -58,9 +58,7 @@ private:
 	// 配置读取器
 	ResourcesXMLConfigReader configReader;
 
-	static ResourceManager* instance;
-	pvz::TextureBackend* mTextureBackend = nullptr;
-	ResourceManager() {}
+	pvz::TextureBackend& mTextureBackend; // 借用 GameAPP 的后端，后端须晚于本管理器销毁
 
 	// 加载分割贴图
 	bool LoadTiledTexture(const TiledImageInfo& info, const std::string& prefix);
@@ -80,13 +78,12 @@ private:
 	size_t ParallelDecodeAndUpload(const std::vector<TextureJob>& jobs);
 
 public:
+	explicit ResourceManager(pvz::TextureBackend& backend) : mTextureBackend(backend) {}
+	~ResourceManager();
+	/** 借用 GameAPP 当前的资源管理器，访问本身不创建实例。 */
 	static ResourceManager& GetInstance();
-	static void ReleaseInstance();
 
 	bool Initialize(const std::string& configPath = "./resources/resources.xml");
-
-	// 由 GameApp 在渲染后端就绪后注入；资源层不解释具体 GPU 句柄。
-	void SetTextureBackend(pvz::TextureBackend* backend) { mTextureBackend = backend; }
 
 	// 加载纹理，返回纹理信息指针，失败返回 nullptr
 	const Texture* LoadTexture(const std::string& filepath, const std::string& key = "");
@@ -132,7 +129,6 @@ public:
 	TTF_Font* GetFont(const std::string& key, int size);
 	void UnloadFont(const std::string& key);
 	void UnloadFontSize(const std::string& key, int size);
-	void CleanupUnusedFontSizes();
 	bool HasFont(const std::string& key) const;
 
 	// ---------- 音效管理 ----------
@@ -158,9 +154,6 @@ public:
 	const std::vector<std::string>& GetSoundPaths() const { return configReader.GetSoundPaths(); }
 	const std::vector<std::string>& GetMusicPaths() const { return configReader.GetMusicPaths(); }
 	const std::unordered_map<std::string, std::string>& GetAnimationPaths() const { return configReader.GetReanimationPaths(); }
-
-	// 清理所有资源
-	void UnloadAll();
 
 	ResourceManager(const ResourceManager&) = delete;
 	ResourceManager& operator=(const ResourceManager&) = delete;

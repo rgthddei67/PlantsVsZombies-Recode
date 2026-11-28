@@ -68,8 +68,8 @@ public:
 	virtual void OnExit()    // 退出场景时调用
 	{
 		mUIManager.ClearAll();
-		if (g_particleSystem)
-			g_particleSystem->ClearAll();
+		if (auto* particles = GetParticleSystem())
+			particles->ClearAll();
 		GameObjectManager::GetInstance().DestroyAllGameObjects();
 		mDrawCommands.clear();
 	}

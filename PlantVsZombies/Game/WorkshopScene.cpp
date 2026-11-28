@@ -95,7 +95,7 @@ bool WorkshopScene::RebuildFrontline(const nlohmann::json& document) {
     CloseGuide(false);
     ClearFrontPreview();
     GameObjectManager::GetInstance().DestroyAllGameObjects();
-    if (g_particleSystem) g_particleSystem->ClearAll();
+    if (auto* particles = GetParticleSystem()) particles->ClearAll();
     mBoard.reset();
     mBoard = std::make_unique<Board>(nullptr, Background::GROUND_DAY, Workshop::Level);
     if (document.is_null()) {
@@ -118,7 +118,7 @@ void WorkshopScene::DrawGameObjects(Graphics* g) {
     if (mFrontView && !mLoadFailed) {
         GameObjectManager::GetInstance().SetPreOverlayHook([this, g] {
             mBoard->DrawPolarFinaleEffects(g);
-            if (g_particleSystem) g_particleSystem->DrawBelow(LAYER_UI);
+            if (auto* particles = GetParticleSystem()) particles->DrawBelow(LAYER_UI);
         });
         Scene::DrawGameObjects(g);
         GameObjectManager::GetInstance().SetPreOverlayHook(nullptr);
@@ -800,7 +800,7 @@ void WorkshopScene::BuildDrawCommands() {
         if (mFrontView && !mLoadFailed) mBoard->DrawIceTrails(g);
     }, LAYER_BACKGROUND + 1);
     RegisterDrawCommand("ParticleSystem", [this](Graphics* g) {
-        if (mFrontView && g_particleSystem) g_particleSystem->DrawFrom(LAYER_UI);
+        if (auto* particles = GetParticleSystem(); mFrontView && particles) particles->DrawFrom(LAYER_UI);
     }, LAYER_EFFECTS);
     RegisterDrawCommand("Workshop", [this](Graphics* g) { DrawWorkshop(g); }, LAYER_UI - 1);
     RegisterDrawCommand("WorkshopInteraction", [this](Graphics* g) { DrawInteraction(g); DrawFrontOverlay(g); DrawToolbarIcons(g); }, LAYER_UI + 4000);
@@ -1272,8 +1272,9 @@ nlohmann::json WorkshopScene::Inspect() const {
     j["hasShootingAnimation"] = false;
     j["hasEatingZombie"] = false;
     j["hasDyingZombie"] = false;
-    j["hasPeaHitParticles"] = g_particleSystem && g_particleSystem->GetEffectActiveParticleCount("PeaBulletHit") > 0;
-    j["hasIceHitParticles"] = g_particleSystem && g_particleSystem->GetEffectActiveParticleCount("SnowPeaBulletHit") > 0;
+    auto* particleSystem = GetParticleSystem();
+    j["hasPeaHitParticles"] = particleSystem && particleSystem->GetEffectActiveParticleCount("PeaBulletHit") > 0;
+    j["hasIceHitParticles"] = particleSystem && particleSystem->GetEffectActiveParticleCount("SnowPeaBulletHit") > 0;
     j["hasChilledZombie"] = false;
     for (int id : mBoard->mEntityRegistry.GetAllPlantIDs()) {
         const auto* p = mBoard->mEntityRegistry.GetPlant(id);

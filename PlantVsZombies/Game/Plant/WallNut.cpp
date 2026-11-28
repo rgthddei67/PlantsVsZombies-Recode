@@ -45,10 +45,11 @@ void WallNut::PlantUpdate()
 
 void WallNut::OnZombieBite(const Vector& eaterPosition)
 {
-	if (!g_particleSystem) return;
+	auto* particleSystem = GetParticleSystem();
+	if (!particleSystem) return;
 
 	const float direction = eaterPosition.x >= GetPosition().x ? 1.0f : -1.0f;
-	g_particleSystem->EmitEffect("WallnutEatSmall",
+	particleSystem->EmitEffect("WallnutEatSmall",
 		GetPosition() + Vector(direction * kBiteParticleOffsetX, kBiteParticleOffsetY));
 }
 
@@ -79,8 +80,8 @@ void WallNut::UpdateTexture(bool emitParticle)
 
 	mDamageStage = nextStage;
 	mAnimator->SetTrackImage(GetDamageTrackName(), damageTexture);
-	if (emitParticle && nextStage > 0 && g_particleSystem) {
-		g_particleSystem->EmitEffect("WallnutEatLarge",
+	if (auto* particles = GetParticleSystem(); emitParticle && nextStage > 0 && particles) {
+		particles->EmitEffect("WallnutEatLarge",
 			GetPosition() + Vector(0.0f, GetCrackParticleOffsetY()));
 	}
 }

@@ -33,7 +33,7 @@ void Bullet::UpdateRainBamboo(float dt) {
         const int damage=RainBambooRules::Damage[mBambooHitIDs.size()];
         mBambooHitIDs.push_back(id);
         z->TakeProjectileDamage(z->ModifyProjectileDamage(damage,mBulletType),DamageSource::PLANT,mVelocityX,false,false,false,mPlantDamageOrigin);
-        if(g_particleSystem) g_particleSystem->EmitEffect(mBambooHitIDs.size()==5?"RainBambooFinish":"RainBambooHit",Vector(x,from.y));
+        if (auto* particles = GetParticleSystem()) particles->EmitEffect(mBambooHitIDs.size()==5?"RainBambooFinish":"RainBambooHit",Vector(x,from.y));
         PlayStandardImpactSound(z);
         if(mBambooHitIDs.size()==5) {Die();return;}
     }
@@ -42,7 +42,7 @@ void Bullet::UpdateRainBamboo(float dt) {
     mWaterTrailRemaining-=dt;
     if(mWaterTrailRemaining<=0) {
         mWaterTrailRemaining=.065f;
-        if(g_particleSystem) g_particleSystem->EmitEffect("RainBambooTrail",GetPosition());
+        if (auto* particles = GetParticleSystem()) particles->EmitEffect("RainBambooTrail",GetPosition());
     }
     if(next>SCENE_WIDTH+80) Die();
 }
@@ -64,7 +64,7 @@ void Bullet::UpdateFloodMortar(float dt) {
     if(!mFloodCharmed && t>=.8f) if(auto* p=mBoard->FindAirborneThreatProtector(mRow,column)) {
         const auto defense=p->ActivateAirborneDefense();
         if(defense==AirborneDefenseState::REFLECTING) {
-            if(g_particleSystem) g_particleSystem->EmitEffect("FloodMortarIntercept",pos);
+            if (auto* particles = GetParticleSystem()) particles->EmitEffect("FloodMortarIntercept",pos);
             Die();return;
         }
         if(defense==AirborneDefenseState::ACTIVATING && t>=1) return;
@@ -72,7 +72,7 @@ void Bullet::UpdateFloodMortar(float dt) {
     mWaterTrailRemaining-=dt;
     if(mWaterTrailRemaining<=0) {
         mWaterTrailRemaining=.07f;
-        if(g_particleSystem) g_particleSystem->EmitEffect("FloodMortarTrail",pos);
+        if (auto* particles = GetParticleSystem()) particles->EmitEffect("FloodMortarTrail",pos);
     }
     if(t>=1) {
         mBoard->ApplyFloodMortarImpact(mTrajectory.target,mRow,mDamage,mFloodCharmed);

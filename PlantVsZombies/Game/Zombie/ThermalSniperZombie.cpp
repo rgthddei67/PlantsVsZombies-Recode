@@ -100,7 +100,7 @@ void ThermalSniperZombie::OnPlayerPlantDeployed(
 	SyncFollowerPresentation();
 	PlayTrack("anim_idle", 1.0f, 0.08f);
 	AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_BLEEP, 0.48f);
-	if (g_particleSystem) g_particleSystem->EmitEffect(
+	if (auto* particles = GetParticleSystem()) particles->EmitEffect(
 		"ThermalPulseTarget", mLockedPosition);
 }
 
@@ -143,7 +143,7 @@ void ThermalSniperZombie::FireLockedPulse()
 		pulse->ConfigureThermalPulse(target, mLockedPlantID);
 	}
 	AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_BLEEP, 0.62f);
-	if (pulse && g_particleSystem) g_particleSystem->EmitEffect("ThermalPulseMuzzle", GetLauncherMuzzle(origin));
+	if (auto* particles = GetParticleSystem(); pulse && particles) particles->EmitEffect("ThermalPulseMuzzle", GetLauncherMuzzle(origin));
 	mLockedPlantID = NULL_PLANT_ID;
 	mLockedDamage = 0;
 	mAimRemaining = 0.0f;

@@ -50,14 +50,15 @@ void FogFerryZombie::ZombieItemUpdate() const
 
 void FogFerryZombie::EmitChannelPulse()
 {
-    if (!g_particleSystem || !mBoard) return;
+    auto* particleSystem = GetParticleSystem();
+    if (!particleSystem || !mBoard) return;
     const auto center = GetPosition() + Vector(0, -45);
-    g_particleSystem->EmitEffect("FogFerryCharge", center);
+    particleSystem->EmitEffect("FogFerryCharge", center);
     const int column = GetFerryTargetColumn();
     if (column >= 0) {
         auto target = mBoard->GetCellCenterPosition(mRow, column);
         target.y = mBoard->GetZombieSpawnY(mRow, target.x) - 10;
-        g_particleSystem->EmitEffect("FogFerryMarker", target);
+        particleSystem->EmitEffect("FogFerryMarker", target);
     }
 }
 
@@ -112,8 +113,8 @@ void FogFerryZombie::StartEat(ColliderComponent* other)
 void FogFerryZombie::CancelChannel(bool disable, bool feedback)
 {
     const bool channeling = mPhase == Phase::CHANNELING;
-    if (channeling && feedback && g_particleSystem)
-        g_particleSystem->EmitEffect("FogFerryCancel", GetPosition() + Vector(0, -45));
+    if (auto* particles = GetParticleSystem(); channeling && feedback && particles)
+        particles->EmitEffect("FogFerryCancel", GetPosition() + Vector(0, -45));
     mPhase = disable ? Phase::DISABLED : Phase::WAITING;
     mRemaining = disable ? 0.0f : FogFerryRules::Windup;
     if (channeling && IsActive() && !IsDying()) PlayWalkAnimation(.12f);
@@ -142,7 +143,7 @@ void FogFerryZombie::HeadDrop()
     CancelChannel(true, true);
     for (const auto* track : {"anim_head1", "anim_head2", "anim_tongue", "anim_hair"})
         mAnimator->SetTrackVisible(track, false);
-    if (g_particleSystem) EmitFallingPart("FogFerryHeadOff", origin, ZombiePartMotion::Head);
+    if (GetParticleSystem()) EmitFallingPart("FogFerryHeadOff", origin, ZombiePartMotion::Head);
     AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_ARM_HEAD_DROP, .25f);
 }
 
@@ -158,7 +159,7 @@ void FogFerryZombie::ArmDrop()
     mAnimator->SetTrackVisible("Zombie_outerarm_lower", false);
     mAnimator->SetTrackImage("Zombie_outerarm_upper",
         ResourceManager::GetInstance().GetTexture("IMAGE_FOG_FERRY_OUTERARM_UPPER2", false));
-    if (g_particleSystem) EmitFallingPart("FogFerryArmOff", origin, ZombiePartMotion::Arm);
+    if (GetParticleSystem()) EmitFallingPart("FogFerryArmOff", origin, ZombiePartMotion::Arm);
     AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_ARM_HEAD_DROP, .25f);
 }
 void FogFerryZombie::Die() { CancelChannel(true, true); Zombie::Die(); }

@@ -98,7 +98,7 @@ void FootballZombie::HelmDrop()
 	Zombie::HelmDrop();
 	mHelmStage = ArmorBrokenState::NONE;
 	mAnimator->SetTrackVisible("zombie_football_helmet", false);
-	if (g_particleSystem) {
+	if (GetParticleSystem()) {
 		EmitFallingPart("ZombieFootballOff",
 			GetPosition(), ZombiePartMotion::Armor);
 	}

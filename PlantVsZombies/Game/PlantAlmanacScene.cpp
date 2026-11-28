@@ -69,7 +69,7 @@ void PlantAlmanacScene::BuildDrawCommands()
 		nextButton->SetText("继续（下一关）", ResourceKeys::Fonts::FONT_FZJZ, 22);
 		nextButton->SetTextColor(glm::vec4(52, 51, 93, 255));
 		nextButton->SetHoverTextColor(glm::vec4(52, 51, 93, 255));
-		nextButton->SetEnabled(AdventureProgression::IsAdventureLevel(GameAPP::GetInstance().mAdventureLevel));
+		nextButton->SetEnabled(AdventureProgression::IsAdventureLevel(GameAPP::GetInstance().GetAdventureProgress().level));
 		nextButton->SetClickCallBack([this](bool) { mReadyForNextLevel = true; });
 	}
 	else {
@@ -126,7 +126,7 @@ void PlantAlmanacScene::BuildDrawCommands()
 
 void PlantAlmanacScene::CreateAllCards()
 {
-	const auto& haveCards = GameAPP::GetInstance().mHaveCards;
+	const auto& haveCards = GameAPP::GetInstance().GetAdventureProgress().cards;
 	auto& gameMgr = GameDataManager::GetInstance();
 
 	int cardCount = 0;
@@ -229,7 +229,7 @@ void PlantAlmanacScene::Update()
 	Scene::Update();
 	if (mReadyForNextLevel) {
 		auto& scenes = SceneManager::GetInstance();
-		scenes.SetGlobalData("EnterLevel", std::to_string(GameAPP::GetInstance().mAdventureLevel));
+		scenes.SetGlobalData("EnterLevel", std::to_string(GameAPP::GetInstance().GetAdventureProgress().level));
 		scenes.SwitchTo("GameScene");
 		return;
 	}

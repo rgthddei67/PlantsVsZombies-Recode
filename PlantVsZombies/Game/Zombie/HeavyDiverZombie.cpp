@@ -75,8 +75,8 @@ void HeavyDiverZombie::ZombieUpdate(float scaledTime)
     const bool water = mBoard && mBoard->IsPoolWorldPosition(mRow, impactX);
     // 基类负责接触复核、同格顶层重选、魅惑以及 eaterCount 生命周期。
     Zombie::EatTarget();
-    if (g_particleSystem && mBoard && !mIsPreview) {
-        g_particleSystem->EmitEffect(water ? "HeavyDiverAnchorSplash" : "HeavyDiverAnchorDust",
+    if (auto* particles = GetParticleSystem(); particles && mBoard && !mIsPreview) {
+        particles->EmitEffect(water ? "HeavyDiverAnchorSplash" : "HeavyDiverAnchorDust",
             Vector(impactX, mBoard->GetZombiePartSurfaceY(mRow, impactX, water) - 3));
     }
     ++mSmashCount;

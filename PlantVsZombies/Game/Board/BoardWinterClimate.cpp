@@ -40,8 +40,8 @@ void Board::UpdateWinterTemperature(float deltaTime)
 
 	const bool isSnowing = IsWinterPrecipitationSnow();
 	if (wasSnowing == isSnowing) return;
-	if (!mRainVisualEffectName.empty() && g_particleSystem) {
-		g_particleSystem->StopEffect(mRainVisualEffectName);
+	if (auto* particles = GetParticleSystem(); !mRainVisualEffectName.empty() && particles) {
+		particles->StopEffect(mRainVisualEffectName);
 	}
 	mRainVisualActive = false;
 	if (mRainIntensity != RainIntensity::CLEAR && mWeatherTimer > 0.0f) {
@@ -186,8 +186,8 @@ bool Board::SetWinterTemperatureForTesting(float temperatureC,
 	StopTyphoon();
 	const bool isSnowing = IsWinterPrecipitationSnow();
 	if (wasSnowing != isSnowing) {
-		if (!mRainVisualEffectName.empty() && g_particleSystem) {
-			g_particleSystem->StopEffect(mRainVisualEffectName);
+		if (auto* particles = GetParticleSystem(); !mRainVisualEffectName.empty() && particles) {
+			particles->StopEffect(mRainVisualEffectName);
 		}
 		mRainVisualActive = false;
 		if (mRainIntensity != RainIntensity::CLEAR && mWeatherTimer > 0.0f) {

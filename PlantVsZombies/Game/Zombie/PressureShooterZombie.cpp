@@ -49,7 +49,7 @@ void PressureShooterZombie::Shoot() {
     ++mBurstShot; ++mShotsFired;
     mLastShotBoardFrame=mBoard->mBoardFrame;
     if(mBurstShot==4) mReloadRemaining=PressureShooterRules::Reload;
-    if(g_particleSystem) g_particleSystem->EmitEffect("PressureMuzzle",muzzle);
+    if (auto* particles = GetParticleSystem()) particles->EmitEffect("PressureMuzzle",muzzle);
     AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_SHOOTER_SHOOT,.25f);
 }
 

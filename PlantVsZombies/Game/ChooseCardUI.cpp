@@ -386,7 +386,7 @@ void ChooseCardUI::AddAllCard() {
 		SyncCardPageVisibility();
 		return;
 	}
-	const auto& haveCards = GameAPP::GetInstance().mHaveCards;
+	const auto& haveCards = GameAPP::GetInstance().GetAdventureProgress().cards;
 	auto& gameData = GameDataManager::GetInstance();
 	for (const auto& card : haveCards) {
 		// 冒险进度可以先记录后续关卡奖励；对应植物尚未实装时先不把空工厂卡放进选卡界面。

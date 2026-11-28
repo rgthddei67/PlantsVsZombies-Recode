@@ -51,8 +51,8 @@ void TallNut::OnTyphoonPlantImpact(bool showFeedback)
 void TallNut::PlayBlockFeedback()
 {
 	AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_BONK, 0.5f);
-	if (g_particleSystem) {
-		g_particleSystem->EmitEffect("TallNutBlock",
+	if (auto* particles = GetParticleSystem()) {
+		particles->EmitEffect("TallNutBlock",
 			GetPosition() + Vector(kJumpBlockParticleOffsetX, kJumpBlockParticleOffsetY));
 	}
 }

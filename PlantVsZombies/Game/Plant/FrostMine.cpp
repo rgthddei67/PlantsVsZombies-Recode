@@ -162,6 +162,6 @@ void FrostMine::DetonateOn(Zombie& zombie)
 
 	AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_POTATO_MINE, kMineSoundVolume);
 	AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_FROZEN, kFrostSoundVolume);
-	if (g_particleSystem) g_particleSystem->EmitEffect("FrostMineBurst", impactPosition);
+	if (auto* particles = GetParticleSystem()) particles->EmitEffect("FrostMineBurst", impactPosition);
 	Die();
 }

@@ -329,7 +329,8 @@ void Board::UpdatePolarNightWindVisual(float deltaTime)
 			targetStrength, mPolarWindVisualStrength - step);
 	}
 
-	if (!g_particleSystem || mPolarWindVisualStrength <= 0.04f
+	auto* particleSystem = GetParticleSystem();
+	if (!particleSystem || mPolarWindVisualStrength <= 0.04f
 		|| mPolarVerticalWindDirection == VerticalWindDirection::NONE) {
 		mPolarWindParticleTimer = 0.0f;
 		return;
@@ -339,7 +340,7 @@ void Board::UpdatePolarNightWindVisual(float deltaTime)
 
 	const char* effectName = mPolarVerticalWindDirection == VerticalWindDirection::UP
 		? "PolarWindUp" : "PolarWindDown";
-	g_particleSystem->EmitEffect(effectName,
+	particleSystem->EmitEffect(effectName,
 		Vector(165.0f, static_cast<float>(SCENE_HEIGHT) * 0.5f),
 		LAYER_EFFECTS_WORLD);
 	const float denseInterval = IsPolarWhiteoutCommitted()

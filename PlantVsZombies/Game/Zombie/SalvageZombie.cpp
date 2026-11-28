@@ -59,7 +59,7 @@ void SalvageZombie::ZombieUpdate(float seconds)
         const bool caught = mWindup > reachRemaining && mWindup - seconds <= reachRemaining;
         mWindup -= seconds;
         const Vector impact = target->GetVisualAnchorPosition() + Vector(0, 12);
-        if (caught && g_particleSystem) g_particleSystem->EmitEffect("SalvageHookCatch", impact);
+        if (auto* particles = GetParticleSystem(); caught && particles) particles->EmitEffect("SalvageHookCatch", impact);
         if (mWindup > 0) return;
         const bool water = mBoard->IsPoolSquare(target->mRow, target->mColumn);
         const Vector surface(impact.x, mBoard->GetZombiePartSurfaceY(target->mRow, impact.x, water) - 3);
@@ -68,7 +68,7 @@ void SalvageZombie::ZombieUpdate(float seconds)
         mTargetID = NULL_PLANT_ID;
         mCooldown = Cooldown;
         target->KillByZombie();
-        if (g_particleSystem) g_particleSystem->EmitEffect(water ? "SalvagePullSplash" : "SalvagePullDust", surface);
+        if (auto* particles = GetParticleSystem()) particles->EmitEffect(water ? "SalvagePullSplash" : "SalvagePullDust", surface);
         ++mSalvageCount;
         AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_FLOOP, .4f);
         PlayWalkAnimation(.15f);

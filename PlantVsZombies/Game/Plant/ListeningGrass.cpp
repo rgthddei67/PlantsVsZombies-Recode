@@ -112,7 +112,8 @@ void ListeningGrass::PlayListeningResponse(bool sealedHole,
 		0.0f, kIdleClipSpeed, 0.0f);
 	AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_BLEEP,
 		kResponseSoundVolume);
-	if (!g_particleSystem) return;
-	g_particleSystem->EmitEffect(sealedHole
+	auto* particleSystem = GetParticleSystem();
+	if (!particleSystem) return;
+	particleSystem->EmitEffect(sealedHole
 		? "ListeningGrassHoleSeal" : "ListeningGrassPulse", effectAnchor);
 }

@@ -43,24 +43,52 @@
 #include <cstdio>
 #include <algorithm>
 
-GameAPP::GameAPP()
-	: mInputHandler(nullptr)
-	, mWindow(nullptr)
-	, mRunning(false)
-	, mInitialized(false)
-{
-	mHaveCards.reserve(64);
-	mHaveCards.push_back(PlantType::PLANT_PEASHOOTER);
-}
-
-GameAPP::~GameAPP()
-{
-}
+GameAPP::GameAPP() = default;
+GameAPP::~GameAPP() = default;
 
 GameAPP& GameAPP::GetInstance()
 {
 	static GameAPP instance;
 	return instance;
+}
+
+ParticleSystem* GetParticleSystem()
+{
+	return GameAPP::GetInstance().GetParticles();
+}
+
+ResourceManager& GameAPP::GetResources() const
+{
+	if (!mResources) throw std::logic_error("ResourceManager outside its application lifetime");
+	return *mResources;
+}
+
+void GameAPP::RestoreAdventureProgress(AdventureProgression::PlayerProgress progress)
+{
+	mAdventureProgress = std::move(progress);
+}
+
+bool GameAPP::CommitAdventureProgress(AdventureProgression::PlayerProgress progress)
+{
+	// 用候选进度组装完整玩家档，写盘失败时调用方可直接重试。
+	if (!mGameInfoSaver.SavePlayerInfo(progress)) return false;
+	mAdventureProgress = std::move(progress);
+	return true;
+}
+
+std::optional<PlantType> GameAPP::CompleteAdventureLevel(int level)
+{
+	auto next = mAdventureProgress;
+	const auto reward = next.CompleteLevel(level);
+	if (!CommitAdventureProgress(std::move(next))) return std::nullopt;
+	return reward;
+}
+
+bool GameAPP::ConfirmFirstAreaEntry(bool skip)
+{
+	auto next = mAdventureProgress;
+	next.ConfirmFirstAreaEntry(skip);
+	return CommitAdventureProgress(std::move(next));
 }
 
 void GameAPP::RecordEliteDancerEncounter()
@@ -424,14 +452,11 @@ bool GameAPP::InitializeResourceManager()
 		return false;
 	}
 
-	ResourceManager& resourceManager = ResourceManager::GetInstance();
-
-	// 先注入选中后端的纹理生命周期接口，再读取/上传资源。
-	resourceManager.SetTextureBackend(m_selectedRenderer == pvz::RendererBackend::Vulkan
-		? static_cast<pvz::TextureBackend*>(m_vulkanTexPool.get())
-		: static_cast<pvz::TextureBackend*>(m_openGLTextureBackend.get()));
-
-	if (!resourceManager.Initialize("./resources/resources.xml")) {
+	auto& backend = m_selectedRenderer == pvz::RendererBackend::Vulkan
+		? static_cast<pvz::TextureBackend&>(*m_vulkanTexPool)
+		: static_cast<pvz::TextureBackend&>(*m_openGLTextureBackend);
+	mResources = std::make_unique<ResourceManager>(backend);
+	if (!mResources->Initialize("./resources/resources.xml")) {
 		LOG_ERROR("GameApp") << "ResourceManager 初始化失败！";
 		return false;
 	}
@@ -441,7 +466,7 @@ bool GameAPP::InitializeResourceManager()
 
 bool GameAPP::LoadAllResources()
 {
-	ResourceManager& resourceManager = ResourceManager::GetInstance();
+	ResourceManager& resourceManager = *mResources;
 	bool resourcesLoaded = true;
 
 	using Clock = std::chrono::steady_clock;
@@ -525,62 +550,40 @@ int GameAPP::Run()
 
 	// 初始化 GameAPP 自身
 	if (!Initialize()) {
-		CleanupResources();
-		TTF_Quit();
-		IMG_Quit();
-		SDL_Quit();
+		ReleasePlatformResources();
 		return -4;
 	}
 
 	// 创建窗口和渲染器
 	if (!CreateWindowAndRenderer()) {
-		CleanupResources();
-		AudioSystem::Shutdown();
-		TTF_Quit();
-		IMG_Quit();
-		SDL_Quit();
+		ReleasePlatformResources();
 		return -5;
 	}
 
 	// 初始化资源管理器
 	if (!InitializeResourceManager()) {
-		CleanupResources();
-		AudioSystem::Shutdown();
-		m_graphics.reset();
-		DestroyRenderWindow();
-		TTF_Quit();
-		IMG_Quit();
-		SDL_Quit();
+		ReleasePlatformResources();
 		return -6;
 	}
 
 	// 加载所有资源
 	if (!LoadAllResources()) {
-		CleanupResources();
-		AudioSystem::Shutdown();
-		CursorManager::GetInstance().Cleanup();
-		m_graphics.reset();
-		DestroyRenderWindow();
-		TTF_Quit();
-		IMG_Quit();
-		SDL_Quit();
+		ReleasePlatformResources();
 		return -7;
 	}
 
 	mInputHandler = std::make_unique<InputHandler>(m_graphics.get());
-	g_particleSystem = std::make_unique<ParticleSystem>(m_graphics.get());
+	mParticles = std::make_unique<ParticleSystem>(m_graphics.get());
 
-	if (g_particleSystem) {
-		g_particleSystem->LoadXMLConfigs("./resources/particles/config");
-	}
+	mParticles->LoadXMLConfigs("./resources/particles/config");
 
 	// 主体与 UI GameObject 之间依次合成世界粒子、天气覆盖层和 Scene UI 贴图。
 	GameObjectManager::GetInstance().SetPreOverlayHook([this] {
 		// 世界粒子先参与战场合成，再由天气暗幕统一压暗。
 		{
 			PROFILE_SCOPE("8a.Draw_worldParticles");
-			if (g_particleSystem) {
-				g_particleSystem->DrawBelow(LAYER_UI);
+			if (mParticles) {
+				mParticles->DrawBelow(LAYER_UI);
 			}
 		}
 		{
@@ -858,14 +861,9 @@ bool GameAPP::SetFullscreen(bool fullscreen)
 
 void GameAPP::Shutdown()
 {
-	if (mRunning) return;
-
 	if (!mGameInfoSaver.SavePlayerInfo()) {
 		LOG_ERROR("GameApp") << "无法保存玩家数据，本次更改未写入。";
 	}
-
-	// 清理粒子系统
-	g_particleSystem.reset();
 
 	SceneManager::GetInstance().ClearCurrentScene();
 
@@ -873,13 +871,14 @@ void GameAPP::Shutdown()
 	GameObjectManager::GetInstance().ClearAll();
 	CollisionSystem::GetInstance().ClearAll();
 
-	// 资源与文字缓存都必须在当前 TextureBackend/Context 仍存活时释放。
-	ResourceManager::ReleaseInstance();
+	ReleasePlatformResources();
+}
 
-	// 清理文字缓存 (Graphics 内部有缓存)
-	if (m_graphics) {
-		m_graphics->ClearTextCache();
-	}
+void GameAPP::ReleasePlatformResources()
+{
+	// 场景和实体已退出；启动失败时这些服务也可以尚未构造。
+	mParticles.reset();
+	mResources.reset();
 
 	// 清理音频系统
 	AudioSystem::Shutdown();
@@ -903,11 +902,6 @@ void GameAPP::Shutdown()
 
 	mRunning = false;
 	mInitialized = false;
-}
-
-void GameAPP::CleanupResources()
-{
-	ResourceManager::GetInstance().CleanupUnusedFontSizes();
 }
 
 void GameAPP::DrawText(const std::string& text, const Vector& position,

@@ -105,16 +105,16 @@ void EliteLadderZombie::ScanRowAndApplyAbilities()
 		mInfiniteLadderAbility = true;
 		// 黄色扶梯是无限能力的状态提示；命中分支后立即同步当前损坏阶段的携梯贴图。
 		CheckShieldImage();
-		if (g_particleSystem) {
-			g_particleSystem->EmitEffect("EliteLadderInfiniteBuff",
+		if (auto* particles = GetParticleSystem()) {
+			particles->EmitEffect("EliteLadderInfiniteBuff",
 				GetTrackWorldPosition("Zombie_ladder_1"));
 		}
 	}
 	else if (mScannedPlantHealth < kInfiniteLadderHealthThreshold) {
 		mDoubledAnimationSpeed = true;
 		UpdateAnimSpeed();
-		if (g_particleSystem) {
-			g_particleSystem->EmitEffect("EliteLadderHasteBuff",
+		if (auto* particles = GetParticleSystem()) {
+			particles->EmitEffect("EliteLadderHasteBuff",
 				GetTrackWorldPosition("Zombie_ladder_body"));
 		}
 	}
@@ -123,8 +123,8 @@ void EliteLadderZombie::ScanRowAndApplyAbilities()
 		mBodyHealth += kBodyHealthBonus;
 		mBodyMaxHealth += kBodyHealthBonus;
 		mBodyHealthBonusApplied = true;
-		if (g_particleSystem) {
-			g_particleSystem->EmitEffect("EliteLadderBodyBuff",
+		if (auto* particles = GetParticleSystem()) {
+			particles->EmitEffect("EliteLadderBodyBuff",
 				GetTrackWorldPosition("Zombie_ladder_body"));
 		}
 	}
@@ -133,8 +133,8 @@ void EliteLadderZombie::ScanRowAndApplyAbilities()
 		mShieldMaxHealth *= kShieldHealthMultiplier;
 		mShieldHealthDoubled = true;
 		CheckShieldImage();
-		if (g_particleSystem) {
-			g_particleSystem->EmitEffect("EliteLadderShieldBuff",
+		if (auto* particles = GetParticleSystem()) {
+			particles->EmitEffect("EliteLadderShieldBuff",
 				GetTrackWorldPosition("Zombie_ladder_1"));
 		}
 	}

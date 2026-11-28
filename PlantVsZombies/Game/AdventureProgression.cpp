@@ -2,17 +2,32 @@
 
 #include <algorithm>
 
-PlantType AdventureProgression::AdvanceProgress(int completedLevel, int& adventureLevel,
-	std::vector<PlantType>& haveCards)
+bool AdventureProgression::PlayerProgress::UnlockCard(PlantType type)
 {
-	if (!IsAdventureLevel(completedLevel) || adventureLevel != completedLevel)
+	if (type == NO_PLANT_REWARD || std::find(cards.begin(), cards.end(), type) != cards.end())
+		return false;
+	cards.push_back(type);
+	return true;
+}
+
+PlantType AdventureProgression::PlayerProgress::CompleteLevel(int completedLevel)
+{
+	if (!IsAdventureLevel(completedLevel) || level != completedLevel)
 		return NO_PLANT_REWARD;
 
-	// 奖杯与选关跳过共用同一推进边沿；已有卡和无奖励关也正常解锁下一关。
 	const PlantType reward = GetPlantReward(completedLevel);
-	const bool unlock = reward != NO_PLANT_REWARD
-		&& std::find(haveCards.begin(), haveCards.end(), reward) == haveCards.end();
-	if (unlock) haveCards.push_back(reward);
-	++adventureLevel;
-	return unlock ? reward : NO_PLANT_REWARD;
+	const bool unlocked = UnlockCard(reward);
+	++level;
+	return unlocked ? reward : NO_PLANT_REWARD;
+}
+
+void AdventureProgression::PlayerProgress::ConfirmFirstAreaEntry(bool skip)
+{
+	firstAreaEntryChoiceMade = true;
+	if (!skip) return;
+
+	UnlockCard(PlantType::PLANT_PEASHOOTER);
+	for (int completed = 1; completed <= LEVELS_PER_AREA; ++completed)
+		UnlockCard(GetPlantReward(completed));
+	level = std::max(level, LEVELS_PER_AREA + 1);
 }

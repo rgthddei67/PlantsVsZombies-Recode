@@ -519,8 +519,8 @@ void Board::ResolveNightRoofHijackerExecution()
 	// 先解除 Board 交叉引用，施法者掉头粒子和死亡回调便不会取消或重入这次批处理。
 	mNightRoofHijackerID = NULL_ZOMBIE_ID;
 	mNightRoofHijackerFinalizing = false;
-	if (g_particleSystem) {
-		g_particleSystem->EmitEffect("HijackerElectricFlash", caster->GetVisualPosition());
+	if (auto* particles = GetParticleSystem()) {
+		particles->EmitEffect("HijackerElectricFlash", caster->GetVisualPosition());
 	}
 	// 不按目标数量叠音；只在有效处决快照真正提交时给一次全场听觉落点。
 	AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_HIJACKER_EXECUTE,
@@ -540,8 +540,8 @@ void Board::ResolveNightRoofHijackerExecution()
 	for (const int id : plantTargets) {
 		Plant* plant = mEntityRegistry.GetPlant(id);
 		if (!plant || !plant->IsActive()) continue;
-		if (g_particleSystem) {
-			g_particleSystem->EmitEffect("JackExplode", plant->GetVisualPosition());
+		if (auto* particles = GetParticleSystem()) {
+			particles->EmitEffect("JackExplode", plant->GetVisualPosition());
 		}
 		const PlantType killedType = plant->GetPlacementType();
 		plant->Die();
@@ -552,8 +552,8 @@ void Board::ResolveNightRoofHijackerExecution()
 	for (const int id : zombieTargets) {
 		Zombie* zombie = mEntityRegistry.GetZombie(id);
 		if (!zombie || !zombie->IsActive() || zombie->IsDying()) continue;
-		if (g_particleSystem) {
-			g_particleSystem->EmitEffect("HijackerElectricFlash", zombie->GetVisualPosition() +
+		if (auto* particles = GetParticleSystem()) {
+			particles->EmitEffect("HijackerElectricFlash", zombie->GetVisualPosition() +
 				Vector(23.0f, 27.0f));
 		}
 		zombie->TakeHijackerExecution();
@@ -606,9 +606,9 @@ void Board::ResolveNightRoofChargeDischarge()
 					kGroundingZombieControlImmunityDuration, true);
 			}
 			Vector anchor;
-			if (g_particleSystem && guide->TryGetNightRoofChargeGuideAnchor(anchor)) {
-				g_particleSystem->EmitEffect("GroundingZombieLightning", anchor);
-				g_particleSystem->EmitEffect("IdentityGroundingSpark", anchor);
+			if (auto* particles = GetParticleSystem(); particles && guide->TryGetNightRoofChargeGuideAnchor(anchor)) {
+				particles->EmitEffect("GroundingZombieLightning", anchor);
+				particles->EmitEffect("IdentityGroundingSpark", anchor);
 			}
 		}
 	}

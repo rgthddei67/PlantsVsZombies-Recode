@@ -90,10 +90,10 @@ void IceWallEngineerZombie::ZombieUpdate(float scaledTime)
 	mBuildParticleTimer -= std::max(0.0f, scaledTime);
 	if (mBuildParticleTimer <= 0.0f) {
 		mBuildParticleTimer = kBuildParticleInterval;
-		if (g_particleSystem && mBoard) {
+		if (auto* particles = GetParticleSystem(); particles && mBoard) {
 			const Vector anchor(mBuildWallCenterX,
 				mBoard->GetZombieCollisionY(mRow, mBuildWallCenterX) - 24.0f);
-			g_particleSystem->EmitEffect("IceWallBuild", anchor);
+			particles->EmitEffect("IceWallBuild", anchor);
 		}
 	}
 	if (mConstructionRemaining <= 0.0f) CompleteConstruction();

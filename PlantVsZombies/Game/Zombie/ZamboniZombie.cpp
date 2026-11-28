@@ -132,8 +132,8 @@ void ZamboniZombie::ZombieUpdate(float scaledTime)
 		mSmokeTimer -= scaledTime;
 		if (mSmokeTimer <= 0.0f) {
 			mSmokeTimer += kSmokeInterval;
-			if (g_particleSystem) {
-				g_particleSystem->EmitEffect("ZamboniSmoke",
+			if (auto* particles = GetParticleSystem()) {
+				particles->EmitEffect("ZamboniSmoke",
 					stableVisualOrigin + Vector(kSmokeFromVisualX, kSmokeFromVisualY));
 			}
 		}
@@ -316,9 +316,9 @@ bool ZamboniZombie::HandleCaltropHit(Caltrop& caltrop)
 	ApplyCaltropPuncturePresentation();
 	// 原版 TirePop Foley 实际复用 balloon_pop；只在首次成功爆胎时播放。
 	AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_BALLOON_POP, 0.5f);
-	if (g_particleSystem) {
+	if (auto* particles = GetParticleSystem()) {
 		const Vector stableVisualOrigin = GetPosition() + mVisualOffset;
-		g_particleSystem->EmitZombiePartEffect("ZamboniTire",
+		particles->EmitZombiePartEffect("ZamboniTire",
 			stableVisualOrigin + Vector(kTireEffectFromVisualX, kTireEffectFromVisualY), mAnimator->GetActiveOverlayColor());
 	}
 
@@ -349,9 +349,9 @@ void ZamboniZombie::Die()
 	if (!mSuppressDeathEffects && !IsRetiringForTemporalReplacement()
 		&& !mIsPreview && !mDeathEffectsEmitted) {
 		mDeathEffectsEmitted = true;
-		if (g_particleSystem) {
+		if (auto* particles = GetParticleSystem()) {
 			const Vector stableVisualOrigin = GetPosition() + mVisualOffset;
-			g_particleSystem->EmitEffect(GetDeathParticleEffectName(),
+			particles->EmitEffect(GetDeathParticleEffectName(),
 				stableVisualOrigin
 					+ Vector(kDeathEffectFromVisualX, kDeathEffectFromVisualY));
 		}

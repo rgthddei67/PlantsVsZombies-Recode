@@ -54,11 +54,11 @@ void AuroraPriestZombie::SetupZombie()
 
 void AuroraPriestZombie::Update()
 {
-	if (mRitualPhase == RitualPhase::WINDUP && g_particleSystem
+	if (auto* particles = GetParticleSystem(); mRitualPhase == RitualPhase::WINDUP && particles
 		&& IsActive() && !mIsDying) {
 		mRitualVisualPulseTimer -= DeltaTime::GetDeltaTime();
 		if (mRitualVisualPulseTimer <= 0.0f) {
-			g_particleSystem->EmitEffect("AuroraPriestCharge", PolarFinaleVisuals::ChannelCenter(*this));
+			particles->EmitEffect("AuroraPriestCharge", PolarFinaleVisuals::ChannelCenter(*this));
 			mRitualVisualPulseTimer = kChannelPulseSeconds;
 		}
 	}
@@ -127,8 +127,8 @@ void AuroraPriestZombie::BeginWindup()
 	mRitualVisualPulseTimer = kChannelPulseSeconds;
 	PlayTrack("anim_idle", 0.72f, 0.12f);
 	AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_BLEEP, 0.44f);
-	if (g_particleSystem) {
-		g_particleSystem->EmitEffect("AuroraPriestCharge", PolarFinaleVisuals::ChannelCenter(*this));
+	if (auto* particles = GetParticleSystem()) {
+		particles->EmitEffect("AuroraPriestCharge", PolarFinaleVisuals::ChannelCenter(*this));
 	}
 }
 
@@ -221,8 +221,8 @@ void AuroraPriestZombie::HelmDrop()
 		mAttackDamage = AuroraPriestRules::OverloadBite;
 		DisableUncommittedRitual();
 		UpdateAnimSpeed();
-		if (g_particleSystem && IsActive() && !mIsPreview) {
-			g_particleSystem->EmitEffect("AuroraDeviceBreak", PolarFinaleVisuals::ChannelCenter(*this));
+		if (auto* particles = GetParticleSystem(); particles && IsActive() && !mIsPreview) {
+			particles->EmitEffect("AuroraDeviceBreak", PolarFinaleVisuals::ChannelCenter(*this));
 			EmitEquipmentParticles("IdentityAuroraShards", "Zombie_body", Vector(kDeviceOffsetX + 52 * kDeviceScale, kDeviceOffsetY + 52 * kDeviceScale), true);
 		}
 	}

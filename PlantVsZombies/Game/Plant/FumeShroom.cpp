@@ -21,7 +21,8 @@ void FumeShroom::FireFume()
 	AudioSystem::PlaySound("SOUND_FUME", 0.28f);
 	// 先确定阻断点，再裁剪粒子，保持经典大喷菇的命中与表现一致。
 	const float clipRightX = FumeAttack();
-	g_particleSystem->EmitEffect(FumeParticleName(), GetPosition(), LAYER_EFFECTS_WORLD, -1.0f, clipRightX);
+	if (auto* particles = GetParticleSystem())
+		particles->EmitEffect(FumeParticleName(), GetPosition(), LAYER_EFFECTS_WORLD, -1.0f, clipRightX);
 }
 
 void FumeShroom::PlantUpdate()

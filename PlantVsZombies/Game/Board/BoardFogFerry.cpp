@@ -45,16 +45,16 @@ int Board::CommitFogFerry(const Zombie& source)
         // 使用同一落点附近的小间距，不按原队列长度把末尾乘客留在原地。
         const float x = targetX + static_cast<float>(moved % 5);
         const bool showEffect = moved < FogFerryRules::VisualPassengerLimit;
-        if (showEffect && g_particleSystem) {
-            g_particleSystem->EmitEffect(z->mZombieType == ZombieType::ZOMBIE_ZAMBONI
+        if (auto* particles = GetParticleSystem(); showEffect && particles) {
+            particles->EmitEffect(z->mZombieType == ZombieType::ZOMBIE_ZAMBONI
                 || z->mZombieType == ZombieType::ZOMBIE_GILDED_ZAMBONI
                 || z->mZombieType == ZombieType::ZOMBIE_CATAPULT
                 || z->mZombieType == ZombieType::ZOMBIE_ELITE_CATAPULT
                 ? "FogFerryDepartWide" : "FogFerryDepart", z->GetPosition() + Vector(0, -40));
         }
         z->TeleportWithinRow(x);
-        if (showEffect && g_particleSystem)
-            g_particleSystem->EmitEffect("FogFerryArrive", z->GetPosition() + Vector(0, -40));
+        if (auto* particles = GetParticleSystem(); showEffect && particles)
+            particles->EmitEffect("FogFerryArrive", z->GetPosition() + Vector(0, -40));
         ++moved;
     }
     return moved;

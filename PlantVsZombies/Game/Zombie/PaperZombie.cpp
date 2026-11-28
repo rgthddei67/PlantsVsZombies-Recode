@@ -75,7 +75,7 @@ void PaperZombie::ShieldDrop()
 	Zombie::ShieldDrop();
 	mShieldStage = ArmorBrokenState::NONE;
 	mAnimator->SetTrackVisible("Zombie_paper_paper", false);
-	if (g_particleSystem) {
+	if (GetParticleSystem()) {
 		EmitFallingPart("ZombiePaperOff",
 			GetPosition(), ZombiePartMotion::LightArmor);
 	}
@@ -159,7 +159,7 @@ void PaperZombie::HeadDrop()
 	mAnimator->SetTrackVisible("anim_head_glasses", false);
 	mAnimator->SetTrackVisible("anim_hair", false);
 
-	if (g_particleSystem) {
+	if (GetParticleSystem()) {
 		EmitFallingPart("ZombieHeadOff",
 			GetPosition(), ZombiePartMotion::Head);
 	}
@@ -174,7 +174,7 @@ void PaperZombie::ArmDrop()
 	mAnimator->SetTrackImage("Zombie_paper_leftarm_upper", ResourceManager::GetInstance().
 		GetTexture("IMAGE_ZOMBIE_PAPER_LEFTARM_UPPER2"));
 
-	if (g_particleSystem) {
+	if (GetParticleSystem()) {
 		EmitFallingPart("PaperZombieArmOff",
 			GetPosition(), ZombiePartMotion::Arm);
 	}

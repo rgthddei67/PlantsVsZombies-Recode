@@ -96,7 +96,7 @@ void ExcavatorZombie::ZombieUpdate(float delta)
 	Abort(completed ? Phase::SPENT : Phase::RETRY);
 	if (completed) {
 		AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_DIRT_RISE,0.45f);
-		if (g_particleSystem) g_particleSystem->EmitEffect("ExcavatorSmoke",
+		if (auto* particles = GetParticleSystem()) particles->EmitEffect("ExcavatorSmoke",
 			GetRenderedTrackWorldPosition("anim_innerarm2") + Vector(-10,8));
 	}
 }
@@ -157,7 +157,7 @@ void ExcavatorZombie::HeadDrop()
 		mAnimator->SetTrackVisible(track,false);
 	mAnimator->SetTrackFollowerVisible("anim_head1","excavator_hat",false);
 	if (mPhase != Phase::SPENT) Abort(Phase::DISABLED);
-	if (g_particleSystem) EmitFallingPart("ExcavatorHeadOff",origin + Vector(25,15), ZombiePartMotion::Head);
+	if (GetParticleSystem()) EmitFallingPart("ExcavatorHeadOff",origin + Vector(25,15), ZombiePartMotion::Head);
 	AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_ARM_HEAD_DROP,0.25f);
 }
 

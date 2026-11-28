@@ -179,10 +179,10 @@ bool Zombie::EmitIdentityLimb(bool head) const
 		: (head ? Vector(kHeadCenterX, kHeadCenterY) : Vector(kArmCenterX, kArmCenterY));
 	const auto pose = GetDetachedPose(*this, head ? "anim_head1" : "Zombie_outerarm_lower",
 		center);
-	if (g_particleSystem) {
+	if (auto* particles = GetParticleSystem()) {
 		const std::string effect = equippedHead ? std::string(equippedHead) + (pose.mirrored ? "Right" : "")
 			: ZombieIdentityVisuals::EffectName(*profile, head, pose.mirrored);
-		g_particleSystem->EmitDetachedPart(effect,
+		particles->EmitDetachedPart(effect,
 			pose.center, pose.scaleX, pose.scaleY, pose.rotation, {}, mAnimator->GetActiveOverlayColor(),
 			GetPartTerrain(head ? ZombiePartMotion::Head : ZombiePartMotion::Arm));
 	}
@@ -193,22 +193,24 @@ void Zombie::EmitArmorDrop(const std::string& effectName, const std::string& tra
 	const std::string& textureKey, ZombiePartMotion motion) const
 {
 	const auto* texture = ResourceManager::GetInstance().GetTexture(textureKey);
-	if (!texture || !g_particleSystem) return;
+	auto* particleSystem = GetParticleSystem();
+	if (!texture || !particleSystem) return;
 	const auto pose = GetDetachedPose(*this, trackName, Vector(texture->width * .5f, texture->height * .5f));
-	g_particleSystem->EmitDetachedPart(effectName, pose.center, pose.scaleX, pose.scaleY, pose.rotation,
+	particleSystem->EmitDetachedPart(effectName, pose.center, pose.scaleX, pose.scaleY, pose.rotation,
 		textureKey + (pose.mirrored ? "_MIRRORED" : ""), mAnimator->GetActiveOverlayColor(), GetPartTerrain(motion));
 }
 
 void Zombie::EmitEquipmentParticles(const std::string& effectName, const std::string& trackName,
 	const Vector& localPoint, bool debris) const
 {
-	if (!g_particleSystem || mIsPreview) return;
+	auto* particleSystem = GetParticleSystem();
+	if (!particleSystem || mIsPreview) return;
 	const Vector point = GetEquipmentVisualPoint(trackName, localPoint);
 	if (debris) {
-		g_particleSystem->EmitZombiePartEffect(effectName, point,
+		particleSystem->EmitZombiePartEffect(effectName, point,
 			mAnimator->GetActiveOverlayColor(), GetPartTerrain(ZombiePartMotion::LightArmor));
 	}
-	else g_particleSystem->EmitEffect(effectName, point);
+	else particleSystem->EmitEffect(effectName, point);
 }
 
 Vector Zombie::GetEquipmentVisualPoint(const std::string& trackName, const Vector& localPoint) const

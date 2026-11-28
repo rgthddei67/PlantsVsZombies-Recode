@@ -204,8 +204,8 @@ void EliteJackInTheBoxZombie::ResolveThrownBox()
 
 	AudioSystem::PlaySound(
 		ResourceKeys::Sounds::SOUND_EXPLOSION, kExplosionVolume);
-	if (g_particleSystem) {
-		g_particleSystem->EmitEffect("JackExplode", mBoxTargetPosition);
+	if (auto* particles = GetParticleSystem()) {
+		particles->EmitEffect("JackExplode", mBoxTargetPosition);
 	}
 	if (mThrowWasMindControlled) {
 		DamageEnemyZombiesAtImpact();

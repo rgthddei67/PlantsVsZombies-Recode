@@ -118,8 +118,8 @@ bool NorthStarFlower::ActivatePolarNavigation()
 	mChargeSeconds = 0.0f;
 	mActiveRemaining = kActiveDurationSeconds;
 	AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_BLEEP, 0.36f);
-	if (g_particleSystem) {
-		g_particleSystem->EmitEffect("NorthStarActivate", GetVisualAnchorPosition());
+	if (auto* particles = GetParticleSystem()) {
+		particles->EmitEffect("NorthStarActivate", GetVisualAnchorPosition());
 	}
 	return true;
 }

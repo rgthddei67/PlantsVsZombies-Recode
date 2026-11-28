@@ -287,7 +287,7 @@ Board::Board(BoardPresentation* presentation, Background background, int level)
 
 Board::~Board()
 {
-	if (g_particleSystem) g_particleSystem->ClearZombieParts(this);
+	if (auto* particles = GetParticleSystem()) particles->ClearZombieParts(this);
 	// 原版 Board.DisposeBoard 无条件 StopFoley(Rain)；离开关卡时同样保证循环声不泄漏到菜单。
 	StopRainAudio();
 }
@@ -693,8 +693,8 @@ bool Board::CreateOrQueueWaveZombie(ZombieType actualType, int row, float rightE
 			});
 		mPendingSnowHoleSpawns.push_back({ actualType, row, holeColumn,
 			mCurrentWave, kPolarHoleSpawnWarningSeconds, tutorialSnowBurrow });
-		if (!warningAlreadyVisible && g_particleSystem) {
-			g_particleSystem->EmitEffect("SnowHolePuff",
+		if (auto* particles = GetParticleSystem(); !warningAlreadyVisible && particles) {
+			particles->EmitEffect("SnowHolePuff",
 				GetCellCenterPosition(row, holeColumn));
 		}
 		if (!warningAlreadyVisible) {
@@ -1252,7 +1252,8 @@ void Board::InitializeCell(int rows, int cols)
 void Board::CreateBoom(const Vector& position, int plantRow, int damage)
 {
 	std::vector<int> targets;
-	g_particleSystem->EmitEffect("CherryBomb", position);
+	if (auto* particles = GetParticleSystem())
+		particles->EmitEffect("CherryBomb", position);
 	AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_CHERRYBOMB, 0.4f);
 	ShakeBoard(3.0f, -4.0f);   // 原版 ShakeBoard(3,-4)：0.12s 单次弹跳
 
@@ -1275,7 +1276,8 @@ void Board::CreateBoom(const Vector& position, int plantRow, int damage)
 void Board::CreateDoomBoom(const Vector& position, int plantRow, int damage)
 {
 	std::vector<int> targets;
-	g_particleSystem->EmitEffect("Doom", position);
+	if (auto* particles = GetParticleSystem())
+		particles->EmitEffect("Doom", position);
 	AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_DOOMSHROOM, 0.5f);
 	// 比樱桃更剧烈：双倍振幅 + 0.5s 衰减正弦来回甩 5 个半周期（原版两者同为 3,-4，主人要求毁灭菇加强）
 	ShakeBoard(6.0f, -9.0f, 0.5f, 5);
@@ -1587,9 +1589,9 @@ void Board::CreateCobCannonExplosion(const Vector& position, int targetRow, int 
 {
 	std::vector<int> targets;
 	constexpr float kCobBlastRadius = 115.0f; // 原版 CobBig 爆心半径，单位：px
-	if (g_particleSystem) {
-		g_particleSystem->EmitEffect("CobCannonBlastMark", position);
-		g_particleSystem->EmitEffect("CobCannonPopcorn", position);
+	if (auto* particles = GetParticleSystem()) {
+		particles->EmitEffect("CobCannonBlastMark", position);
+		particles->EmitEffect("CobCannonPopcorn", position);
 	}
 	AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_DOOMSHROOM, 0.5f);
 	ShakeBoard(3.0f, -4.0f);

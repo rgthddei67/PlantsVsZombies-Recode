@@ -28,8 +28,19 @@ namespace AdventureProgression
 	// NUM_PLANT_TYPES 在奖励表中表示“该关正常推进，但不解锁植物”。
 	inline constexpr PlantType NO_PLANT_REWARD = PlantType::NUM_PLANT_TYPES;
 
-	/** 只推进当前待通关关卡并去重发卡；返回本次新卡或 NO_PLANT_REWARD，由调用方保存玩家信息。 */
-	PlantType AdvanceProgress(int completedLevel, int& adventureLevel, std::vector<PlantType>& haveCards);
+	/** 玩家已提交的冒险进度；推进和首区补卡只修改当前值，宿主负责持久化。 */
+	struct PlayerProgress {
+		int level = 1;
+		std::vector<PlantType> cards{PlantType::PLANT_PEASHOOTER};
+		bool firstAreaEntryChoiceMade = false;
+
+		/** 首次通关才推进；已拥有的卡和无奖励关返回 NO_PLANT_REWARD。 */
+		PlantType CompleteLevel(int completedLevel);
+		/** 记录首次入场选择；跳区时按正式奖励顺序补卡并保留更远的进度。 */
+		void ConfirmFirstAreaEntry(bool skip);
+	private:
+		bool UnlockCard(PlantType type);
+	};
 
 	// TODO: 修改每关获得植物改这里
 

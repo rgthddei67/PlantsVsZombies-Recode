@@ -88,8 +88,8 @@ void IceCrackDrillZombie::ZombieUpdate(float scaledTime)
 	mChargeParticleTimer -= deltaTime;
 	if (mChargeParticleTimer <= 0.0f) {
 		mChargeParticleTimer = kChargeParticleInterval;
-		if (g_particleSystem) {
-			g_particleSystem->EmitEffect("IceCrackDrillCharge", GetDrillNosePosition());
+		if (auto* particles = GetParticleSystem()) {
+			particles->EmitEffect("IceCrackDrillCharge", GetDrillNosePosition());
 		}
 	}
 	if (mChargeRemaining <= 0.0f) CommitRift();
@@ -164,8 +164,8 @@ void IceCrackDrillZombie::CommitRift()
 	mChargeRemaining = 0.0f;
 	mChargeParticleTimer = 0.0f;
 	AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_DIRT_RISE, 0.55f);
-	if (g_particleSystem) {
-		g_particleSystem->EmitEffect("IceCrackDrillRift", nose);
+	if (auto* particles = GetParticleSystem()) {
+		particles->EmitEffect("IceCrackDrillRift", nose);
 	}
 	PlayWalkAnimation(0.1f);
 	SyncDrillRigPresentation(true);

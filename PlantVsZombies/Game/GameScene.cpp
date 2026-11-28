@@ -581,7 +581,7 @@ void GameScene::TryShowAdventureEntryNotice()
 		|| (GameAPP::mAutoTestMode && !TestDriver::GetInstance().AdventureEntryNotices())
 		|| mUIManager.GetTopActiveMessageBox()) return;
 	auto& app = GameAPP::GetInstance();
-	const bool firstArea = mBoard->mLevel == 1 && !app.mFirstAreaEntryChoiceMade;
+	const bool firstArea = mBoard->mLevel == 1 && !app.GetAdventureProgress().firstAreaEntryChoiceMade;
 	const bool spawnChoice = mBoard->SupportsColdStorageSpawnChoice()
 		&& !mBoard->mColdStorage.spawnModeChosen && !mBoard->IsLoadRestoreActive()
 		&& mBoard->GetState() == BoardState::CHOOSE_CARD;
@@ -634,30 +634,8 @@ void GameScene::CompleteAdventureEntryNotice()
 		return;
 	}
 	auto& app = GameAPP::GetInstance();
-	const bool firstArea = mBoard->mLevel == 1;
-	bool& acknowledged = firstArea ? app.mFirstAreaEntryChoiceMade
-		: mBoard->IsWeatherStation() ? app.mWeatherStationEntryNoticeSeen : app.mColdStorageEntryNoticeSeen;
-	const int previousLevel = app.mAdventureLevel;
-	const auto previousCards = app.mHaveCards;
-	acknowledged = true;
 	constexpr int secondArea = AdventureProgression::LEVELS_PER_AREA + 1; // 一次性入场跳关目标：2-1
-	if (skip) {
-		// 奖励以正式编排表为准，已有卡不重复；回头重玩 1-1 也不能回退永久进度。
-		auto ensureCard = [&app](PlantType type) {
-			if (type != AdventureProgression::NO_PLANT_REWARD
-				&& std::find(app.mHaveCards.begin(), app.mHaveCards.end(), type) == app.mHaveCards.end())
-				app.mHaveCards.push_back(type);
-		};
-		ensureCard(PlantType::PLANT_PEASHOOTER);
-		for (int level = 1; level < secondArea; ++level)
-			ensureCard(AdventureProgression::GetPlantReward(level));
-		app.mAdventureLevel = std::max(app.mAdventureLevel, secondArea);
-	}
-	if (!app.mGameInfoSaver.SavePlayerInfo()) {
-		// 与选关页保持一致：持久化失败不消耗选择，也不留下半提交的奖励/进度。
-		acknowledged = false;
-		app.mAdventureLevel = previousLevel;
-		app.mHaveCards = previousCards;
+	if (!app.ConfirmFirstAreaEntry(skip)) {
 		GameMessageBox::Builder(Vector(SCENE_WIDTH / 2.0f, SCENE_HEIGHT / 2.0f))
 			.Title("保存失败").Message("未能保存本次选择，请重试。")
 			.Scale(kCompactDialogScale)

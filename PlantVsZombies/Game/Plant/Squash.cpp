@@ -252,8 +252,8 @@ void Squash::FinishFalling()
 	UpdateShadowOffset();
 
 	if (mBoard && mBoard->IsPoolSquare(mRow, GetLandingColumn()) && GetPosition().x <= 965) {
-		if (g_particleSystem) {
-			g_particleSystem->EmitEffect("SquashPoolSplash", GetPosition() + Vector(0.0f, 25.0f));
+		if (auto* particles = GetParticleSystem()) {
+			particles->EmitEffect("SquashPoolSplash", GetPosition() + Vector(0.0f, 25.0f));
 		}
 		const int splat = GameRandom::Range(0, 2);
 		const std::string& splatSound = splat == 0
@@ -270,8 +270,8 @@ void Squash::FinishFalling()
 	mStateTimer = kLandedDuration;
 	if (mBoard) mBoard->ShakeBoard(1.0f, 4.0f);
 	AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_GARGANTUAR_THUMP, 0.45f);
-	if (g_particleSystem) {
-		g_particleSystem->EmitEffect("DustSquash", GetPosition() + Vector(0.0f, 30.0f));
+	if (auto* particles = GetParticleSystem()) {
+		particles->EmitEffect("DustSquash", GetPosition() + Vector(0.0f, 30.0f));
 	}
 }
 

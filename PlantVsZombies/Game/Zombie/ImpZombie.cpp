@@ -198,7 +198,7 @@ void ImpZombie::ArmDrop()
 	mAnimator->SetTrackImage("Zombie_imp_outerarm_upper",
 		ResourceManager::GetInstance().GetTexture(
 			ResourceKeys::Textures::IMAGE_REANIM_ZOMBIE_IMP_ARM1_BONE));
-	if (g_particleSystem) {
+	if (GetParticleSystem()) {
 		EmitFallingPart("ImpZombieArmOff", particlePosition, ZombiePartMotion::Arm);
 	}
 	AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_ARM_HEAD_DROP, kLimbVolume);
@@ -210,7 +210,7 @@ void ImpZombie::HeadDrop()
 	const Vector particlePosition = GetHeadParticleAnchor();
 	mAnimator->SetTrackVisible("anim_head1", false);
 	mAnimator->SetTrackVisible("anim_head2", false);
-	if (g_particleSystem) {
+	if (GetParticleSystem()) {
 		EmitFallingPart("ImpZombieHeadOff", particlePosition, ZombiePartMotion::Head);
 	}
 	AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_ARM_HEAD_DROP, kLimbVolume);

@@ -421,8 +421,8 @@ int HealerZombie::ApplyTreatment(
 	repair(target.mShieldHealth, target.mShieldMaxHealth);
 	if (total <= 0) return 0;
 	target.RefreshEquipmentPresentationAfterRepair();
-	if (g_particleSystem) {
-		g_particleSystem->EmitEffect(effectName, TreatmentCenter(target));
+	if (auto* particles = GetParticleSystem()) {
+		particles->EmitEffect(effectName, TreatmentCenter(target));
 	}
 	return total;
 }

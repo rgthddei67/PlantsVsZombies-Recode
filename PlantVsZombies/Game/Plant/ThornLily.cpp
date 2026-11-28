@@ -36,7 +36,7 @@ void ThornLily::PlantUpdate()
         const Vector impact = z->GetPosition() + Vector(0, 22);
         z->TakeDamage(ThornLilyRules::Damage, DamageSource::PLANT, false, false, false,
             PlantDamageOrigin::FromPlant(mPlantType));
-        if (g_particleSystem) g_particleSystem->EmitEffect("ThornLilyStrike", impact);
+        if (auto* particles = GetParticleSystem()) particles->EmitEffect("ThornLilyStrike", impact);
     }
     AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_FLOOP, .22f);
 }

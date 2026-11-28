@@ -1,7 +1,7 @@
 #include "Trophy.h"
 #include "Game/Board/Board.h"
 #include "AudioSystem.h"
-#include "AdventureProgression.h"
+#include "../UI/GameMessageBox.h"
 #include "Game/Board/BoardPresentation.h"
 #include "../GameApp.h"
 #include "../DeltaTime.h"
@@ -44,7 +44,18 @@ void Trophy::SetOnClickBack(ClickableComponent* click)
 {
 	if (!click) return;
 	click->onClick = [this]() {
-		if (mIsGrowing) return;
+		if (mIsGrowing || !mBoard) return;
+		auto& app = GameAPP::GetInstance();
+		const auto reward = app.CompleteAdventureLevel(mBoard->mLevel);
+		if (!reward) {
+			GameMessageBox::Builder(Vector(SCENE_WIDTH / 2, SCENE_HEIGHT / 2))
+				.Title("保存失败").Message("未能保存通关进度，请再次点击奖杯。")
+				.Button("确定", Vector::zero(), Vector(100, 42), 18, []() {})
+				.Show();
+			return;
+		}
+		mUnlockedPlant = *reward;
+		app.mGameInfoSaver.DeleteLevelData(mBoard);
 
 		mStartPosition = GetPosition();
 		mTargetPosition = Vector(SCENE_WIDTH / 2, SCENE_HEIGHT / 2);
@@ -54,24 +65,11 @@ void Trophy::SetOnClickBack(ClickableComponent* click)
 		mBoard->AcceptTrophy();
 		AudioSystem::StopMusic();
 		AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_WINMUSIC, 0.5f);
-		auto& gameApp = GameAPP::GetInstance();
-		gameApp.mGameInfoSaver.DeleteLevelData(mBoard);
-		AdvanceAdventureProgress();
-		gameApp.mGameInfoSaver.SavePlayerInfo();
 
 		// 禁用点击，防止重复触发
 		if (auto c = GetClickable())
 			c->IsClickable = false;
 		};
-}
-
-void Trophy::AdvanceAdventureProgress()
-{
-	if (!mBoard) return;
-
-	auto& gameApp = GameAPP::GetInstance();
-	mUnlockedPlant = AdventureProgression::AdvanceProgress(mBoard->mLevel,
-		gameApp.mAdventureLevel, gameApp.mHaveCards);
 }
 
 void Trophy::Update()

@@ -136,7 +136,7 @@ void DoorZombie::ShieldDrop()
 	mAnimator->SetTrackVisible("Zombie_innerarm_screendoor_hand", false);
 	
 	this->ShowArm(true);
-	if (g_particleSystem) {
+	if (GetParticleSystem()) {
 		EmitFallingPart(GetDoorDropParticleName(),
 			GetPosition(), ZombiePartMotion::Armor);
 	}

@@ -91,9 +91,9 @@ void SludgeZombie::Spray()
         mLastRepair = restored;
         mRepairFeedback = SludgeZombieRules::RepairFeedbackSeconds;
         RefreshEquipmentPresentationAfterRepair();
-        if (g_particleSystem) g_particleSystem->EmitEffect("SludgeArmorRepair", GetRenderedTrackWorldPosition("anim_cone") + Vector(22, 20));
+        if (auto* particles = GetParticleSystem()) particles->EmitEffect("SludgeArmorRepair", GetRenderedTrackWorldPosition("anim_cone") + Vector(22, 20));
     }
-    if (g_particleSystem) g_particleSystem->EmitEffect("SludgeMuzzle", muzzle);
+    if (auto* particles = GetParticleSystem()) particles->EmitEffect("SludgeMuzzle", muzzle);
     AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_FLOOP, .35f);
 }
 

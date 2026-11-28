@@ -242,7 +242,7 @@ void LadderZombie::DetachLadder(bool emitParticle)
 	mSpeed = kGroundRootMotionScale;
 	if (mIsEating) PlayTrack("anim_eat", kEatClipSpeed, 0.2f);
 	else PlayWalkAnimation(0.0f);
-	if (emitParticle && g_particleSystem) {
+	if (emitParticle && GetParticleSystem()) {
 		EmitFallingPart(GetLadderDropEffectName(), particlePosition, ZombiePartMotion::Armor);
 	}
 }
@@ -284,7 +284,7 @@ void LadderZombie::ArmDrop()
 {
 	if (!mHasArm) return;
 	ApplyBrokenArmPresentation();
-	if (g_particleSystem) EmitFallingPart("LadderArmOff", GetPosition(), ZombiePartMotion::Arm);
+	if (GetParticleSystem()) EmitFallingPart("LadderArmOff", GetPosition(), ZombiePartMotion::Arm);
 	AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_ARM_HEAD_DROP, kLimbVolume);
 }
 
@@ -295,7 +295,7 @@ void LadderZombie::HeadDrop()
 	AbortPlacement(true);
 	mAnimator->SetTrackVisible("anim_head1", false);
 	mAnimator->SetTrackVisible("anim_head2", false);
-	if (g_particleSystem) {
+	if (GetParticleSystem()) {
 		EmitFallingPart("ZombieLadderHeadOff", GetPosition(), ZombiePartMotion::Head);
 	}
 	AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_ARM_HEAD_DROP, kLimbVolume);

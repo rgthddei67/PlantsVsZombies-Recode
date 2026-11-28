@@ -189,7 +189,7 @@ void JackInTheBoxZombie::Explode()
 	const Vector center = GetExplosionCenter();
 
 	AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_EXPLOSION, kOneShotVolume);
-	if (g_particleSystem) g_particleSystem->EmitEffect("JackExplode", center);
+	if (auto* particles = GetParticleSystem()) particles->EmitEffect("JackExplode", center);
 	mBoard->ShakeBoard(4.0f, -6.0f);
 
 	// 复制 ID 后再结算，避免 Charred/Die 的延迟销毁改变遍历来源。
@@ -282,7 +282,7 @@ void JackInTheBoxZombie::HeadDrop()
 	if (!mHasHead) return;
 	mAnimator->SetTrackVisible("anim_head1", false);
 	mAnimator->SetTrackVisible("anim_head2", false);
-	if (g_particleSystem) {
+	if (GetParticleSystem()) {
 		// 原版小丑不覆写掉头贴图，沿用带完整下巴的普通僵尸头粒子。
 		EmitFallingPart("ZombieHeadOff", GetPosition(), ZombiePartMotion::Head);
 	}
@@ -296,7 +296,7 @@ void JackInTheBoxZombie::ArmDrop()
 	mAnimator->SetTrackImage("zombie_jackbox_outerarm_lower",
 		ResourceManager::GetInstance().GetTexture(
 			GetBrokenArmTextureKey()));
-	if (g_particleSystem) {
+	if (GetParticleSystem()) {
 		EmitFallingPart(GetArmDropEffectName(), GetPosition(), ZombiePartMotion::Arm);
 	}
 	AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_LIMBS_POP, kLimbVolume);

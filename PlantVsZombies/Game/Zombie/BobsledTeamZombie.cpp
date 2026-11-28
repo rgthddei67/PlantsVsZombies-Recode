@@ -313,8 +313,8 @@ void BobsledTeamZombie::StartEat(ColliderComponent* other)
 	// 锚定响应必须先于重伤；即便伤害随后击杀植物，本次约束结果也不会回滚或改落点。
 	const WinterGroundImpactResponse response = plant->ResolveWinterGroundImpact(
 		WinterGroundImpactKind::COLLISION);
-	if (g_particleSystem) {
-		g_particleSystem->EmitEffect("ZombieBobsledPlantImpact", impactAnchor);
+	if (auto* particles = GetParticleSystem()) {
+		particles->EmitEffect("ZombieBobsledPlantImpact", impactAnchor);
 	}
 	plant->TakeDamage(kCollisionDamage, DamageSource::ZOMBIE);
 	BeginTeamLanding(response.intercepted && response.containsScatter, landingBaseX);
@@ -518,7 +518,7 @@ void BobsledTeamZombie::HeadDrop()
 		? GetTrackWorldPosition("anim_head1") : GetPosition();
 	mAnimator->SetTrackVisible("anim_head1", false);
 	mAnimator->SetTrackVisible("anim_head2", false);
-	if (g_particleSystem) EmitFallingPart("ZombieBobsledHeadOff", anchor, ZombiePartMotion::Head);
+	if (GetParticleSystem()) EmitFallingPart("ZombieBobsledHeadOff", anchor, ZombiePartMotion::Head);
 	AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_ARM_HEAD_DROP, kDismemberSoundVolume);
 }
 
@@ -528,7 +528,7 @@ void BobsledTeamZombie::ArmDrop()
 	const Vector anchor = mAnimator && mAnimator->HasTrack("Zombie_outerarm_lower")
 		? GetTrackWorldPosition("Zombie_outerarm_lower") : GetPosition();
 	ApplyDetachedArmVisuals();
-	if (g_particleSystem) EmitFallingPart("ZombieBobsledArmOff", anchor, ZombiePartMotion::Arm);
+	if (GetParticleSystem()) EmitFallingPart("ZombieBobsledArmOff", anchor, ZombiePartMotion::Arm);
 	AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_ARM_HEAD_DROP, kDismemberSoundVolume);
 }
 

@@ -128,13 +128,13 @@ void AlarmBellFlower::TriggerPulse() {
   AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_BLEEP, kBellSoundVolume);
   AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_IRONHIT2,
                          kMetalSoundVolume);
-  if (g_particleSystem) {
+  if (auto* particles = GetParticleSystem()) {
     const float rowCenterX =
         CELL_INITALIZE_POS_X +
         static_cast<float>(mBoard->mColumns) * CELL_COLLIDER_SIZE_X * 0.5f;
     const Vector pulseAnchor(rowCenterX,
                              mBoard->GetRowCenterYAtX(mRow, rowCenterX) - 8.0f);
-    g_particleSystem->EmitEffect("AlarmBellRowPulse", pulseAnchor);
+    particles->EmitEffect("AlarmBellRowPulse", pulseAnchor);
   }
   RefreshPresentation();
 }

@@ -124,8 +124,8 @@ bool IceWall::CompleteConstruction(int builderZombieID)
 	mBuilderZombieID = NULL_ZOMBIE_ID;
 	mHealth = mMaxHealth;
 	mThawDamageRemainder = 0.0f;
-	if (g_particleSystem) {
-		g_particleSystem->EmitEffect("IceWallBuild", GetProjectileAimPosition());
+	if (auto* particles = GetParticleSystem()) {
+		particles->EmitEffect("IceWallBuild", GetProjectileAimPosition());
 	}
 	return true;
 }
@@ -162,8 +162,8 @@ int IceWall::ApplyDamage(int damage, bool emitHitFeedback)
 	if (!IsActive() || damage <= 0 || mHealth <= 0) return 0;
 	const int applied = std::min(mHealth, damage);
 	mHealth -= applied;
-	if (emitHitFeedback && g_particleSystem) {
-		g_particleSystem->EmitEffect("IceWallHit", GetProjectileAimPosition());
+	if (auto* particles = GetParticleSystem(); emitHitFeedback && particles) {
+		particles->EmitEffect("IceWallHit", GetProjectileAimPosition());
 	}
 	if (mHealth <= 0) Break();
 	return applied;
@@ -172,8 +172,8 @@ int IceWall::ApplyDamage(int damage, bool emitHitFeedback)
 void IceWall::Break()
 {
 	if (!IsActive()) return;
-	if (g_particleSystem) {
-		g_particleSystem->EmitEffect("IceWallBreak", GetProjectileAimPosition());
+	if (auto* particles = GetParticleSystem()) {
+		particles->EmitEffect("IceWallBreak", GetProjectileAimPosition());
 	}
 	if (mBoard) {
 		mBoard->RemoveIceWall(this);

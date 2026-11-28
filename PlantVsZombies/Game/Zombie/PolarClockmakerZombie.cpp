@@ -59,11 +59,11 @@ void PolarClockmakerZombie::SetupZombie()
 
 void PolarClockmakerZombie::Update()
 {
-	if (mClockPhase == ClockPhase::WINDUP && g_particleSystem
+	if (auto* particles = GetParticleSystem(); mClockPhase == ClockPhase::WINDUP && particles
 		&& IsActive() && !mIsDying) {
 		mClockVisualPulseTimer -= DeltaTime::GetDeltaTime();
 		if (mClockVisualPulseTimer <= 0.0f) {
-			g_particleSystem->EmitEffect("PolarClockCharge", PolarFinaleVisuals::ChannelCenter(*this));
+			particles->EmitEffect("PolarClockCharge", PolarFinaleVisuals::ChannelCenter(*this));
 			mClockVisualPulseTimer = kChannelPulseSeconds;
 		}
 	}
@@ -110,8 +110,8 @@ void PolarClockmakerZombie::BeginWindup()
 	mClockVisualPulseTimer = kChannelPulseSeconds;
 	PlayTrack("anim_idle", 0.62f, 0.12f);
 	AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_BLEEP, 0.4f);
-	if (g_particleSystem) {
-		g_particleSystem->EmitEffect("PolarClockCharge", PolarFinaleVisuals::ChannelCenter(*this));
+	if (auto* particles = GetParticleSystem()) {
+		particles->EmitEffect("PolarClockCharge", PolarFinaleVisuals::ChannelCenter(*this));
 	}
 }
 
@@ -198,8 +198,8 @@ void PolarClockmakerZombie::HelmDrop()
 	Zombie::HelmDrop();
 	if (diskWasPresent) {
 		DisableUncommittedClock();
-		if (g_particleSystem && IsActive() && !mIsPreview) {
-			g_particleSystem->EmitZombiePartEffect("PolarClockBreak", PolarFinaleVisuals::ChannelCenter(*this), mAnimator->GetActiveOverlayColor());
+		if (auto* particles = GetParticleSystem(); particles && IsActive() && !mIsPreview) {
+			particles->EmitZombiePartEffect("PolarClockBreak", PolarFinaleVisuals::ChannelCenter(*this), mAnimator->GetActiveOverlayColor());
 			EmitEquipmentParticles("IdentityClockShards", "Zombie_body", Vector(kDiskOffsetX + 55 * kDiskScale, kDiskOffsetY + 55 * kDiskScale), true);
 		}
 	}

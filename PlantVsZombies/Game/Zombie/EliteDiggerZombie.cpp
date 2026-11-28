@@ -98,8 +98,8 @@ void EliteDiggerZombie::ResolveBlast()
 
 	const Vector blastCenter = mBoard->GetCellCenterPosition(mRow, 1);
 	AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_EXPLOSION, kExplosionVolume);
-	if (g_particleSystem) {
-		g_particleSystem->EmitEffect("EliteDiggerBlast", blastCenter);
+	if (auto* particles = GetParticleSystem()) {
+		particles->EmitEffect("EliteDiggerBlast", blastCenter);
 	}
 	mBoard->ShakeBoard(4.0f, -6.0f);
 }

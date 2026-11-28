@@ -147,7 +147,7 @@ std::vector<ZombieType> ZombieAlmanacScene::LoadEncounteredZombieTypes() const
 	std::vector<ZombieType> encounteredTypes;
 	auto& gameApp = GameAPP::GetInstance();
 	const int completedThrough = std::min(
-		gameApp.mAdventureLevel - 1,
+		gameApp.GetAdventureProgress().level - 1,
 		AdventureProgression::LAST_ADVENTURE_LEVEL);
 
 	auto& gameData = GameDataManager::GetInstance();

@@ -14,8 +14,6 @@
 #include <utility>
 #include <vector>
 
-ResourceManager* ResourceManager::instance = nullptr;
-
 namespace {
 	/** AutoTest 只读保留上传前的真实 alpha；不改变源表面、GPU 纹理或普通游戏分配。 */
 	void CaptureAutoTestAlpha(Texture& texture, SDL_Surface* surface) {
@@ -145,18 +143,7 @@ namespace {
 }
 
 ResourceManager& ResourceManager::GetInstance() {
-	if (!instance) {
-		instance = new ResourceManager();
-	}
-	return *instance;
-}
-
-void ResourceManager::ReleaseInstance() {
-	if (instance) {
-		instance->UnloadAll();
-		delete instance;
-		instance = nullptr;
-	}
+	return GameAPP::GetInstance().GetResources();
 }
 
 bool ResourceManager::Initialize(const std::string& configPath) {
@@ -210,14 +197,12 @@ const Texture* ResourceManager::UploadDecodedTexture(SDL_Surface* converted, con
 	tex.height = converted->h;
 	CaptureAutoTestAlpha(tex, converted);
 
-	if (mTextureBackend) {
-		pvz::RenderTexture* uploaded = mTextureBackend->CreateTextureRGBA8(converted->w, converted->h, converted->pixels);
-		if (uploaded) {
-			tex.renderTexture = uploaded;
-		}
-		else {
-			LOG_ERROR("ResourceManager") << "LoadTexture 当前纹理后端上传失败: " << filepath;
-		}
+	pvz::RenderTexture* uploaded = mTextureBackend.CreateTextureRGBA8(converted->w, converted->h, converted->pixels);
+	if (uploaded) {
+		tex.renderTexture = uploaded;
+	}
+	else {
+		LOG_ERROR("ResourceManager") << "LoadTexture 当前纹理后端上传失败: " << filepath;
 	}
 	SDL_FreeSurface(converted);
 
@@ -312,8 +297,8 @@ const Texture* ResourceManager::GetTexture(const std::string& key, bool warnOnMi
 void ResourceManager::UnloadTexture(const std::string& key) {
 	auto it = mTextures.find(key);
 	if (it != mTextures.end()) {
-		if (mTextureBackend && it->second.renderTexture) {
-			mTextureBackend->DestroyTexture(it->second.renderTexture);
+		if (it->second.renderTexture) {
+			mTextureBackend.DestroyTexture(it->second.renderTexture);
 		}
 		mTextures.erase(it);
 		LOG_DEBUG("ResourceManager") << "卸载纹理: " << key;
@@ -386,15 +371,13 @@ bool ResourceManager::LoadTiledTexture(const TiledImageInfo& info, const std::st
 			tex.width = tileW;
 			tex.height = tileH;
 			CaptureAutoTestAlpha(tex, tileSurface);
-			if (mTextureBackend) {
-				pvz::RenderTexture* uploaded = mTextureBackend->CreateTextureRGBA8(tileW, tileH, tileSurface->pixels);
-				if (uploaded) {
-					tex.renderTexture = uploaded;
-				}
-				else {
-					LOG_ERROR("ResourceManager") << "LoadTiledTexture 分割贴图上传失败: " << info.path << " tile " << row << "," << col;
-					success = false;
-				}
+			pvz::RenderTexture* uploaded = mTextureBackend.CreateTextureRGBA8(tileW, tileH, tileSurface->pixels);
+			if (uploaded) {
+				tex.renderTexture = uploaded;
+			}
+			else {
+				LOG_ERROR("ResourceManager") << "LoadTiledTexture 分割贴图上传失败: " << info.path << " tile " << row << "," << col;
+				success = false;
 			}
 			SDL_FreeSurface(tileSurface);
 
@@ -525,7 +508,7 @@ bool ResourceManager::LoadAllReanimations()
 void ResourceManager::BuildReanimAtlases() {
 	// Vulkan 依靠 bindless 保持动画部件合批；传统 OpenGL 单 sampler 路径则把同一
 	// reanim 的部件尽量放进同页，避免每个轨道都触发 texture flush。
-	if (!mTextureBackend || mTextureBackend->Backend() != pvz::RendererBackend::OpenGL) return;
+	if (mTextureBackend.Backend() != pvz::RendererBackend::OpenGL) return;
 
 	std::vector<Texture*> sources;
 	std::unordered_set<Texture*> seen;
@@ -550,7 +533,7 @@ void ResourceManager::BuildReanimAtlases() {
 	if (sources.empty()) return;
 
 	constexpr int kAtlasPadding = 2; // 图块四周复制边缘像素的宽度，保护线性过滤和 mipmap。
-	const int pageDimension = (std::min)(mTextureBackend->MaxTextureSize(), 4096);
+	const int pageDimension = (std::min)(mTextureBackend.MaxTextureSize(), 4096);
 	struct Placement {
 		Texture* texture = nullptr;
 		int x = 0;
@@ -595,7 +578,7 @@ void ResourceManager::BuildReanimAtlases() {
 			copies.push_back({ placement.texture->renderTexture, placement.x, placement.y,
 				placement.texture->width, placement.texture->height, kAtlasPadding });
 		}
-		pvz::RenderTexture* pageHandle = mTextureBackend->CreateAtlasPage(
+		pvz::RenderTexture* pageHandle = mTextureBackend.CreateAtlasPage(
 			pageDimension, pageDimension, copies);
 		if (!pageHandle) {
 			LOG_ERROR("ResourceManager") << "OpenGL reanim 图集页创建失败，保留独立纹理";
@@ -782,17 +765,6 @@ void ResourceManager::UnloadFontSize(const std::string& key, int size) {
 	}
 }
 
-void ResourceManager::CleanupUnusedFontSizes() {
-	for (auto it = fonts.begin(); it != fonts.end(); ) {
-		if (it->second.empty()) {
-			it = fonts.erase(it);
-		}
-		else {
-			++it;
-		}
-	}
-}
-
 bool ResourceManager::HasFont(const std::string& key) const {
 	return fonts.contains(key);
 }
@@ -914,19 +886,16 @@ std::string ResourceManager::GenerateStandardKey(const std::string& path, const 
 	return prefix + nameWithoutExt;
 }
 
-void ResourceManager::UnloadAll() {
+ResourceManager::~ResourceManager() {
 	// 先把每张纹理还给当前后端，再 clear；GameApp 保证纹理后端仍存活。
-	if (mTextureBackend) {
-		for (auto& kv : mTextures) {
-			if (kv.second.renderTexture) mTextureBackend->DestroyTexture(kv.second.renderTexture);
-		}
-		for (auto& page : mAtlasPages) {
-			if (page.renderTexture) mTextureBackend->DestroyTexture(page.renderTexture);
-		}
+	for (auto& kv : mTextures) {
+		if (kv.second.renderTexture) mTextureBackend.DestroyTexture(kv.second.renderTexture);
+	}
+	for (auto& page : mAtlasPages) {
+		if (page.renderTexture) mTextureBackend.DestroyTexture(page.renderTexture);
 	}
 	mTextures.clear();
 	mAtlasPages.clear();
-	mTextureBackend = nullptr;
 
 	// 清理动画
 	mReanimations.clear();

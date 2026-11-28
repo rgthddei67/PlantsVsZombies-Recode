@@ -100,7 +100,7 @@ void PinkFootballZombie::HelmDrop()
 	Zombie::HelmDrop();
 	mHelmStage = ArmorBrokenState::NONE;
 	mAnimator->SetTrackVisible("zombie_football_helmet", false);
-	if (g_particleSystem) {
+	if (GetParticleSystem()) {
 		EmitFallingPart("ZombiePinkFootballOff", GetPosition(), ZombiePartMotion::Armor);
 	}
 	DamagePlantsNearBrokenHelmet();
@@ -117,7 +117,7 @@ void PinkFootballZombie::ArmDrop()
 	mAnimator->SetTrackVisible("zombie_football_leftarm_lower", false);
 	mAnimator->SetTrackImage("zombie_football_leftarm_upper", ResourceManager::GetInstance().
 		GetTexture("IMAGE_ZOMBIE_PINKFOOTBALL_LEFTARM_UPPER2"));
-	if (g_particleSystem) {
+	if (GetParticleSystem()) {
 		EmitFallingPart("PinkFootballZombieArmOff", GetPosition(), ZombiePartMotion::Arm);
 	}
 	AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_ARM_HEAD_DROP, 0.25f);

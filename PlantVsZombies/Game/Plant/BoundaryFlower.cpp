@@ -33,8 +33,8 @@ void BoundaryFlower::PlantUpdate()
 	while (mShardCharge >= BoundaryFlowerRules::ShardSeconds && mShardCount < BoundaryFlowerRules::MaxShards) {
 		mShardCharge -= BoundaryFlowerRules::ShardSeconds;
 		++mShardCount;
-		if (g_particleSystem) {
-			g_particleSystem->EmitEffect("BoundaryShardReady", GetVisualPosition());
+		if (auto* particles = GetParticleSystem()) {
+			particles->EmitEffect("BoundaryShardReady", GetVisualPosition());
 		}
 	}
 	if (mShardCount >= BoundaryFlowerRules::MaxShards) mShardCharge = 0.0f;
@@ -51,8 +51,8 @@ bool BoundaryFlower::TryConsumeBoundaryShard()
 {
 	if (!IsActive() || IsShutdown() || mShardCount <= 0) return false;
 	--mShardCount;
-	if (g_particleSystem) {
-		g_particleSystem->EmitEffect("BoundaryEntryReject", GetVisualPosition());
+	if (auto* particles = GetParticleSystem()) {
+		particles->EmitEffect("BoundaryEntryReject", GetVisualPosition());
 	}
 	RefreshPresentation();
 	return true;

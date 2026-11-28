@@ -258,9 +258,9 @@ bool GameInfoSaver::RestoreWorkshopFrontline(Board* board, const nlohmann::json&
 	return true;
 }
 
-bool GameInfoSaver::SavePlayerInfoImpl()
+bool GameInfoSaver::SavePlayerInfoImpl(const AdventureProgression::PlayerProgress& progress)
 {
-	if (GameAPP::mAutoTestMode) return true;   // AutoTest：不碰玩家存档
+	if (GameAPP::mAutoTestMode) return !TestDriver::GetInstance().ConsumePlayerSaveFailure();
 	auto& gameApp = GameAPP::GetInstance();
 
 	FileManager::CreateDirectory(GetSaveRoot());
@@ -270,8 +270,8 @@ bool GameInfoSaver::SavePlayerInfoImpl()
 	j["vsync"] = gameApp.mVsync;
 	j["fullscreen"] = gameApp.mFullscreen;
 	j["difficulty"] = gameApp.Difficulty;
-	j["adventureLevel"] = gameApp.mAdventureLevel;
-	j["firstAreaEntryChoiceMade"] = gameApp.mFirstAreaEntryChoiceMade;
+	j["adventureLevel"] = progress.level;
+	j["firstAreaEntryChoiceMade"] = progress.firstAreaEntryChoiceMade;
 	j["coldStorageEntryNoticeSeen"] = gameApp.mColdStorageEntryNoticeSeen;
 	j["weatherStationEntryNoticeSeen"] = gameApp.mWeatherStationEntryNoticeSeen;
 	j["encounteredEliteDancer"] = gameApp.mEncounteredEliteDancer;
@@ -292,7 +292,7 @@ bool GameInfoSaver::SavePlayerInfoImpl()
 	j["coldStorageHabits"] = gameApp.mColdStorageHabits;
 	j["soundVolume"] = AudioSystem::GetSoundVolume();
 	j["musicVolume"] = AudioSystem::GetMusicVolume();
-	j["havecards"] = gameApp.mHaveCards;
+	j["havecards"] = progress.cards;
 
 	return FileManager::SaveJsonFile(
 		FileManager::CombinePath(GetSaveRoot(), "PlayerInfo.json"), j);
@@ -314,8 +314,9 @@ bool GameInfoSaver::LoadPlayerInfoImpl()
 	gameApp.mVsync = j.value("vsync", false);
 	gameApp.mFullscreen = j.value("fullscreen", false);
 	gameApp.Difficulty = j.value("difficulty", 1);
-	gameApp.mAdventureLevel = j.value("adventureLevel", 1);
-	gameApp.mFirstAreaEntryChoiceMade = j.value("firstAreaEntryChoiceMade", false);
+	AdventureProgression::PlayerProgress progress;
+	progress.level = j.value("adventureLevel", 1);
+	progress.firstAreaEntryChoiceMade = j.value("firstAreaEntryChoiceMade", false);
 	gameApp.mColdStorageEntryNoticeSeen = j.value("coldStorageEntryNoticeSeen", false);
 	gameApp.mWeatherStationEntryNoticeSeen = j.value("weatherStationEntryNoticeSeen", false);
 	gameApp.mEncounteredEliteDancer = j.value("encounteredEliteDancer", false);
@@ -366,8 +367,8 @@ bool GameInfoSaver::LoadPlayerInfoImpl()
 			if (gameApp.mLastSelectedCards.size() >= kMaxRememberedCardNames) break;
 		}
 	}
-	gameApp.mHaveCards = j.value("havecards",
-		std::vector<PlantType>{PlantType::PLANT_PEASHOOTER});
+	progress.cards = j.value("havecards", progress.cards);
+	gameApp.RestoreAdventureProgress(std::move(progress));
 
 	AudioSystem::SetSoundVolume(j.value("soundVolume", 0.5f));
 	AudioSystem::SetMusicVolume(j.value("musicVolume", 0.5f));
@@ -1998,7 +1999,12 @@ bool GameInfoSaver::DeleteLevelData(int level)
 // GameScene 收到 false 后不再更新/保存该场景，而是销毁后一次性跳过读档重建。
 bool GameInfoSaver::SavePlayerInfo()
 {
-	try { return SavePlayerInfoImpl(); }
+	return SavePlayerInfo(GameAPP::GetInstance().GetAdventureProgress());
+}
+
+bool GameInfoSaver::SavePlayerInfo(const AdventureProgression::PlayerProgress& progress)
+{
+	try { return SavePlayerInfoImpl(progress); }
 	catch (const std::exception& e) {
 		LOG_ERROR("GameInfoSaver") << "SavePlayerInfo 异常，已跳过保存: " << e.what();
 		return false;

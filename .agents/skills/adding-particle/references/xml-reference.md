@@ -11,7 +11,7 @@
 
 （文件名只是惯例上取一致）。后续 Emitter 的 `<Name>` 不会注册为独立 `EmitEffect` 键；需要两个可单独触发的名称时，必须拆成两个 XML 文件。
 - 目录：权威资源 `build/clang-release/resources/particles/config/`，启动时全目录加载；其他 preset 通过 Junction 共享，纯数据改配置**不用重编译，但要重启游戏**。
-- 触发：`g_particleSystem->EmitEffect("Name", GetPosition());`；完整可选参数依次为 `renderOrder, durationOverride, clipRightX`。名字打错启动不报错，**发射时** run.log 出 `ERROR 找不到粒子特效配置`。
+- 触发：`if (auto* particles = GetParticleSystem()) particles->EmitEffect("Name", GetPosition());`；完整可选参数依次为 `renderOrder, durationOverride, clipRightX`。名字打错启动不报错，**发射时** run.log 出 `ERROR 找不到粒子特效配置`。
 - 贴图：`<Image>` 填资源键（`IMAGE_*`/`PARTICLE_*`）；**没有独立粒子贴图格式**，任何在发射前已经加载的纹理都能当粒子。
 ### 键来源必须与加载路径一致
 

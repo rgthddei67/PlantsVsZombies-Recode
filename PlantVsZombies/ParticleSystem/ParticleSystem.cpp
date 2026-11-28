@@ -2,8 +2,6 @@
 #include "../Logger.h"
 #include <cmath>
 
-std::unique_ptr<ParticleSystem> g_particleSystem = nullptr;
-
 namespace {
 	/** 保留 XML 的常量、随机区间及生命周期曲线，只乘入脱落瞬间的状态倍率。 */
 	void MultiplyColorTrack(InterpolationTrack& track, float multiplier) {

@@ -306,7 +306,7 @@ void BalloonZombie::ArmDrop()
 	mAnimator->SetTrackImage("Zombie_outerarm_upper",
 		ResourceManager::GetInstance().GetTexture(
 			ResourceKeys::Textures::IMAGE_REANIM_ZOMBIE_BALLOON_OUTERARM_UPPER2));
-	if (g_particleSystem) {
+	if (GetParticleSystem()) {
 		EmitFallingPart("ZombieBalloonArmOff", GetPosition(), ZombiePartMotion::Arm);
 	}
 	AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_LIMBS_POP, kOneShotVolume);
@@ -322,7 +322,7 @@ void BalloonZombie::HeadDrop()
 		mPropellerAnimator->SetAlpha(0.0f);
 		mPropellerAnimator->Pause();
 	}
-	if (g_particleSystem) {
+	if (GetParticleSystem()) {
 		EmitFallingPart("ZombieBalloonHeadOff", GetPosition(), ZombiePartMotion::Head);
 	}
 	AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_LIMBS_POP, kOneShotVolume);
