@@ -33,7 +33,7 @@ void WorkshopScene::OpenMachineConfig(int index) {
         keys.push_back(key);
         builder.Button(text, Vector(x, y), Vector(width, 31), 14, std::move(callback), ResourceKeys::Textures::IMAGE_BUTTONSMALL, false);
     };
-    auto action = [this](const std::string& name, int value = 0) { Act(name, mConfigMachine, "", value); };
+    auto action = [this](const std::string& name, int value = 0) { SubmitAction(name, mConfigMachine, "", value); };
     add("cfg_close", "返回", 888, 48, 88, [this] { CloseMachineConfig(); });
     add("cfg_reason", "看原因", 665, 48, 105, [this] { OpenMachineReason(mConfigMachine); });
     add("cfg_guide", "图解", 785, 48, 88, [this, type] { OpenGuide(static_cast<int>(type)); });
@@ -282,9 +282,9 @@ void WorkshopScene::ConfirmCargoCleanup() {
         .Button("取消", Vector(0, 0), Vector(200, 45), 18, [] {})
         .Button("确认丢弃", Vector(0, 0), Vector(200, 45), 18, [this, index, items] {
             if (World().ObsoleteCargo(index) != items) {
-                mConfigNotice = "旧料数量已变化，请重新查看后确认。";
+                ShowError("旧料数量已变化，请重新查看后确认。");
                 return;
             }
-            if (Act("clear_cargo", index)) mConfigNotice = "旧料已清理，可继续接收当前弹种。";
+            if (SubmitAction("clear_cargo", index)) mConfigNotice = "旧料已清理，可继续接收当前弹种。";
         }).Show();
 }

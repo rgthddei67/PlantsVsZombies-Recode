@@ -573,6 +573,10 @@
       "op": "screenshot",
       "name": "08_shortage_preview.png"
     },
+    {"op": "assert_state", "path": "gameMessageBox.message", "equals": "阳光不足，放置不会扣费"},
+    {"op": "key", "name": "escape"},
+    {"op": "wait_frames", "value": 3},
+    {"op": "assert_state", "path": "workshop.buildType", "equals": "belt"},
     {
       "op": "workshop_snapshot",
       "action": "load",
@@ -1132,6 +1136,19 @@
       "op": "dump_state",
       "name": "finished.json"
     },
+    {"op": "workshop", "action": "view_front"},
+    {"op": "click", "target": "workshop_control", "control": "plant_catalog", "hold_frames": 5},
+    {"op": "wait_frames", "value": 3},
+    {"op": "click", "target": "message_box_button", "index": 2, "hold_frames": 5},
+    {"op": "wait_frames", "value": 3},
+    {"op": "click", "x": 922, "y": 238, "hold_frames": 5},
+    {"op": "wait_frames", "value": 3},
+    {"op": "assert_state", "path": "gameMessageBox.message", "equals": "只能种在左侧六列"},
+    {"op": "click", "target": "message_box_button", "index": 0, "hold_frames": 5},
+    {"op": "wait_frames", "value": 3},
+    {"op": "assert_state", "path": "workshop.frontTool", "equals": 1},
+    {"op": "assert_state", "path": "workshop.paused", "equals": true},
+    {"op": "assert_state", "path": "workshop.modalOpen", "equals": false},
     {
       "op": "quit"
     }

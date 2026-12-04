@@ -20,9 +20,9 @@ void WorkshopScene::OpenPowerGrid() {
     CancelMapGesture(); mTooltipLines.clear();
     auto builder = GameMessageBox::Builder(Vector(550, 300)).Panel(930, 536);
     builder.Button("返回", Vector(889, 49), Vector(95, 34), 16, [] {});
-    builder.Button("买电", Vector(414, 488), Vector(245, 36), 16, [this] { Act("buy_power"); }, ResourceKeys::Textures::IMAGE_BUTTONSMALL, false);
+    builder.Button("买电", Vector(414, 488), Vector(245, 36), 16, [this] { SubmitAction("buy_power"); }, ResourceKeys::Textures::IMAGE_BUTTONSMALL, false);
     builder.Button("看调度演示", Vector(127, 488), Vector(200, 36), 17, [this] { OpenGuide(Workshop::PowerGuide); }, ResourceKeys::Textures::IMAGE_BUTTONSMALL, false);
-    builder.Button("补满电池", Vector(687, 488), Vector(265, 36), 16, [this] { Act("fill_power"); }, ResourceKeys::Textures::IMAGE_BUTTONSMALL, false);
+    builder.Button("补满电池", Vector(687, 488), Vector(265, 36), 16, [this] { SubmitAction("fill_power"); }, ResourceKeys::Textures::IMAGE_BUTTONSMALL, false);
     mGridDialog = builder.Show(); mDismissibleDialog = mGridDialog;
     for (int i = 0; i < 4; ++i) {
         mGridDialog->GetButton(i)->SetTextColor(glm::vec4(255, 228, 142, 255));

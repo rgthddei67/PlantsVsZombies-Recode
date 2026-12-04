@@ -381,8 +381,8 @@ void WorkshopScene::RememberTutorials(const std::vector<std::string>& keys) {
     }
     if (!changed) return;
     std::sort(app.mWorkshopTutorialsSeen.begin(), app.mWorkshopTutorialsSeen.end());
-    if (!app.mGameInfoSaver.SavePlayerInfo()) {
-        mNotice = "教程记录保存失败；请检查存档目录，退出前会再次尝试保存。";
+    mNotifyTutorialSaveFailure = !app.mGameInfoSaver.SavePlayerInfo();
+    if (mNotifyTutorialSaveFailure) {
         LOG_ERROR("Workshop") << "无法立即保存工坊教程记录。";
     }
 }

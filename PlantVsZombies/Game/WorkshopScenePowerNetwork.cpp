@@ -24,17 +24,18 @@ void WorkshopScene::SelectPowerStation() {
 void WorkshopScene::HandlePowerClick(int index) {
     const auto type = World().Cells()[index].type;
     if (Workshop::IsPowerFacility(type)) {
-        if (mWireSource == Workshop::MainPowerSource && Act("wire_power", index, "", Workshop::MainPowerSource)) mNotice = "已接入总站。";
-        else mNotice = "先选总站，再点电池或发电设施。核电仅可在准备期接线。";
+        if (mWireSource != Workshop::MainPowerSource) ShowError("先选总站，再点电池或发电设施。");
+        else if (SubmitAction("wire_power", index, "", Workshop::MainPowerSource)) mNotice = "已接入总站。";
         mSelected = index;
     } else if (type == Workshop::Machine::PowerBox) {
-        if (mWireSource == Workshop::MainPowerSource) Act("wire_power", index, "", Workshop::MainPowerSource);
+        if (mWireSource == Workshop::MainPowerSource && !SubmitAction("wire_power", index, "", Workshop::MainPowerSource)) return;
         mWireSource = mSelected = index;
         mNotice = "配电箱已选：继续点击耗电机器，或点另一配电箱换支路。点查看结束。";
     } else if (World().CanConnectPower(mWireSource, index) && mWireSource >= 0) {
-        Act("wire_power", index, "", mWireSource); mSelected = index;
+        if (!SubmitAction("wire_power", index, "", mWireSource)) return;
+        mSelected = index;
         mNotice = "已接入支路；可继续点击其他机器，点查看结束。";
-    } else mNotice = "先点总站接配电箱；再从配电箱给生产机接电。物流和逻辑元件无需供电。";
+    } else ShowError("先点总站接配电箱，再从配电箱给生产机接电。物流和逻辑元件无需供电。");
 }
 
 void WorkshopScene::DrawPowerNetwork(Graphics* g) {
@@ -155,13 +156,12 @@ void WorkshopScene::CutWire(WireLink wire) {
     const auto& target = World().Cells()[wire.target];
     if ((wire.port < 0 ? target.powerSource : target.inputs[wire.port]) != wire.source) return;
     const std::string description = WireDescription(wire);
-    if (Act(wire.port < 0 ? "disconnect_power" : wire.port == 0 ? "disconnect_a" : "disconnect_b", wire.target)) {
+    if (SubmitAction(wire.port < 0 ? "disconnect_power" : wire.port == 0 ? "disconnect_a" : "disconnect_b", wire.target)) {
         std::erase_if(mListedWires, [&](const WireLink& listed) { return listed == wire; });
         if (mTracedWire == wire) mTracedWire.reset();
         mWirePage = std::min(mWirePage, std::max(0, static_cast<int>(mListedWires.size()) - 1) / 8);
-        mNotice = "已断开：" + description;
+        mWireNotice = mNotice = "已断开：" + description;
     }
-    mWireNotice = mNotice;
 }
 
 void WorkshopScene::FocusWire(int row) {

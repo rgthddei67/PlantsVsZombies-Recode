@@ -1316,6 +1316,9 @@
       "path": "workshop.wireSource",
       "equals": -1
     },
+    {"op": "assert_state", "path": "gameMessageBox.adaptiveStandardSkin", "equals": true},
+    {"op": "click", "target": "message_box_button", "index": 0, "hold_frames": 5},
+    {"op": "wait_frames", "value": 3},
     {
       "op": "click",
       "target": "workshop_cell",
@@ -1357,6 +1360,9 @@
       "path": "workshop.cells.44.inputs.1",
       "equals": -1
     },
+    {"op": "assert_state", "path": "gameMessageBox.adaptiveStandardSkin", "equals": true},
+    {"op": "click", "target": "message_box_button", "index": 0, "hold_frames": 5},
+    {"op": "wait_frames", "value": 3},
     {
       "op": "move_mouse",
       "target": "workshop_cell",

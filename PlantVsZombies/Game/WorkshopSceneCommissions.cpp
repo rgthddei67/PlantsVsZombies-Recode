@@ -54,12 +54,12 @@ void WorkshopScene::OpenCommissions() {
     for (int i = 0; i < Workshop::CommissionOfferCount; ++i) {
         const float x = 65 + i % 2 * 318.0f, y = 133 + i / 2 * 126.0f;
         builder.Button("接取", Vector(x + 198, y + 79), Vector(92, 30), 15,
-            [this, i] { Act("commission_accept", i); }, ResourceKeys::Textures::IMAGE_BUTTONSMALL, false);
+            [this, i] { SubmitAction("commission_accept", i); }, ResourceKeys::Textures::IMAGE_BUTTONSMALL, false);
     }
     for (int i = 0; i < Workshop::CommissionActiveLimit; ++i) {
         const float y = 133 + i * 174.0f;
         builder.Button("领取奖励", Vector(728, y + 124), Vector(128, 30), 15,
-            [this, i] { Act("commission_claim", i); }, ResourceKeys::Textures::IMAGE_BUTTONSMALL, false);
+            [this, i] { SubmitAction("commission_claim", i); }, ResourceKeys::Textures::IMAGE_BUTTONSMALL, false);
         builder.Button("放弃", Vector(904, y + 124), Vector(106, 30), 15,
             [this, i] {
                 const auto& active = World().Tasks().Active();
@@ -69,7 +69,7 @@ void WorkshopScene::OpenCommissions() {
                     .Button("取消", Vector(0, 0), Vector(130, 40), 17, [] {})
                     .Button("确认放弃", Vector(0, 0), Vector(170, 40), 17, [this, id] {
                         const auto& current = World().Tasks().Active();
-                        for (size_t at = 0; at < current.size(); ++at) if (current[at].id == id) { Act("commission_abandon", static_cast<int>(at)); break; }
+                        for (size_t at = 0; at < current.size(); ++at) if (current[at].id == id) { SubmitAction("commission_abandon", static_cast<int>(at)); break; }
                     }).Show();
             }, ResourceKeys::Textures::IMAGE_BUTTONSMALL, false);
     }

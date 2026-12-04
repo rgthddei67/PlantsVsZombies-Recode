@@ -33,9 +33,9 @@ void WorkshopScene::CreateFrontControls() {
         const bool removing = mFrontTool == FrontTool::Remove; CancelTool();
         if (!removing) mFrontTool = FrontTool::Remove;
     }, 31, 14);
-    mFrontUpgradeButton = MakeButton("选中植物升级", 462, 48, 145, [this] { Act("upgrade"); }, 31, 14);
-    mAbilityButton = MakeButton("　修复", 615, 48, 115, [this] { Act("plant_ability"); }, 31, 14);
-    mAutomaticButton = MakeButton("　自动：关", 738, 48, 125, [this] { Act("plant_auto"); }, 31, 13);
+    mFrontUpgradeButton = MakeButton("选中植物升级", 462, 48, 145, [this] { SubmitAction("upgrade"); }, 31, 14);
+    mAbilityButton = MakeButton("　修复", 615, 48, 115, [this] { SubmitAction("plant_ability"); }, 31, 14);
+    mAutomaticButton = MakeButton("　自动：关", 738, 48, 125, [this] { SubmitAction("plant_auto"); }, 31, 13);
     for (int row = 0; row < Workshop::Rows; ++row)
         MakeButton("弹仓 / 配额", 22, 158 + row * 100.0f, 178, [this, row] { OpenAmmoQuotas(row); }, 28, 14);
     for (size_t i = first; i < mUIManager.GetButtonCount(); ++i) mFrontControls.push_back(mUIManager.GetButton(i));
@@ -108,12 +108,11 @@ void WorkshopScene::HandleFrontClick(int cell) {
     const int row = cell / mBoard->mColumns, col = cell % mBoard->mColumns;
     if (mFrontTool == FrontTool::Plant) {
         const auto* definition = Workshop::FindPlant(mFrontBuildType);
-        const auto reason = mBoard->WorkshopPlantPlacementReason(mFrontBuildType, row, col);
-        if (reason.empty() && Act("plant", row, definition->key, col)) {
+        if (SubmitAction("plant", row, definition->key, col)) {
             if (auto* plant = mBoard->GetNormalPlantAt(row, col)) mSelectedShooter = plant->mPlantID;
-        } else mNotice = reason;
+        }
     } else if (mFrontTool == FrontTool::Remove) {
-        if (Act("remove_plant", row, "", col)) {
+        if (mBoard->GetNormalPlantAt(row, col) && SubmitAction("remove_plant", row, "", col)) {
             if (!ContinuousTool()) CancelTool();
             mNotice = "植物已铲除，不返还阳光。";
         }

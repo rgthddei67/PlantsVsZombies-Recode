@@ -4800,6 +4800,21 @@ bool TestDriver::BuildStateJson(const std::string& opName, nlohmann::json& out)
 	if (!currentScene) { Fail(opName + ": 当前 Scene 为空"); return false; }
 	auto& gameApp = GameAPP::GetInstance();
 	out["scene"] = currentScene->name;
+	out["activeMessageBoxCount"] = currentScene->GetUIManager().GetActiveMessageBoxCount();
+	out["gameMessageBox"] = nullptr;
+	if (auto messageBox = currentScene->GetUIManager().GetTopActiveMessageBox()) {
+		const Vector position = messageBox->GetPosition();
+		const Vector size = messageBox->GetSize();
+		out["gameMessageBox"] = {
+			{ "adaptiveStandardSkin", messageBox->UsesAdaptiveStandardSkin() },
+			{ "message", messageBox->GetMessage() },
+			{ "centerXInt", static_cast<int>(std::lround(position.x)) },
+			{ "centerYInt", static_cast<int>(std::lround(position.y)) },
+			{ "widthInt", static_cast<int>(std::lround(size.x)) },
+			{ "heightInt", static_cast<int>(std::lround(size.y)) },
+			{ "wrappedMessageLineCount", messageBox->GetWrappedMessageLineCount() },
+		};
+	}
 	if (auto* workshop = dynamic_cast<WorkshopScene*>(currentScene)) {
 		out["workshop"] = workshop->Inspect();
 		return true;
@@ -4905,21 +4920,6 @@ bool TestDriver::BuildStateJson(const std::string& opName, nlohmann::json& out)
 		{ "requiredTextureCount", GameMessageBox::GetStandardSkinRequiredTextureCount() },
 		{ "loadedTextureCount", GameMessageBox::GetLoadedStandardSkinTextureCount() },
 	};
-	out["activeMessageBoxCount"] = currentScene->GetUIManager().GetActiveMessageBoxCount();
-	out["gameMessageBox"] = nullptr;
-	if (auto messageBox = currentScene->GetUIManager().GetTopActiveMessageBox()) {
-		const Vector position = messageBox->GetPosition();
-		const Vector size = messageBox->GetSize();
-		out["gameMessageBox"] = {
-			{ "adaptiveStandardSkin", messageBox->UsesAdaptiveStandardSkin() },
-			{ "message", messageBox->GetMessage() },
-			{ "centerXInt", static_cast<int>(std::lround(position.x)) },
-			{ "centerYInt", static_cast<int>(std::lround(position.y)) },
-			{ "widthInt", static_cast<int>(std::lround(size.x)) },
-			{ "heightInt", static_cast<int>(std::lround(size.y)) },
-			{ "wrappedMessageLineCount", messageBox->GetWrappedMessageLineCount() },
-		};
-	}
 	out["adaptiveMusic"] = {
 		{ "volumePct", static_cast<int>(std::lround(AudioSystem::GetMusicVolume() * 100.0f)) },
 		{ "playing", AudioSystem::IsAdaptiveMusicPlaying() },

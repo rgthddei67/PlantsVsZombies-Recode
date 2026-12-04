@@ -79,7 +79,7 @@ void WorkshopScene::RotateMachine(int target) {
     if (!Workshop::HasDirectionalOutput(World().Cells()[target].type)) {
         mNotice = "此设备没有出料方向；装填口请设置目标路线。"; return;
     }
-    if (Act("rotate", target)) {
+    if (SubmitAction("rotate", target)) {
         if (mTool == Tool::Build && World().Cells()[target].type == mBuildType) {
             mDirection = World().Cells()[target].direction;
             mBuildDirections[static_cast<size_t>(mBuildType)] = mDirection;

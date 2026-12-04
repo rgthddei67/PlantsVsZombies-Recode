@@ -211,7 +211,7 @@ void WorkshopScene::OnExit() {
     DeltaTime::SetPaused(false);
 }
 
-bool WorkshopScene::SaveBase() {
+bool WorkshopScene::SaveBase(bool explicitSave) {
     if (mLoadFailed || mSavePath.empty()) return false;
     const auto directory = FileManager::GetDirectory(mSavePath);
     auto document = mBoard->SaveWorkshopDocument();
@@ -225,8 +225,12 @@ bool WorkshopScene::SaveBase() {
     const bool result = document.is_object()
         && (FileManager::IsDirectory(directory) || FileManager::CreateDirectory(directory))
         && FileManager::SaveJsonFile(mSavePath, document);
+    if (result) mNotifyBaseSaveFailure = false;
+    else {
+        if (!mSaveFailed || explicitSave) mNotifyBaseSaveFailure = true;
+        LOG_ERROR("Workshop") << "保存失败: " << mSavePath;
+    }
     mSaveFailed = !result;
-    if (!result) { mNotice = "保存失败：请保留游戏窗口，检查磁盘和目录权限。"; LOG_ERROR("Workshop") << "保存失败: " << mSavePath; }
     return result;
 }
 bool WorkshopScene::ReloadBase() {
@@ -315,12 +319,12 @@ void WorkshopScene::ZoomFactory(float zoom, Vector anchor, Vector translation) {
 
 void WorkshopScene::CreateControls() {
     mPauseButton = MakeButton("　暂停", 20, 52, 115, [this] { Act("pause"); });
-    mStartButton = MakeButton("　开波", 142, 52, 115, [this] { Act("start"); });
-    MakeButton("　扩建 " + std::to_string(Workshop::ExpansionCost), 264, 52, 115, [this] { Act("expand"); });
-    MakeButton("　修复 " + std::to_string(Workshop::RepairCost), 386, 52, 115, [this] { Act("repair"); });
+    mStartButton = MakeButton("　开波", 142, 52, 115, [this] { SubmitAction("start"); });
+    MakeButton("　扩建 " + std::to_string(Workshop::ExpansionCost), 264, 52, 115, [this] { SubmitAction("expand"); });
+    MakeButton("　修复 " + std::to_string(Workshop::RepairCost), 386, 52, 115, [this] { SubmitAction("repair"); });
     MakeButton("　图解", 508, 52, 115, [this] { ShowHelp(); });
     MakeButton("　重开", 630, 52, 115, [this] { ConfirmReset(); });
-    MakeButton("　保存返回", 752, 52, 150, [this] { if (SaveBase()) mPending = Pending::Back; });
+    MakeButton("　保存返回", 752, 52, 150, [this] { if (SaveBase(true)) mPending = Pending::Back; });
     mViewButton = MakeButton("　前线", 916, 52, 165, [this] { SetFrontView(!mFrontView); });
     constexpr std::array<float, 8> widths{86, 86, 106, 106, 86, 86, 148, 174}; // 留出委托入口后的主工具栏宽度，逻辑像素
     for (size_t i = 0; i < widths.size(); ++i) mUIManager.GetButton(i)->SetSize(Vector(widths[i], 35));
@@ -546,7 +550,7 @@ void WorkshopScene::UpdateUpgradeControls() {
 
 void WorkshopScene::SelectBuild(Workshop::Machine type) {
     if (!World().Unlocked(type)) {
-        mNotice = "守住第 " + std::to_string(Workshop::Describe(type).unlockWave) + " 波后解锁该机器。"; return;
+        ShowError("守住第 " + std::to_string(Workshop::Describe(type).unlockWave) + " 波后解锁该机器。"); return;
     }
     mContinuousTouch = false;
     mTracedWire.reset();
@@ -578,10 +582,11 @@ bool WorkshopScene::Act(const std::string& action, int index, const std::string&
         }
         const bool success = action == "commission_accept" ? World().AcceptCommission(index)
             : action == "commission_claim" ? mBoard->ClaimWorkshopCommission(index) : World().AbandonCommission(index);
-        mCommissionNotice = success ? action == "commission_accept" ? "已接取；接取后才累计目标，袭击时开始计时。"
-            : action == "commission_claim" ? claimed : "已放弃此委托，本次不能重新接取；已开波的强化仍持续到结束。"
-            : "操作未完成：检查名额、任务进度或阳光剩余容量；同时最多一条战斗委托。";
-        if (success) SaveBase();
+        if (success) {
+            mCommissionNotice = action == "commission_accept" ? "已接取；接取后才累计目标，袭击时开始计时。"
+                : action == "commission_claim" ? claimed : "已放弃此委托，本次不能重新接取；已开波的强化仍持续到结束。";
+            SaveBase();
+        }
         RefreshCommissions(); return success;
     }
     if (action == "guide") { OpenGuide(std::max(0, index)); return mGuide && mGuide->IsActive(); }
@@ -660,7 +665,10 @@ bool WorkshopScene::Act(const std::string& action, int index, const std::string&
             for (int suffix = 1; FileManager::FileExists(backup); ++suffix) backup = mSavePath + ".before-power-" + std::to_string(suffix) + ".json";
             // 坏档可能为空或不是合法 JSON；按原始字节备份，读取/写入失败仍保留原档并拒绝重建。
             std::error_code error;
-            if (!std::filesystem::copy_file(Utf8::ToPath(mSavePath), Utf8::ToPath(backup), error)) return false;
+            if (!std::filesystem::copy_file(Utf8::ToPath(mSavePath), Utf8::ToPath(backup), error)) {
+                mLoadError = "原存档备份失败，请检查磁盘空间和存档目录权限。";
+                return false;
+            }
         }
         CancelTool(); result = RebuildFrontline(nullptr); mDeathShown = false; mPaused = false;
         mSelected = -1; mSelectedShooter = -1; mGuideSeenWave = 0; mPowerGuideSeen = true; mFirstVisit = true;
@@ -673,22 +681,48 @@ bool WorkshopScene::Act(const std::string& action, int index, const std::string&
         mNotice = action == "start" ? "袭击开始！库存和生产线继续运行，可随时暂停调整。"
             : action == "retry" ? "已恢复本次袭击开始前的基地；调整后可重新挑战。"
             : action == "upgrade" || action == "upgrade_machine" ? "升级完成，已保存。" : "已保存基地。";
-        SaveBase();
-    } else {
-        const auto machine = index >= 0 && index < Workshop::CellCount ? World().Cells()[index].type : Workshop::Machine::Empty;
-        mNotice = action == "start" && World().Energy() < World().ReactorStartTotal() ? "核电启动费不足：请关闭部分核电站，或预留开波阳光。"
-            : action == "remove" && machine == Workshop::Machine::Battery ? "剩余电量超出拆除后的容量；用掉部分储电后再拆。"
-            : action == "disconnect_power" && machine == Workshop::Machine::Battery ? "先用掉超出剩余容量的储电，再断开电池。"
-            : action == "disconnect_power" && machine == Workshop::Machine::Reactor ? "核电站仅可在准备期断开。"
-            : action == "expand" ? "扩建需守住第 3 波、250 阳光，宽高各增加 2 格，最多 20×20。"
-            : action == "shooter" || action == "ice_shooter" ? "前线左侧六列可种植；检查空格、解锁波次与阳光。"
-            : action == "recipe" ? "冰瓜配方需守住第8波；已开工时做完当前一份再切换。"
-            : action == "fire_cannon" ? "未能开火：需要开波、充能完成、三颗对应瓜弹及本路合法目标。"
-            : "操作未完成：检查能源、空地、解锁条件或信号端口。";
+        if (!SaveBase()) mNotice.clear();
+        if (mMachineConfig && mMachineConfig->IsActive()) { mConfigNotice = mNotice; RefreshMachineConfig(); }
     }
     UpdateUpgradeControls();
-    if (mMachineConfig && mMachineConfig->IsActive()) { mConfigNotice = mNotice; RefreshMachineConfig(); }
     return result;
+}
+
+void WorkshopScene::ShowError(const std::string& message, const std::string& title) {
+    mErrorDialog = GameMessageBox::Builder(Vector(550, 290)).Title(title).Message(message)
+        .Button("知道了", Vector(0, 0), Vector(180, 45), 20, [] {}).Show();
+}
+
+bool WorkshopScene::SubmitAction(const std::string& action, int index, const std::string& type, int value) {
+    if (Act(action, index, type, value)) return true;
+    if (mLoadFailed) return false; // 读档及备份错误由带恢复选项的专用窗口接管。
+    const auto machine = index >= 0 && index < Workshop::CellCount ? World().Cells()[index].type : Workshop::Machine::Empty;
+    if (action == "start" && World().Energy() < World().ReactorStartTotal()) {
+        const int cost = World().ReactorStartTotal(), available = static_cast<int>(World().Energy());
+        ShowError(std::format("本波启动需要 {} 阳光，现有 {}，还差 {}。\n可在核电站配置中关闭部分机组，再次开波。",
+            cost, available, cost - available), "核电站启动资金不足");
+    } else if (action == "build") ShowError(BuildPreviewReason(index), "无法建造");
+    else if (action == "plant") {
+        const auto reason = mBoard->WorkshopPlantPlacementReason(mFrontBuildType, index, value);
+        ShowError(reason.empty() ? "无法在此格创建植物。" : reason, "无法种植");
+    } else if ((action == "remove" || action == "disconnect_power") && machine == Workshop::Machine::Battery)
+        ShowError("当前储电超过移除这块电池后的容量。请先用掉部分储电，再拆除或断开电池。");
+    else if ((action == "wire_power" || action == "disconnect_power") && machine == Workshop::Machine::Reactor)
+        ShowError("只能在准备阶段更改核电站的供电接线。");
+    else if (action == "fire_cannon")
+        ShowError(std::format("开波并完成充能后，炮台需要 {} 颗对应瓜弹和本路可攻击的目标。", Workshop::CannonVolleySize), "无法开火");
+    else if (action == "expand")
+        ShowError(std::format("守住第 3 波后可花费 {} 阳光扩建，工厂最大为 {}×{} 格。",
+            Workshop::ExpansionCost, Workshop::MaxColumns, Workshop::MaxRows), "无法扩建");
+    else if (action == "repair")
+        ShowError(std::format("基地受损时可花费 {} 阳光修复。", Workshop::RepairCost), "无法修复");
+    else if (action == "buy_power" || action == "fill_power")
+        ShowError("请在准备阶段购电，并确认有可用阳光和空余储电容量。", "无法购电");
+    else if (action.starts_with("commission_"))
+        ShowError("请检查委托名额、任务进度和阳光剩余容量。同时最多接取一条战斗委托。", "委托操作未完成");
+    else if (action == "start") ShowError("无法保存开波前的基地状态，请重新尝试。", "未能开波");
+    else ShowError("操作未完成，请检查所需资源和目标设备的配置。");
+    return false;
 }
 
 std::string WorkshopScene::WorkshopWeatherText() const {
@@ -730,9 +764,9 @@ void WorkshopScene::HandleGridClick(int index, Vector point) {
     if (mTool == Tool::Power) { HandlePowerClick(index); UpdateUpgradeControls(); return; }
     if (mTool == Tool::Build) {
         if (occupied) { mSelected = index; mNotice = "已选中机器，可旋转或配置；点空地继续建造。"; }
-        else if (Act("build", index, Workshop::Describe(mBuildType).key, mDirection)) mSelected = index;
+        else if (SubmitAction("build", index, Workshop::Describe(mBuildType).key, mDirection)) mSelected = index;
     } else if (mTool == Tool::Remove) {
-        if (occupied && Act("remove", index)) {
+        if (occupied && SubmitAction("remove", index)) {
             mSelected = -1;
             if (!continuous) CancelTool();
             mNotice = "已拆除并退还设备款。";
@@ -740,15 +774,15 @@ void WorkshopScene::HandleGridClick(int index, Vector point) {
     } else if (mTool == Tool::WireA || mTool == Tool::WireB) {
         if (mWireSource < 0) {
             if (!occupied || (mTool == Tool::WireB && !Workshop::IsLogic(World().Cells()[index].type))) {
-                mNotice = WireHint(index); return;
+                ShowError(WireHint(index)); return;
             }
             mWireSource = index; mSelected = index; mNotice = "来源已选，请点目标机器。";
         } else if (World().CanConnect(mWireSource, index, mTool == Tool::WireB ? 1 : 0)) {
-            if (Act(mTool == Tool::WireA ? "wire_a" : "wire_b", index, "", mWireSource)) {
+            if (SubmitAction(mTool == Tool::WireA ? "wire_a" : "wire_b", index, "", mWireSource)) {
                 if (!continuous) CancelTool();
                 mNotice = "接线完成。";
             }
-        } else mNotice = WireHint(index);
+        } else ShowError(WireHint(index));
     } else {
         mSelected = index;
         mNotice = occupied ? Workshop::Describe(World().Cells()[index].type).description : "空地：打开建造图册选择机器。";
@@ -784,7 +818,7 @@ void WorkshopScene::ShowDeath() {
         .Message("基地档案仍然保留。继续将恢复到本次袭击开始前，可调整生产线再战；重开会清空本模式的经营进度。")
         .Button("继续经营", Vector(0, 0), Vector(200, 50), 20, [this] { mPending = Pending::Retry; })
         .Button("重开基地", Vector(0, 0), Vector(200, 50), 20, [this] { ConfirmReset(); }, ResourceKeys::Textures::IMAGE_BUTTONSMALL, false)
-        .Button("保存返回", Vector(0, 0), Vector(200, 50), 20, [this] { if (SaveBase()) mPending = Pending::Back; }).Show();
+        .Button("保存返回", Vector(0, 0), Vector(200, 50), 20, [this] { if (SaveBase(true)) mPending = Pending::Back; }, ResourceKeys::Textures::IMAGE_BUTTONSMALL, false).Show();
 }
 
 void WorkshopScene::Update() {
@@ -797,7 +831,7 @@ void WorkshopScene::Update() {
     if (mPending == Pending::Reset || mPending == Pending::Retry) {
         const auto pending = mPending; mPending = Pending::None;
         if (auto box = mUIManager.GetTopActiveMessageBox()) box->Close();
-        Act(pending == Pending::Reset ? "reset" : "retry");
+        SubmitAction(pending == Pending::Reset ? "reset" : "retry");
     }
     if (mLoadFailed) {
         DeltaTime::SetPaused(true);
@@ -816,7 +850,8 @@ void WorkshopScene::Update() {
     }
     auto& catalogInput = GameAPP::GetInstance().GetInputHandler();
     if (catalogInput.IsKeyPressed(SDLK_ESCAPE) && inputDialog && inputDialog == mUIManager.GetTopActiveMessageBox()) {
-        if (inputDialog == mCommissionsDialog) CloseCommissions();
+        if (inputDialog == mErrorDialog.lock()) inputDialog->Close();
+        else if (inputDialog == mCommissionsDialog) CloseCommissions();
         else if (inputDialog == mReasonDialog) mReasonDialog->Close();
         else if (inputDialog == mPracticeDialog) ClosePractice();
         else if (inputDialog == mGuide) CloseGuide();
@@ -863,6 +898,15 @@ void WorkshopScene::Update() {
     RefreshCommissions();
     if (World().State() == Workshop::Phase::Dead && !mDeathShown) ShowDeath();
     CheckGuideUnlocks();
+    // 入场迁移可能先于场景注册，保存失败统一等场景接管 UI 后再显示。
+    if (mNotifyBaseSaveFailure || mNotifyTutorialSaveFailure) {
+        if (const auto error = mErrorDialog.lock(); !error || !error->IsActive()) {
+            std::string message = mNotifyBaseSaveFailure ? "基地保存失败。" : "";
+            if (mNotifyTutorialSaveFailure) message += "教程记录保存失败。";
+            ShowError(message + "请保留游戏窗口，检查磁盘空间和存档目录权限。", "保存失败");
+            mNotifyBaseSaveFailure = mNotifyTutorialSaveFailure = false;
+        }
+    }
     RefreshTouchViewport();
     DeltaTime::SetPaused(ShouldPauseWorld());
     mPauseButton->SetText(mPaused ? "　继续" : "　暂停");

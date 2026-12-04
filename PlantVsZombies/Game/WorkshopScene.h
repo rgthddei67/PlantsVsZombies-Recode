@@ -20,7 +20,8 @@ public:
     /** UI 与 AutoTest 共用玩家事务入口；不提供任意设资源或跳进度的生产接口。 */
     bool Act(const std::string& action, int index = -1, const std::string& type = "", int value = 0);
     nlohmann::json Inspect() const;
-    bool SaveBase();
+    /** 写入基地。玩家主动保存时，即使上次也失败，仍提醒本次结果。 */
+    bool SaveBase(bool explicitSave = false);
     bool ReloadBase();
     Board* GetBoard() const { return mBoard.get(); }
     std::shared_ptr<Button> GetControlButton(const std::string& action) const;
@@ -72,6 +73,8 @@ private:
     bool mFirstVisit = false, mFrontView = false, mSaveFailed = false;
     float mSaveClock = 0, mVisualTime = 0;
     std::string mSavePath, mNotice, mLoadError;
+    bool mNotifyBaseSaveFailure = false, mNotifyTutorialSaveFailure = false;
+    std::weak_ptr<GameMessageBox> mErrorDialog;
     int mHoverKey = -1;
     Uint64 mHoverStarted = 0;
     std::vector<std::string> mTooltipLines;
@@ -137,6 +140,9 @@ private:
         std::function<void()> callback, float h = 30, int font = 16);
     void HandleGridClick(int index, Vector point);
     void HandleFrontClick(int cell);
+    /** 提交界面操作；失败时在当前面板之上说明原因，保留工具与选择。 */
+    bool SubmitAction(const std::string& action, int index = -1, const std::string& type = "", int value = 0);
+    void ShowError(const std::string& message, const std::string& title = "工坊提示");
     void ConfirmReset();
     void ShowHelp();
     void OpenPractice(int lesson = 0);
