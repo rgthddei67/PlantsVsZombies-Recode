@@ -71,9 +71,7 @@ float World::UnitGeneration(Machine type) const {
 }
 
 int World::ReactorStartTotal() const {
-    return static_cast<int>(std::count_if(mCells.begin(), mCells.end(), [](const Cell& c) {
-        return c.type == Machine::Reactor && c.manual && c.powerSource == MainPowerSource;
-    })) * ReactorStartCost;
+    return static_cast<int>(std::ranges::count_if(mCells, &Cell::IsScheduledReactor)) * ReactorStartCost;
 }
 
 bool World::SetMachineRunning(int index, bool running) {

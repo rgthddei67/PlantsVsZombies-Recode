@@ -15,10 +15,11 @@ assert read(recovery, "status")["status"] == "passed"
 contents = ['{"基地":\x00', '', '{"schemaVersion":7,']
 backups = sorted(recovery.glob("workshop.json.before-power*.json"), key=lambda p: p.stat().st_mtime_ns)[-3:]
 assert len(backups) == 3
+current_schema = read(recovery, "healthy")["schemaVersion"]
 for i, content in enumerate(contents):
     assert backups[i].read_bytes() == content.encode("utf-8"), "backup must preserve even invalid or empty bytes"
     restored = read(recovery, f"recovered_{i}")
-    assert restored["schemaVersion"] == 7 and restored["state"]["completedWaves"] == 0
+    assert restored["schemaVersion"] == current_schema and restored["state"]["completedWaves"] == 0
 
 healer = root / "smoke_workshop_healer"
 assert read(healer, "status")["status"] == "passed"

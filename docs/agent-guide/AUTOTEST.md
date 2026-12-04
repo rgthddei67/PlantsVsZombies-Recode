@@ -36,7 +36,7 @@
 
 ## 工坊电网与调度
 
-`smoke_workshop_electricity` 覆盖购电按钮、波中禁购、发电出力、错误预报、台风资格、阵风位移与旧版存档迁移。运行 `python autotest/verify_workshop_electricity.py` 比较波中、留敌准备期和核电运行期间的完整存读档快照。另用 `smoke_workshop_wire_trace` 实际点击密集支路的第二页及同一来源的 B 口，核对可见线路数、截图和追踪前后的基地快照。
+`smoke_workshop_electricity` 覆盖购电按钮、波中禁购、发电出力、错误预报、台风资格、阵风位移与旧版存档迁移。同一专项从工厂与前线检查开波费用，经资金不足弹窗定位单台或多台机组，并验证取消许可后按余额开波。运行 `python autotest/verify_workshop_electricity.py` 比较波中、留敌准备期和核电运行期间的完整存读档快照。另用 `smoke_workshop_wire_trace` 实际点击密集支路的第二页及同一来源的 B 口，核对可见线路数、截图和追踪前后的基地快照。
 
 `verify_workshop_challenges.py --generate` 生成挑战与词条专项，运行可见脚本后以同文件校验原生倍率、快照、限制和奖励；纯逻辑 `WorkshopCommissionTests.cpp` 检查随机分布及旧任务承诺。详情按钮使用 `commission_details_N`，奖池入口使用 `commission_traits`，避免依赖弹窗按钮序号。
 
@@ -57,7 +57,9 @@
 
 电网参数集中在 `Workshop.h` 与 `WorkshopPower.cpp`。当前工坊 schema v9 保留 v8 已存在委托的期限/奖励，并接受 v7 基地的原袭击编成、补入委托；v7 以前仍明确拒绝。拒绝旧档时必须由玩家确认后才按原始字节备份并建立新版基地，空档和非法 JSON 同样保留。普通读取、返回和拒绝加载不应覆盖旧档。供需对照夹具跨波保留库存，禁止用清空库存制造电网压力；独立教学验收会明确告知并只重置练习副本的测试物料。
 
-`smoke_workshop_recovery` 使用 `workshop_snapshot` 的 `rawContent` 只损坏本脚本隔离档，覆盖取消、确认、空档/截断/内嵌 NUL 原字节备份和编号避让。`smoke_workshop_healer` 在同一 Board 上让两名急救员分别治疗两次，防止工坊提前返回跳过共享决策冷却。两者由 `verify_workshop_regressions.py` 校验。工坊生产夹具必须显式连接配电箱；初始格位与机器数以 `World::Reset` 为准。
+`smoke_workshop_recovery` 使用 `workshop_snapshot` 的 `rawContent` 只损坏本脚本隔离档，覆盖取消、确认、空档/截断/内嵌 NUL 原字节备份和编号避让。保存失败段用 `workshop` 动作 `test_block_save` 暂将隔离存档指向文件 `run.log` 的子路径，验证保存返回失败后留场、持续自动保存失败只提示一次，以及恢复写入后能保存退出并重进。
+
+`smoke_workshop_healer` 在同一 Board 上让两名急救员分别治疗两次，防止工坊提前返回跳过共享决策冷却。两者由 `verify_workshop_regressions.py` 校验。工坊生产夹具必须显式连接配电箱；初始格位与机器数以 `World::Reset` 为准。
 
 ## 框架阶段与 Board 子域
 

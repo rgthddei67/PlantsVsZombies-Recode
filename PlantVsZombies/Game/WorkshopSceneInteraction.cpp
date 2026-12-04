@@ -28,6 +28,7 @@ bool WorkshopScene::IsFactoryPointer(Vector point) const {
 int WorkshopScene::HoveredMachine() const {
     if (mFrontView || mUIManager.GetTopActiveMessageBox() || mMapDragging || mLeftPanning) return -1;
     const int index = World().FootprintOwner(FactoryCellAt(WorkshopPointer()));
+    if (mTool == Tool::ChooseReactor && index >= 0 && !World().Cells()[index].IsScheduledReactor()) return -1;
     return index >= 0 && World().Cells()[index].type != Workshop::Machine::Empty ? index : -1;
 }
 void WorkshopScene::CancelMapGesture() {
@@ -59,6 +60,7 @@ const char* WorkshopScene::ToolName() const {
     case Tool::WireA: return "接 A 线";
     case Tool::WireB: return "接 B 线";
     case Tool::Power: return "接供电线";
+    case Tool::ChooseReactor: return "核电定位";
     default: return "查看";
     }
 }
@@ -165,6 +167,7 @@ void WorkshopScene::DrawInteraction(Graphics* g) {
         else if (mTool == Tool::Build) instruction = "点空地建造，点机器选中";
         else if (!power) instruction = "轻点选择 · 单指拖图 · 双指缩放";
     }
+    if (mTool == Tool::ChooseReactor) instruction = "点选高亮的机组，打开本波启动配置";
     const auto signalHint = PausedSignalHint();
     const auto selectedType = mSelected >= 0 ? World().Cells()[mSelected].type : Workshop::Machine::Empty;
     const bool signalView = wiring || (mTool == Tool::Inspect && (Workshop::IsLogic(selectedType)

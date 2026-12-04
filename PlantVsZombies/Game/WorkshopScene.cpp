@@ -326,8 +326,6 @@ void WorkshopScene::CreateControls() {
     MakeButton("　重开", 630, 52, 115, [this] { ConfirmReset(); });
     MakeButton("　保存返回", 752, 52, 150, [this] { if (SaveBase(true)) mPending = Pending::Back; });
     mViewButton = MakeButton("　前线", 916, 52, 165, [this] { SetFrontView(!mFrontView); });
-    constexpr std::array<float, 8> widths{86, 86, 106, 106, 86, 86, 148, 174}; // 留出委托入口后的主工具栏宽度，逻辑像素
-    for (size_t i = 0; i < widths.size(); ++i) mUIManager.GetButton(i)->SetSize(Vector(widths[i], 35));
     mCommissionsButton = MakeButton("戴夫委托", 624, 52, 114, [this] { OpenCommissions(); }, 35, 15);
     const size_t firstFactoryControl = mUIManager.GetButtonCount();
     mPowerSourceButton = MakeButton("总站", 580, 132, 100, [this] { SelectPowerStation(); }, 29, 14);
@@ -384,13 +382,26 @@ void WorkshopScene::SetFrontView(bool front) {
     for (const auto& button : mQuickButtons) button->SetSkipDraw(true);
     for (const auto& button : mFrontControls) { button->SetEnabled(front); button->SetSkipDraw(!front); }
     if (mViewButton) mViewButton->SetText(front ? "　工厂" : "　前线");
-    // 前线工具栏压成一行，给第一行僵尸头部留出原版草坪的上沿空间。
-    constexpr std::array<float, 8> toolbarX{20, 114, 208, 322, 436, 530, 748, 906}; // 前线/工厂共用的主工具栏列，逻辑像素
-    for (size_t i = 0; i < toolbarX.size(); ++i)
-        if (auto button = mUIManager.GetButton(i)) button->SetPosition(Vector(toolbarX[i], front ? 8.0f : 52.0f));
-    if (mCommissionsButton) mCommissionsButton->SetPosition(Vector(624, front ? 8.0f : 52.0f));
     mWireSource = -1;
     UpdateUpgradeControls();
+}
+
+/** 仅在本波有核电费用时为开波按钮右侧留出提示位，两种视图共用按钮命中范围。 */
+void WorkshopScene::LayoutWaveToolbar() {
+    struct Slot { float x, width; };
+    constexpr std::array<Slot, 9> normal{{
+        {20, 86}, {114, 86}, {208, 106}, {322, 106}, {436, 86}, {530, 86}, {748, 148}, {906, 174}, {624, 114}
+    }};
+    constexpr std::array<Slot, 9> withFee{{
+        {20, 86}, {114, 86}, {334, 100}, {438, 100}, {542, 76}, {622, 76}, {804, 138}, {946, 134}, {702, 98}
+    }};
+    mDisplayedReactorFee = World().State() == Workshop::Phase::Planning ? World().ReactorStartTotal() : 0;
+    const auto& slots = mDisplayedReactorFee > 0 ? withFee : normal;
+    for (size_t i = 0; i < slots.size(); ++i) {
+        auto button = mUIManager.GetButton(i);
+        button->SetPosition(Vector(slots[i].x, mFrontView ? 8.0f : 52.0f));
+        button->SetSize(Vector(slots[i].width, 35));
+    }
 }
 
 std::shared_ptr<Button> WorkshopScene::GetControlButton(const std::string& action) const {
@@ -478,6 +489,7 @@ std::shared_ptr<Button> WorkshopScene::GetMachineButton(Workshop::Machine type) 
 
 /** 每帧从当前选择、波次和阳光派生按钮，切换视图时也立即撤销旧选择的操作资格。 */
 void WorkshopScene::UpdateUpgradeControls() {
+    LayoutWaveToolbar();
     using M = Workshop::Machine;
     for (auto button : {mPowerSourceButton, mPowerWireButton}) if (button) { button->SetSkipDraw(true); button->SetEnabled(!mFrontView); }
     if (mCatalogButton) mCatalogButton->SetText(TouchControls() ? "建造图册" : "建造图册  [B]");
@@ -562,6 +574,12 @@ void WorkshopScene::SelectBuild(Workshop::Machine type) {
 
 bool WorkshopScene::Act(const std::string& action, int index, const std::string& type, int value) {
     if (mLoadFailed && action != "reset") return false;
+    if (action == "test_block_save" && GameAPP::mAutoTestMode) {
+        // run.log 已由 TestDriver 打开为文件，不能作为目录；复用真实写盘失败路径，原隔离档可继续恢复。
+        const auto& directory = TestDriver::GetInstance().OutDir();
+        mSavePath = FileManager::CombinePath(directory, value ? "run.log/workshop.json" : "workshop.json");
+        return true;
+    }
     if (action == "practice_open") { const int lesson = std::max(0, index); OpenPractice(lesson); return mPracticeDialog && mPracticeDialog->IsActive() && mPractice->Lesson() == lesson; }
     if (action == "practice_close") { ClosePractice(); return true; }
     if (action == "practice_action") return PracticeAction(type, value);
@@ -699,8 +717,13 @@ bool WorkshopScene::SubmitAction(const std::string& action, int index, const std
     const auto machine = index >= 0 && index < Workshop::CellCount ? World().Cells()[index].type : Workshop::Machine::Empty;
     if (action == "start" && World().Energy() < World().ReactorStartTotal()) {
         const int cost = World().ReactorStartTotal(), available = static_cast<int>(World().Energy());
-        ShowError(std::format("本波启动需要 {} 阳光，现有 {}，还差 {}。\n可在核电站配置中关闭部分机组，再次开波。",
-            cost, available, cost - available), "核电站启动资金不足");
+        mErrorDialog = GameMessageBox::Builder(Vector(550, 290)).Title("核电站启动资金不足")
+            .Message(std::format("本波启动需要 {} 阳光，现有 {}，还差 {}。\n可在核电站配置中关闭部分机组，再次开波。", cost, available, cost - available))
+            .Button("知道了", Vector(0, 0), Vector(145, 45), 18, [] {})
+            .Button("查看核电站", Vector(0, 0), Vector(180, 45), 18, [this] {
+                if (auto box = mErrorDialog.lock()) box->Close();
+                LocateScheduledReactors();
+            }).Show();
     } else if (action == "build") ShowError(BuildPreviewReason(index), "无法建造");
     else if (action == "plant") {
         const auto reason = mBoard->WorkshopPlantPlacementReason(mFrontBuildType, index, value);
@@ -751,6 +774,12 @@ void WorkshopScene::HandleGridClick(int index, Vector point) {
     mTracedWire.reset();
     const bool occupied = World().Cells()[index].type != Workshop::Machine::Empty;
     const bool continuous = ContinuousTool();
+    if (mTool == Tool::ChooseReactor) {
+        if (World().Cells()[index].IsScheduledReactor()) {
+            CancelTool(); mSelected = index; OpenMachineConfig(index);
+        }
+        return;
+    }
     if (occupied && (mTool == Tool::Inspect || mTool == Tool::Build)) {
         const Uint64 now = SDL_GetTicks64();
         const auto delta = point - mLastMachineClickPoint;
@@ -1260,8 +1289,11 @@ void WorkshopScene::DrawFactoryMap(Graphics* g) {
         const int index = row * Workshop::MaxColumns + col;
         const float x = col * kCellW, y = row * kCellH;
         if ((row + col) % 2) g->FillRect(x, y, kCellW, kCellH, glm::vec4(40, 55, 24, 18));
-        if (World().FootprintOwner(index) == hover) g->FillRect(x, y, kCellW, kCellH, glm::vec4(255, 242, 153, 65));
+        const int owner = World().FootprintOwner(index);
+        const bool dimmed = mTool == Tool::ChooseReactor && !World().Cells()[owner].IsScheduledReactor();
+        if (!dimmed && owner == hover) g->FillRect(x, y, kCellW, kCellH, glm::vec4(255, 242, 153, 65));
         DrawMachine(g, index, x + 7, y + 3);
+        if (dimmed) g->FillRect(x, y, kCellW, kCellH, glm::vec4(28, 39, 35, 112));
     }
     for (int row = 0; row <= World().FactoryRows(); ++row)
         g->DrawLine(0, row * kCellH, width, row * kCellH, glm::vec4(40, 55, 24, 170));
@@ -1278,6 +1310,19 @@ void WorkshopScene::DrawFactoryMap(Graphics* g) {
         const float x = index % Workshop::MaxColumns * kCellW, y = index / Workshop::MaxColumns * kCellH;
         const float footprint = World().Cells()[index].type == Workshop::Machine::Reactor ? 2 * kCellW : kCellW;
         g->DrawRect(x + 1 / mMapZoom, y + 1 / mMapZoom, footprint - 2 / mMapZoom, kCellH - 2 / mMapZoom, kGold);
+    }
+    if (mTool == Tool::ChooseReactor) {
+        const float pixel = 1 / mMapZoom;
+        for (int i = 0; i < Workshop::CellCount; ++i) {
+            if (!World().Cells()[i].IsScheduledReactor()) continue;
+            const float x = (i % Workshop::MaxColumns) * kCellW, y = (i / Workshop::MaxColumns) * kCellH;
+            g->FillRect(x, y, 2 * kCellW, kCellH, glm::vec4(255, 210, 68, 55));
+            g->DrawRect(x, y, 2 * kCellW, kCellH, kInk);
+            for (int edge = 1; edge <= 3; ++edge) {
+                const float inset = edge * pixel;
+                g->DrawRect(x + inset, y + inset, 2 * kCellW - 2 * inset, kCellH - 2 * inset, kGold);
+            }
+        }
     }
     const int preview = BuildPreviewIndex();
     if (preview >= 0) {
@@ -1319,6 +1364,13 @@ void WorkshopScene::DrawWorkshop(Graphics* g) {
     if (!mResourcesReady) return;
     if (!mFrontView) g->FillRect(0, 0, SCENE_WIDTH, SCENE_HEIGHT, glm::vec4(232, 220, 168, 255));
     g->FillRect(0, 0, 1100, mFrontView ? 44.0f : 124.0f, glm::vec4(232, 220, 168, 245));
+    if (mDisplayedReactorFee > 0) {
+        const float y = mStartButton->GetDrawBounds().y;
+        const int shortfall = mDisplayedReactorFee - static_cast<int>(World().Energy());
+        Text(std::format("核电需 {} 阳光", mDisplayedReactorFee), 208, y + 1, 14);
+        Text(shortfall > 0 ? std::format("还缺 {} 阳光", shortfall) : "已备齐", 208, y + 18, 14,
+            shortfall > 0 ? glm::vec4(152, 49, 26, 255) : kGreen);
+    }
     const float fill = static_cast<float>(World().StoredElectricity() / World().StorageCapacity());
     g->FillRect(780, 44, 300, 4, glm::vec4(89, 84, 64, 255));
     g->FillRect(780, 44, 300 * fill, 4, fill < .1f ? glm::vec4(196, 81, 42, 255) : kGreen);
@@ -1365,6 +1417,7 @@ void WorkshopScene::DrawWorkshop(Graphics* g) {
 
 nlohmann::json WorkshopScene::Inspect() const {
     auto j = World().Inspect(); j["paused"] = mPaused; j["resourcesReady"] = mResourcesReady;
+    j["displayedReactorFee"] = mDisplayedReactorFee;
     j["saveProtected"] = mLoadFailed; j["selected"] = mSelected;
     j["wireListOpen"] = mWireListDialog && mWireListDialog->IsActive();
     j["wireListSize"] = mListedWires.size(); j["wireListPage"] = mWirePage;

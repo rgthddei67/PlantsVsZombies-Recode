@@ -167,6 +167,8 @@ struct Cell {
     bool signal = false;
     bool manual = true;
     bool alternate = false;
+    /** 开波时只有接入总站且获准启动的核电站才收取费用。 */
+    bool IsScheduledReactor() const { return type == Machine::Reactor && manual && powerSource == MainPowerSource; }
     int TotalStock() const { return stock + iceStock + std::accumulate(extraStock.begin(), extraStock.end(), 0); }
     int& Inventory(Ammo type) { return type == Ammo::Pea ? stock : type == Ammo::Ice ? iceStock : extraStock.at(static_cast<int>(type) - 2); }
     int Inventory(Ammo type) const { return type == Ammo::Pea ? stock : type == Ammo::Ice ? iceStock : extraStock.at(static_cast<int>(type) - 2); }

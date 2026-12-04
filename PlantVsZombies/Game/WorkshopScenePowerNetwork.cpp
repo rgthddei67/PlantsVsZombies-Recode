@@ -20,6 +20,28 @@ void WorkshopScene::SelectPowerStation() {
     mNotice = "总站已选：点发电设施、电池或配电箱接线。选中配电箱后可接生产机。";
 }
 
+/** 单台直接进入配置；多台切到全图，让玩家点选本波计费的机组。 */
+void WorkshopScene::LocateScheduledReactors() {
+    SetFrontView(false);
+    CancelTool();
+    const auto& cells = World().Cells();
+    const auto first = std::ranges::find_if(cells, &Workshop::Cell::IsScheduledReactor);
+    if (first == cells.end()) return;
+    if (std::ranges::find_if(first + 1, cells.end(), &Workshop::Cell::IsScheduledReactor) != cells.end()) {
+        FitFactory();
+        mTool = Tool::ChooseReactor;
+        mNotice = "点选高亮的核电站，调整本波启动许可。";
+        return;
+    }
+    mSelected = static_cast<int>(first - cells.begin());
+    const int row = mSelected / Workshop::MaxColumns, col = mSelected % Workshop::MaxColumns;
+    if (!IsCellVisible(row, col) || !IsCellVisible(row, col + 1)) {
+        mMapOffset = Vector(kViewW / 2 - (col + 1) * kCellW * mMapZoom, kViewH / 2 - (row + .5f) * kCellH * mMapZoom);
+        ClampFactoryCamera();
+    }
+    OpenMachineConfig(mSelected);
+}
+
 /** 接好箱后保留来源，允许连续点多台机器；点另一箱切换来源，不创建箱间串联。 */
 void WorkshopScene::HandlePowerClick(int index) {
     const auto type = World().Cells()[index].type;

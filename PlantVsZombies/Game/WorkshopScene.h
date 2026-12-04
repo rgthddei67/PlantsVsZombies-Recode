@@ -35,7 +35,7 @@ private:
     static constexpr float kGridX = 16, kGridY = 168; // 工厂视口起点，逻辑像素；上方保留工具状态条
     static constexpr float kViewW = 780, kViewH = 410; // 工厂视口尺寸，逻辑像素
     static constexpr float kCellW = 64, kCellH = 64; // 工厂世界格尺寸，像素
-    enum class Tool { Inspect, Build, Remove, WireA, WireB, Power };
+    enum class Tool { Inspect, Build, Remove, WireA, WireB, Power, ChooseReactor };
     enum class FrontTool { Inspect, Plant, Remove };
     enum class Pending { None, Back, Reset, Retry };
     std::unique_ptr<Board> mBoard;
@@ -110,6 +110,7 @@ private:
     std::shared_ptr<Button> mFitButton, mZoomInButton, mZoomOutButton, mSidebarConfigButton, mAllQuotasButton;
     std::shared_ptr<GameMessageBox> mCleanupDialog;
     std::shared_ptr<Button> mPauseButton, mStartButton;
+    int mDisplayedReactorFee = 0; // 工厂和前线的开波提示共用，单位为阳光
     std::shared_ptr<Button> mGridButton;
     std::shared_ptr<Button> mPowerSourceButton, mPowerWireButton;
     std::shared_ptr<GameMessageBox> mGridDialog;
@@ -136,6 +137,8 @@ private:
     void DrawGameObjects(Graphics* g) override;
     bool RebuildFrontline(const nlohmann::json& document);
     void CreateControls();
+    void LayoutWaveToolbar();
+    void LocateScheduledReactors();
     std::shared_ptr<Button> MakeButton(const std::string& text, float x, float y, float w,
         std::function<void()> callback, float h = 30, int font = 16);
     void HandleGridClick(int index, Vector point);
