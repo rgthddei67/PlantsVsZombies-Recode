@@ -241,7 +241,7 @@ public:
 	void ConvertToFireball(int torchwoodColumn);
 	/** 工坊机枪发射时一次性应用重装伤害倍率及两目标穿透。 */
 	void EnableWorkshopHeavyPea();
-	void SetDeepFreezeShot(bool enabled) { mDeepFreezeShot = enabled && mBulletType == BulletType::BULLET_WINTERMELON; }
+	void SetDeepFreezeShot(bool enabled);
 	bool IsDeepFreezeShot() const { return mDeepFreezeShot; }
 	bool IsWorkshopHeavyShot() const { return mWorkshopHeavyShot; }
 	bool IsWorkshopFlamedShot() const { return mWorkshopFlamedShot; }

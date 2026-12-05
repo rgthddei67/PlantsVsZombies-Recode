@@ -37,7 +37,7 @@ protected:
 private:
     int mWorkshopUpgradeLevel = 1;
     int mDeepMelonCharge = 0; // 上一颗强化冰瓜之后本株已实际投出的普通冰瓜数
-    void RefreshDeepMelonColor();
+    void RefreshDeepMelonPayload();
     float WorkshopSpeed() const;
 	float mShootTimer = 0.0f;
 	float mShootInterval = 3.0f;

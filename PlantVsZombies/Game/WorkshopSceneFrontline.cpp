@@ -20,8 +20,14 @@ void FrontText(const std::string& text, float x, float y, int size = 15, glm::ve
 Vector PlantCardPosition(size_t index) { return Vector(72 + (index % 5) * 194.0f, 145 + (index / 5) * 190.0f); }
 }
 
+std::string WorkshopScene::PlantPictureKey(PlantType type) {
+    // 弹簧倭瓜在工坊沿用普通倭瓜的实体 ID，但使用自己的图册与图解插画。
+    if (type == PlantType::PLANT_SQUASH) return "IMAGE_SPRINGSQUASH";
+    return GameDataManager::GetInstance().GetPlantTextureKey(type);
+}
+
 void WorkshopScene::DrawPlantPicture(Graphics* g, PlantType type, float x, float y, float w, float h) {
-    const auto* texture = ResourceManager::GetInstance().GetTexture(GameDataManager::GetInstance().GetPlantTextureKey(type), false);
+    const auto* texture = ResourceManager::GetInstance().GetTexture(PlantPictureKey(type), false);
     if (!texture || texture->width <= 0 || texture->height <= 0) return;
     const float scale = std::min(w / texture->width, h / texture->height);
     const float width = texture->width * scale, height = texture->height * scale;

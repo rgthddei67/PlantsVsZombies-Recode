@@ -36,7 +36,7 @@ void MelonPult::SetupPlant()
 	if (!mAnimator) return;
 
 	mAnimator->PlayTrack("anim_idle");
-	RefreshDeepMelonColor();
+	RefreshDeepMelonPayload();
 	mAnimator->SetSpeed(GameRandom::Range(
 		kIdleFramesPerSecondMin / kReanimFramesPerSecond,
 		kIdleFramesPerSecondMax / kReanimFramesPerSecond));
@@ -145,7 +145,7 @@ void MelonPult::FireMelon()
 	if (mPlantType == PlantType::PLANT_DEEPWINTERMELON) {
 		mDeepMelonCharge = (mDeepMelonCharge + 1) % Workshop::DeepMelonCycle;
 		melon->SetDeepFreezeShot(mDeepMelonCharge == 0);
-		RefreshDeepMelonColor();
+		RefreshDeepMelonPayload();
 	}
     mBoard->RecordWorkshopPlantShot(mPlantType);
 	const bool polarGuided = mBoard->IsPolarWindDangerous()
@@ -159,13 +159,12 @@ BulletType MelonPult::GetMelonBulletType() const
 	return BulletType::BULLET_MELON;
 }
 
-/** 篮架颜色区分改造株；下一发已蓄满时单独提亮篮中的冰瓜。 */
-void MelonPult::RefreshDeepMelonColor()
+/** 蓄满时篮中换成与强化弹相同的结晶瓜，离膛时仍由原时间轴隐藏。 */
+void MelonPult::RefreshDeepMelonPayload()
 {
 	if (mPlantType != PlantType::PLANT_DEEPWINTERMELON || !mAnimator) return;
-	mAnimator->SetTrackColor("Cabbagepult_basket", SDL_Color{135, 195, 255, 255});
-	mAnimator->SetTrackColor("Melonpult_mellon", mDeepMelonCharge == Workshop::DeepMelonCycle - 1
-		? SDL_Color{255, 255, 255, 255} : SDL_Color{150, 210, 255, 255});
+	mAnimator->SetTrackImage("Melonpult_mellon", mDeepMelonCharge == Workshop::DeepMelonCycle - 1
+		? ResourceManager::GetInstance().GetTexture("IMAGE_DEEPWINTERMELON_CHARGED", false) : nullptr);
 }
 
 void MelonPult::SaveExtraData(nlohmann::json& j) const
@@ -184,7 +183,7 @@ void MelonPult::LoadExtraData(const nlohmann::json& j)
         if (!charge.is_number_integer() || charge < 0 || charge >= Workshop::DeepMelonCycle)
             throw std::runtime_error("深寒冰瓜蓄积无效");
         mDeepMelonCharge = charge.get<int>();
-        RefreshDeepMelonColor();
+        RefreshDeepMelonPayload();
     }
     if (mBoard && mBoard->IsWorkshop() && j.contains("workshopUpgradeLevel")) {
         const auto& level = j.at("workshopUpgradeLevel");

@@ -371,6 +371,11 @@
     <Image>./resources/image/reanim/SnowAnchorNut_braced_cracked1.png</Image>
     <Image>./resources/image/reanim/SnowAnchorNut_braced_cracked2.png</Image>
     <Image>./resources/image/PlantImage/WinterMelon.png</Image>
+    <Image>./resources/image/PlantImage/DeepWinterMelon.png</Image>
+    <Image>./resources/image/PlantImage/SpringSquash.png</Image>
+    <Image>./resources/image/reanim/SpringSquash_body.png</Image>
+    <Image>./resources/image/reanim/SpringSquash_compressed.png</Image>
+    <Image>./resources/image/reanim/DeepWinterMelon_charged.png</Image>
 
     <Image>./resources/image/ProjectileCactus.png</Image>
     <Image>./resources/image/ProjectilePea.png</Image>
@@ -830,6 +835,7 @@
     <Reanimation name="Marigold">./resources/reanim/Marigold.reanim</Reanimation>
     <Reanimation name="Melonpult">./resources/reanim/Melonpult.reanim</Reanimation>
     <Reanimation name="WinterMelon">./resources/reanim/WinterMelon.reanim</Reanimation>
+    <Reanimation name="DeepWinterMelon">./resources/reanim/DeepWinterMelon.reanim</Reanimation>
     <Reanimation name="CobCannon">./resources/reanim/CobCannon.reanim</Reanimation>
     <Reanimation name="Imitater">./resources/reanim/Imitater.reanim</Reanimation>
 

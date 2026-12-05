@@ -1020,7 +1020,7 @@ B 口触发后清除开启状态
 [WORKSHOP.guide.spring_squash.step3]
 3. 回到原格后自动领取一个维修包，经过 {:g} 秒袭击时间再次上弦。
 [WORKSHOP.guide.spring_squash.tip]
-等包和上弦时倭瓜都会挨咬。让坚果在前面挡一挡，给它争取第二跳。
+等包和上弦时，底座的弹簧压得很矮，倭瓜也会挨咬。弹簧伸开就能再跳。
 [WORKSHOP.guide.spring_squash.example]
 把维修包送到倭瓜所在的路线
 [WORKSHOP.tooltip.spring_squash.wait]
@@ -1035,7 +1035,7 @@ B 口触发后清除开启状态
 [WORKSHOP.guide.deep_wintermelon.step3]
 3. 每第 {} 发都是强化弹。命中时，可冻结的直击和溅射目标会停住 {:g} 秒。
 [WORKSHOP.guide.deep_wintermelon.tip]
-每株独立蓄积；断供、收波和读档都会保留已投出的发数。
+篮里的瓜弹长出冰晶时，下一发就能冻结敌人。每株独立蓄积，断供、收波和读档都保留进度。
 [WORKSHOP.guide.deep_wintermelon.example]
 普通瓜经冷凝机加工成冰瓜弹，再送到改造株所在路线
 [WORKSHOP.tooltip.deep_wintermelon]

@@ -213,6 +213,7 @@ private:
     void RememberTutorials(const std::vector<std::string>& keys);
     void ImportLegacyTutorials();
     void DrawLockedItem(Graphics* g, float centerX, float top, float size);
+    static std::string PlantPictureKey(PlantType type);
     void DrawPlantPicture(Graphics* g, PlantType type, float x, float y, float w, float h);
     void ShowDeath();
     void DrawWorkshop(Graphics* g);

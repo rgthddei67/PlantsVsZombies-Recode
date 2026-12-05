@@ -2,6 +2,7 @@
 
 #include "Game/Board/Board.h"
 #include "Game/Workshop/Workshop.h"
+#include "ResourceManager.h"
 #include "../ShadowComponent.h"
 #include "../Zombie/FootballZombie.h"
 #include "../Zombie/Polevaulter.h"
@@ -57,7 +58,7 @@ void Squash::SetupPlant()
 		shadow->SetScale(Vector(1.3f, 1.3f));
 	}
 	mTargetX = GetPosition().x;
-	if (mBoard && mBoard->IsWorkshop()) SetSpringFace(true);
+	if (mBoard && mBoard->IsWorkshop()) SetSpringBody(true);
 }
 
 void Squash::PlantUpdate()
@@ -100,7 +101,7 @@ void Squash::PlantUpdate()
 				mStateTimer = kReturnDuration;
 				mTargetZombieID = NULL_ZOMBIE_ID;
 				PlayTrack("anim_idle");
-				SetSpringFace(false);
+				SetSpringBody(false);
 			} else Die();
 		}
 		break;
@@ -123,7 +124,7 @@ void Squash::PlantUpdate()
 		if (mStateTimer <= 0.0f) {
 			mState = State::IDLE;
 			mDamageApplied = false;
-			SetSpringFace(true);
+			SetSpringBody(true);
 		}
 		break;
 	}
@@ -390,7 +391,7 @@ void Squash::RestoreStatePosition()
 			|| mState == State::LOOKING || mState == State::PRELAUNCH
 			|| mState == State::WAITING_FOR_KIT || mState == State::REARMING;
 	}
-	if (mBoard && mBoard->IsWorkshop()) SetSpringFace(mState < State::RETURNING);
+	if (mBoard && mBoard->IsWorkshop()) SetSpringBody(mState < State::RETURNING);
 	UpdateShadowOffset();
 }
 
@@ -402,9 +403,11 @@ void Squash::UpdateReturnPosition()
 	SetPosition(start + (home - start) * t - Vector(0, 2.0f * kJumpHeight * t * (1.0f - t)));
 }
 
-void Squash::SetSpringFace(bool ready)
+void Squash::SetSpringBody(bool ready)
 {
-	if (mAnimator) mAnimator->SetTrackColor("anim_face", ready ? SDL_Color{215, 255, 230, 255} : SDL_Color{135, 155, 165, 255});
+	if (!mAnimator) return;
+	const char* key = ready ? "IMAGE_SPRINGSQUASH_BODY" : "IMAGE_SPRINGSQUASH_COMPRESSED";
+	mAnimator->SetTrackImage("Squash_body", ResourceManager::GetInstance().GetTexture(key, false));
 }
 
 void Squash::UpdateRisingPosition()

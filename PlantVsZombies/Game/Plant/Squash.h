@@ -77,7 +77,8 @@ private:
 	void UpdateFallingPosition();
 	/** 弹簧回跳沿落点到原格插值；存档恢复共用同一条弧线。 */
 	void UpdateReturnPosition();
-	void SetSpringFace(bool ready);
+	/** 身体锚点切换舒展与压缩弹簧，保留独立眉眼和原版动作。 */
+	void SetSpringBody(bool ready);
 	/** 让阴影固定在原种植格地面，植物本体独立跳跃。 */
 	void UpdateShadowOffset();
 	/** 返回目标所在列的地面落点 Y。 */

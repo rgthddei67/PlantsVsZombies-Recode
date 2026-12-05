@@ -604,7 +604,7 @@ void Bullet::Draw(Graphics* g)
             mRotationDegrees=mVelocityX>0 ? 180.0f : 0.0f;
         }
 		g->DrawTexture(mTexture, position.x, position.y,
-			drawWidth, drawHeight, mRotationDegrees, mDeepFreezeShot ? glm::vec4(130, 215, 255, 255) : glm::vec4(255));
+			drawWidth, drawHeight, mRotationDegrees);
 	}
 }
 
@@ -1016,6 +1016,15 @@ void Bullet::HitMelonZombie(Zombie* zombie)
 	}
 }
 
+void Bullet::SetDeepFreezeShot(bool enabled)
+{
+	if (mBulletType != BulletType::BULLET_WINTERMELON || mDeepFreezeShot == enabled) return;
+	mDeepFreezeShot = enabled;
+	// 发射与读档只换弹面，保留弹道、旋转相位和随机序列。
+	mTexture = ResourceManager::GetInstance().GetTexture(enabled ? "IMAGE_DEEPWINTERMELON_CHARGED"
+		: ResourceKeys::Textures::IMAGE_REANIM_WINTERMELON_PROJECTILE, false);
+}
+
 void Bullet::ConfigurePresentation()
 {
 	mTexture = nullptr;
@@ -1125,7 +1134,7 @@ void Bullet::ConfigurePresentation()
 		break;
 	case BulletType::BULLET_WINTERMELON:
 		mTexture = resources.GetTexture(
-			ResourceKeys::Textures::IMAGE_REANIM_WINTERMELON_PROJECTILE);
+			mDeepFreezeShot ? "IMAGE_DEEPWINTERMELON_CHARGED" : ResourceKeys::Textures::IMAGE_REANIM_WINTERMELON_PROJECTILE);
 		mScale = 1.0f;
 		mRotationDegrees = kMelonInitialRotation;
 		mRotationSpeedDegrees = GameRandom::Range(

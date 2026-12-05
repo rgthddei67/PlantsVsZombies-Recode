@@ -177,13 +177,17 @@ void WorkshopScene::OnEnter() {
     for (const auto& definition : Workshop::Plants) {
         const auto& data = GameDataManager::GetInstance();
         mResourcesReady = resources.HasReanimation(data.PlantTypeToAnimName(definition.type))
-            && resources.GetTexture(data.GetPlantTextureKey(definition.type), false) && mResourcesReady;
+            && resources.GetTexture(PlantPictureKey(definition.type), false) && mResourcesReady;
     }
     mResourcesReady = resources.GetTexture(GameDataManager::GetInstance().GetPlantTextureKey(PlantType::PLANT_COBCANNON), false) && mResourcesReady;
     for (const char* key : {"IMAGE_PUFFSHROOM_PUFF1", "IMAGE_REANIM_MELONPULT_MELON", "IMAGE_REANIM_WINTERMELON_PROJECTILE", "IMAGE_ZOMBIE_HEAD_GROSSOUT"})
         mResourcesReady = resources.GetTexture(key, false) && mResourcesReady;
+    for (const char* key : {"IMAGE_SPRINGSQUASH_BODY", "IMAGE_SPRINGSQUASH_COMPRESSED", "IMAGE_DEEPWINTERMELON_CHARGED",
+        "IMAGE_REANIM_DEEPWINTERMELON_HEAD", "IMAGE_REANIM_DEEPWINTERMELON_BASKET", "IMAGE_REANIM_DEEPWINTERMELON_BASKET_OVERLAY",
+        "IMAGE_REANIM_DEEPWINTERMELON_BLINK1", "IMAGE_REANIM_DEEPWINTERMELON_BLINK2", "IMAGE_REANIM_DEEPWINTERMELON_EYEBROW"})
+        mResourcesReady = resources.GetTexture(key, false) && mResourcesReady;
     if (!mResourcesReady) {
-        mLoadFailed = true; mLoadError = "工坊必需的原版资源未加载，请检查资源注册。";
+        mLoadFailed = true; mLoadError = "工坊必需的资源未加载，请检查资源注册。";
     }
     Scene::OnEnter();
     CreateControls();
@@ -1580,9 +1584,17 @@ nlohmann::json WorkshopScene::Inspect() const {
                 nlohmann::json extra; p->SaveExtraData(extra);
                 plant["reservedShots"] = extra.value("workshopReservedShots", 0);
             }
-            if (const auto* squash = dynamic_cast<const Squash*>(p)) plant["springState"] = squash->GetSquashStateName();
-            if (p->mPlantType == PlantType::PLANT_DEEPWINTERMELON)
+            if (const auto* squash = dynamic_cast<const Squash*>(p)) {
+                plant["springState"] = squash->GetSquashStateName();
+                const auto* body = p->GetAnimatorInternal()->GetTrackImageOverride("Squash_body");
+                plant["springExtended"] = body && body == ResourceManager::GetInstance().GetTexture("IMAGE_SPRINGSQUASH_BODY", false);
+                plant["springCompressed"] = body && body == ResourceManager::GetInstance().GetTexture("IMAGE_SPRINGSQUASH_COMPRESSED", false);
+            }
+            if (p->mPlantType == PlantType::PLANT_DEEPWINTERMELON) {
                 plant["deepMelonCharge"] = static_cast<const MelonPult*>(p)->GetDeepMelonCharge();
+                const auto* payload = p->GetAnimatorInternal()->GetTrackImageOverride("Melonpult_mellon");
+                plant["crystalPayload"] = payload && payload == ResourceManager::GetInstance().GetTexture("IMAGE_DEEPWINTERMELON_CHARGED", false);
+            }
             if (p->mPlantType == PlantType::PLANT_THREEPEATER || p->mPlantType == PlantType::PLANT_MAGNETSHROOM || p->mPlantType == PlantType::PLANT_MENDINGCOTTON) {
                 nlohmann::json extra; p->SaveExtraData(extra); plant["extra"] = std::move(extra);
             }

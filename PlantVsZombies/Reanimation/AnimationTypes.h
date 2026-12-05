@@ -165,6 +165,7 @@ enum class AnimationType
 	ANIM_ICE_WALL_ENGINEER_ZOMBIE, // 独立施工服装与路障骨架
 	ANIM_AURORA_PRIEST_ZOMBIE, // 独立祭司服装与普通骨架
 	ANIM_POLAR_CLOCKMAKER_ZOMBIE, // 独立钟匠服装与普通骨架
+	ANIM_DEEPWINTERMELON, // 工坊深寒冰瓜的晶冠外观，保留经典冰瓜的时间轴
 };
 
 #endif
