@@ -86,7 +86,7 @@ inline constexpr int MaxAssaultSpawns = 315; // 原105只波次上限乘最大�
 inline constexpr float PressureGrowerRate = 3, PressureGrowerPower = 2; // 相同等级的产能与耗电倍率
 inline constexpr int HeavyGatlingCost = 600, BlazeTorchCost = 350; // 蓝图解锁后改造/种植费用，阳光
 inline constexpr int HeavyGatlingVolley = 4; // 每轮预留普通弹数与实际发射数
-inline constexpr int HeavyGatlingDamageMultiplier = 2, BlazeTorchDamageMultiplier = 3; // 相对于普通豌豆/经过树桩前弹丸的伤害倍率
+inline constexpr int HeavyGatlingDamageMultiplier = 3, BlazeTorchDamageMultiplier = 3; // 相对于普通豌豆/经过树桩前弹丸的伤害倍率
 inline constexpr int HeavyThreepeaterVolley = 3, HeavyThreepeaterDamageMultiplier = 2; // 三线整轮预留弹数、每颗普通豌豆的伤害倍率
 inline constexpr float RapidMagnetRecharge = 5; // 强磁菇成功吸取后的冷却，游戏秒
 inline constexpr float EmergencyCottonInterval = 2; // 急救棉花两次治疗之间的冷却，游戏秒

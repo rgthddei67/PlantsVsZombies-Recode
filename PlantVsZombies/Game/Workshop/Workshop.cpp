@@ -9,7 +9,7 @@
 
 namespace Workshop {
 namespace {
-constexpr int kFrontlineBoardColumns = 9; // 阵风可将植物吹出六列种植区，读档统计覆盖整行棋盘
+constexpr int kFrontlineBoardColumns = 9; // 兼容旧档中曾被阵风吹出六列种植区的植物
 constexpr float kInitialEnergy = 600.0f; // 新基地启动能源，足以建立五行基础供弹与补充集光器
 constexpr std::array<Definition, static_cast<size_t>(Machine::Count)> kDefinitions{{
     {"empty", "拆除", 0, 0, 0},

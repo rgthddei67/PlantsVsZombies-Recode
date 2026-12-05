@@ -990,7 +990,7 @@ B 清除开启状态
 每2秒恢复180血 · 每次消耗1维修包
 
 [WORKSHOP.plant.heavy_gatling.role]
-四连发 · 双倍伤害 · 一次穿透
+四连发 · 三倍伤害 · 一次穿透
 
 [WORKSHOP.plant.heavy_threepeater.role]
 三路双倍伤害 · 每轮耗3颗普通弹
@@ -1237,7 +1237,7 @@ A未接不触发；准备与暂停冻结计时，读档保留已等待时间。
 [WORKSHOP.guide.heavy_gatling.step2]
 2. 一轮先扣4颗普通弹；不足时整轮等待。
 [WORKSHOP.guide.heavy_gatling.step3]
-3. 每发双倍伤害，穿透的第二名敌人承受半伤。
+3. 每发三倍伤害，穿透的第二名敌人承受半伤。
 [WORKSHOP.guide.heavy_gatling.tip]
 首株改造免费，之后{}阳光；继承等级与血量比例，可继续升级。
 

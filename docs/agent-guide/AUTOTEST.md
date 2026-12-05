@@ -38,7 +38,7 @@
 
 `smoke_workshop_reactor` 与 `verify_workshop_reactor.py` 覆盖双管供水、抢修跨波、检修后的启动保护与停机冷却、断电井泵提示、B 口锁档，以及旧基地补提示后重载不重复。工坊 CTest 另从满水冷机自然运行到事故，检查 v12 的震停迁移、拆除残骸后读档与计时到期、冷却后重新收费发电。
 
-`smoke_workshop_electricity` 覆盖购电按钮、波中禁购、发电出力、错误预报、台风资格、阵风位移与旧版存档迁移。同一专项从工厂与前线检查开波费用，经资金不足弹窗定位单台或多台机组，并验证取消许可后按余额开波。运行 `python autotest/verify_workshop_electricity.py` 比较波中、留敌准备期和核电运行期间的完整存读档快照。另用 `smoke_workshop_wire_trace` 实际点击密集支路的第二页及同一来源的 B 口，核对可见线路数、截图和追踪前后的基地快照。
+`smoke_workshop_electricity` 覆盖购电按钮、波中禁购、发电出力、错误预报、台风资格、双向阵风中阵型固定与旧版存档迁移。同一专项从工厂与前线检查开波费用，经资金不足弹窗定位单台或多台机组，并验证取消许可后按余额开波。运行 `python autotest/verify_workshop_electricity.py` 比较波中、留敌准备期和核电运行期间的完整存读档快照。另用 `smoke_workshop_wire_trace` 实际点击密集支路的第二页及同一来源的 B 口，核对可见线路数、截图和追踪前后的基地快照。
 
 `verify_workshop_challenges.py --generate` 生成挑战与词条专项，运行可见脚本后以同文件校验原生倍率、快照、限制和奖励；纯逻辑 `WorkshopCommissionTests.cpp` 检查随机分布及旧任务承诺。详情按钮使用 `commission_details_N`，奖池入口使用 `commission_traits`，避免依赖弹窗按钮序号。
 

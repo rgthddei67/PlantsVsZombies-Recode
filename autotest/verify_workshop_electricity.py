@@ -10,6 +10,10 @@ def read(name):
     return json.loads((out / (name + ".json")).read_text(encoding="utf-8"))
 
 
+def plant_cells(snapshot):
+    return {p["id"]: (p["row"], p["column"]) for p in snapshot["battle"]["plants"]}
+
+
 assert read("status")["status"] == "passed"
 for original, restored in (("tail", "tail_loaded"), ("carry", "carry_waited"),
                            ("carry", "carry_loaded"), ("active", "active_loaded"), ("wind_spread", "wind_loaded")):
@@ -35,8 +39,16 @@ assert active["checkpoint"] == before["state"], "startup payment changed the ret
 assert active["state"]["generatedKwh"] > 0 and active["state"]["spilledKwh"] > 0
 assert 180 - 4 < before["state"]["energy"] - active["state"]["energy"] <= 180
 assert "晴" in read("forecast")["workshop"]["weatherText"]
-assert all(p["column"] == 2 for p in before["battle"]["plants"])
-assert all(p["column"] == 0 for p in active["battle"]["plants"]), "super typhoon must move each starter two cells"
+assert set(plant_cells(before).values()) == {(row, 2) for row in range(5)}
+assert active["battle"]["typhoonGustActive"] and active["battle"]["activeGustPlantMoved"]
+assert plant_cells(active) == plant_cells(before), "houseward gust changed the starter formation"
+legacy_formation = plant_cells(read("legacy_formation"))
+pending = read("pending_gust")["battle"]
+assert pending["typhoonGustActive"] and not pending["activeGustPlantMoved"] and pending["activeGustPlantMoveTimer"] > 0
+assert pending["activeGustDirection"] != active["battle"]["activeGustDirection"]
+assert read("wind_spread")["battle"]["activeGustPlantMoved"], "restored gust did not reach the plant movement step"
+assert {col for row, col in legacy_formation.values() if row == 0} == {0, 1, 2, 3, 4, 5, 7}
+assert plant_cells(read("wind_loaded")) == legacy_formation, "frontward gust or reload changed the legacy formation"
 assert all((out / name).stat().st_size > 1000 for name in
            ("facilities.png", "meter.png", "before_purchase.png", "generating.png", "typhoon.png"))
-print(f"Verified 5 exact save round trips, {len(enemies)} carried enemies, metered purchases, one nuclear fee and a two-cell gust")
+print(f"Verified 5 exact save round trips, {len(enemies)} carried enemies, metered purchases, one nuclear fee and fixed formations in both gust directions")

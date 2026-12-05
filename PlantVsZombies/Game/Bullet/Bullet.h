@@ -238,7 +238,7 @@ public:
 	}
 	/** 普通/毒豆穿过火炬树桩后分别变为普通火豆或紫焰毒火豆。 */
 	void ConvertToFireball(int torchwoodColumn);
-	/** 工坊机枪发射时一次性配置双倍伤害及两目标穿透，普通冒险不可调用。 */
+	/** 工坊机枪发射时一次性应用重装伤害倍率及两目标穿透。 */
 	void EnableWorkshopHeavyPea();
 	bool IsWorkshopHeavyShot() const { return mWorkshopHeavyShot; }
 	bool IsWorkshopFlamedShot() const { return mWorkshopFlamedShot; }

@@ -1929,7 +1929,8 @@ void Board::TriggerTyphoonPlantMove(TyphoonStrength strength, WindDirection dire
 	mLastTyphoonMovedPlants = 0;
 	mLastTyphoonLostPlants = 0;
 	mLastTyphoonBlockedPlantSteps = 0;
-	if (!HasTyphoon() || !IsHeavyRainIntensity(mRainIntensity)
+	// 工坊前线固定布阵；自然阵风和读档续播的阵风都只跳过植物受力。
+	if (IsWorkshop() || !HasTyphoon() || !IsHeavyRainIntensity(mRainIntensity)
 		|| direction == WindDirection::NONE) return;
 
 	const int columnDelta = direction == WindDirection::TOWARD_FRONT ? 1 : -1;

@@ -56,7 +56,7 @@ def generate():
 
     wait(90)
     op("click", target="main_menu_workshop", hold_frames=6, trace=True)
-    wait()
+    op("wait_value", path="scene", equals="WorkshopScene", timeout=5)
     check("resourcesReady", True)
     snap("starter")
     load("starter", [("/state/completedWaves", 14), ("/state/energy", 3000), ("/guideSeenWave", 14),
@@ -79,6 +79,7 @@ def generate():
     click("commission_close")
     act("start")
     op("wait_seconds", value=8)
+    act("pause")  # Isolate the two claim payments from ongoing production income.
     click("commissions")
     check("commissions.active.0.status", 2)
     check("commissions.active.1.status", 2)
@@ -89,7 +90,6 @@ def generate():
     act("commission_claim", 0, expectedSuccess=False)
     dump("claimed")
     click("commission_close")
-    act("pause")
     snap("earned")
     load("earned", old_business_offer(4) + old_business_offer(5) + [("/state/commissions/offers/4/blueprint", 0), ("/state/commissions/offers/4/goal", 0),
         ("/state/commissions/offers/4/target", 1), ("/state/commissions/offers/5/blueprint", 1),
@@ -178,7 +178,7 @@ def generate():
             check("lanes.0.ammo", 3)
             snap("short_ammo")
             load("short_ammo", [("/state/lanes/0/ammo", 4)])
-        op("wait_seconds", value=0.6)
+        op("wait_value", path="workshop.fired", equals=1, timeout=5)
         act("pause")
         dump(tag + "_mid")
         snap(tag + "_mid_saved")
@@ -234,7 +234,7 @@ def verify():
     assert state("blueprints")["commissions"]["blueprints"] == [True, True, False, False, False, False]
     assert state("all_rewards")["commissions"]["blueprints"] == [True, True, True, False, False, False]
     assert read("reward_roundtrip")["state"]["commissions"] == state("restored_rewards")["commissions"]
-    for tag, damage in (("plain", 40), ("flame", 120)):
+    for tag, damage in (("plain", 60), ("flame", 180)):
         before, after = state(tag + "_mid"), state(tag + "_mid_restored")
         reserved = before["nativePlantsByCell"]["0_2"]["reservedShots"]
         assert 0 < reserved <= 4, (tag, reserved)
