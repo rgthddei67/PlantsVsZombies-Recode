@@ -18,6 +18,7 @@ int PlantTopic(PlantType type) {
     return 0;
 }
 std::string TopicName(int topic) {
+    if (topic == Workshop::ReactorServiceGuide) return "核电抢修与换波";
     if (topic == Workshop::PowerGuide) return "电力与手动调度";
     if (topic == Workshop::DispatchGuide) return "电路自动调度";
     if (topic == Workshop::FocusGuide) return "主攻路线预告";
@@ -57,6 +58,28 @@ void Gate(Lesson& lesson, M gate, M first, M second) {
 }
 Lesson Explain(int topic, bool circuits) {
     Lesson lesson;
+    if (topic == Topic(M::WellPump)) {
+        lesson.purpose = "井泵从庭院地下取水。管路越多，共用一口井的流量越紧。";
+        lesson.steps = {"1. 建一口井，用配电箱给井泵供电。", "2. 双击核电站选水源，再点管口铺设软管。", "3. 满供电时，一根管可维持常规档，两根可支撑超载。"};
+        lesson.tip = "多台机组共用井泵时要分水。水量开始下降时，检查井泵供电和其他支路。";
+        lesson.example = "配电箱给井泵送电，井泵经软管给机组供水。";
+        Chain(lesson, {Topic(M::PowerBox), topic, Topic(M::Reactor)});
+        lesson.edges[0].label = "接电"; lesson.edges[1].label = "软管"; return lesson;
+    }
+    if (topic == Topic(M::Reactor)) {
+        lesson.purpose = "机组横占两格。接入总站，准备期许可开机，每波花180阳光。";
+        lesson.steps = {"1. 双击机组接水。常规96 kW，超载可升至160 kW。", "2. 留意水位和温度。持续超载更易脱管，缺水会过热。", "3. 一根好管可维持常规档；危险时急停，本波退出发电。"};
+        lesson.tip = "高温信号可接 B 口自动降档。过热炸毁机组会震停周边加工设备，准备期可检修机体。";
+        lesson.example = "收波时的水量和温度原值带入下一波。详见「核电抢修与换波」。";
+        Chain(lesson, {Topic(M::WellPump), topic}); lesson.edges[0].label = "冷却水"; return lesson;
+    }
+    if (topic == Workshop::ReactorServiceGuide) {
+        lesson.purpose = "战中争时间，准备期省抢修包。备件全基地共用。";
+        lesson.steps = {"1. 战中点坏管抢修，耗1个核电包。开关接 A 可自动抢修。", "2. 收波后点脱落接头免费接回，也可留到下波。", "3. 准备期水量、机组温度停在原值，开波后才继续变化。"};
+        lesson.tip = "新基地获赠4包，跨波保留。后续从标有核电包的戴夫委托领取。";
+        lesson.example = "例如收波时水量38%、温度76°C，免费接好水管，下波仍从38%、76°C起步。";
+        Chain(lesson, {Topic(M::Switch), Topic(M::Reactor)}, true); lesson.edges[0].label = "A 抢修许可"; return lesson;
+    }
     if (topic == Workshop::CommissionGuide) {
         lesson.purpose = "经营限时冲刺，或主动强化下一波，赢取蓝图与稀有词条。";
         lesson.steps = {"1. 每守住5波刷新；先点详情看清挑战、奖励与概率。", "2. 最多接2项，其中1条战斗；开波后强化不能撤销。", "3. 困难任务随机出现，可出传奇1%；完成后手动领奖。"};
@@ -514,6 +537,7 @@ void WorkshopScene::DrawGuide(Graphics* g) {
     Label(mGuideUnlockWave >= 0 ? "这次解锁" : "已解锁目录", 88, 101, 17, kGreen);
     const int topic = mGuideTopics[mGuidePage]; const auto lesson = Explain(topic, World().Unlocked(M::Switch));
     auto picture = [this, g](int id, float x, float y, float size) {
+        if (id == Workshop::ReactorServiceGuide) id = Topic(M::Reactor);
         if (id == Workshop::CommissionGuide) {
             DrawMachineImage(g, M::Store, x, y, size / 50.0f); return;
         }

@@ -15,6 +15,7 @@ const glm::vec4 kCatalogRed{150, 53, 37, 255}; // 锁定及阳光不足提示颜
 
 int Category(Workshop::Machine type) {
     using M = Workshop::Machine;
+    if (type == M::WellPump) return 0;
     if (Workshop::IsPowerFacility(type) || type == M::Solar || type == M::Grower || type == M::PressureGrower || type == M::Cooler || type == M::SporeGrower || type == M::MelonGrower || type == M::Recycler || type == M::RepairAssembler) return 0;
     return Workshop::IsLogic(type) ? 2 : 1;
 }
@@ -35,7 +36,8 @@ std::array<std::string, 2> Summary(Workshop::Machine type, int completedWaves) {
     case M::Battery: return {"总站储电 +1.50 kWh", "购电与自发余电均可跨波保留"};
     case M::Photovoltaic: return {"晴天24 kW，大雨4 kW", "用电缆接总站"};
     case M::Windmill: return {"晴天6 kW，台风30～48 kW", "用电缆接总站"};
-    case M::Reactor: return {"横占两格 · 稳定96 kW", "准备期许可，每波每台180阳光"};
+    case M::Reactor: return {"常规96 / 超载160 kW", "双击看功率、水量和温度"};
+    case M::WellPump: return {"地下水 · 两路软管共享流量", "配电箱供电，核电站配置中铺管"};
     case M::Solar: return {"前6台全速，其余25%", std::format("本波额定 {:g} 阳光/s", Workshop::SolarCollectorRate(1, completedWaves))};
     case M::PressureGrower: return {"三倍产能 · 两倍耗电", "委托蓝图 · 每颗耗1阳光"};
     case M::Grower: return {std::format("{:g} 阳光 → 1 普通弹", Workshop::GrowEnergy), std::format("每 {:.1f} 秒生产一颗", Workshop::GrowPeriod)};

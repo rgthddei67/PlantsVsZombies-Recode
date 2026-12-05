@@ -1,4 +1,5 @@
 #include "WorkshopCommissions.h"
+#include "Workshop.h"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
@@ -32,7 +33,7 @@ float Seconds(const nlohmann::json& j, const char* key, float maximum) {
 nlohmann::json SaveCommission(const Commission& c) {
     return {{"id", c.id}, {"goal", static_cast<int>(c.goal)}, {"status", static_cast<int>(c.status)},
         {"difficulty", c.difficulty}, {"target", c.target}, {"progress", c.progress},
-        {"sunReward", c.sunReward}, {"remaining", c.remaining}, {"blueprint", static_cast<int>(c.blueprint)},
+        {"sunReward", c.sunReward}, {"reactorKits", c.reactorKits}, {"remaining", c.remaining}, {"blueprint", static_cast<int>(c.blueprint)},
         {"challenge", static_cast<int>(c.challenge)}, {"targetWave", c.targetWave}, {"timeLimit", c.timeLimit},
         {"trait", static_cast<int>(c.trait)}, {"legacy", c.legacy}};
 }
@@ -45,6 +46,8 @@ Commission ReadCommission(const nlohmann::json& j, int waves) {
     c.difficulty = Integer(j, "difficulty", 0, 2);
     c.target = Integer(j, "target", 1, 1000000); c.progress = Integer(j, "progress", 0, c.target);
     c.sunReward = Integer(j, "sunReward", 0, 1000000);
+    c.reactorKits = j.contains("reactorKits") ? Integer(j, "reactorKits", 0, 2) : 0;
+    Require(!c.reactorKits || (c.reactorKits == 2 && c.difficulty == 1 && c.goal <= CommissionGoal::Recycle), "核电委托奖励错误");
     c.timeLimit = Seconds(j, "timeLimit", 720);
     c.remaining = Seconds(j, "remaining", c.timeLimit);
     c.challenge = static_cast<Challenge>(Integer(j, "challenge", 0, static_cast<int>(Challenge::Count) - 1));
@@ -124,6 +127,7 @@ void Commissions::Refresh(int waves) {
             c.target = kTargets[static_cast<int>(c.goal)][c.difficulty];
             c.target += c.target * stage / 2;
             c.sunReward = kSunRewards[c.difficulty] * (stage + 1);
+            if (i == 2 && waves >= ReactorUnlockWave) c.reactorKits = 2;
             c.remaining = c.timeLimit = CommissionDeadlines[c.difficulty];
         }
         if (Random() % 100 < static_cast<unsigned>(BlueprintChances[c.difficulty]) && !candidates.empty()) {
@@ -268,7 +272,7 @@ void Commissions::Load(const nlohmann::json& j, int waves) {
         Require(c.id < candidate.mNextId && ids.insert(c.id).second && c.status != CommissionStatus::Offered && c.status != CommissionStatus::Taken, "已接委托身份或状态错误");
         for (const auto& offer : candidate.mOffers) if (offer.id == c.id)
             Require(offer.status == CommissionStatus::Taken && offer.goal == c.goal && offer.target == c.target && offer.difficulty == c.difficulty
-                && offer.blueprint == c.blueprint && offer.sunReward == c.sunReward && offer.timeLimit == c.timeLimit
+                && offer.blueprint == c.blueprint && offer.sunReward == c.sunReward && offer.reactorKits == c.reactorKits && offer.timeLimit == c.timeLimit
                 && offer.challenge == c.challenge && offer.legacy == c.legacy, "已接委托与任务板不一致");
         if (c.IsBattle() && c.status != CommissionStatus::Expired)
             for (const auto& previous : candidate.mActive) Require(!previous.IsBattle() || previous.status == CommissionStatus::Expired, "同时只能接一条战斗委托");

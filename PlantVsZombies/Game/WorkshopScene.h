@@ -106,6 +106,7 @@ private:
     std::shared_ptr<GameMessageBox> mMachineConfig;
     std::unordered_map<std::string, std::shared_ptr<Button>> mConfigControls;
     int mConfigMachine = -1;
+    int mConfigPump = -1; // 当前配置页预选的水源，确认铺管才扣阳光
     std::string mConfigNotice;
     std::shared_ptr<Button> mFitButton, mZoomInButton, mZoomOutButton, mSidebarConfigButton, mAllQuotasButton;
     std::shared_ptr<GameMessageBox> mCleanupDialog;

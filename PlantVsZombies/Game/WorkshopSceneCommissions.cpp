@@ -20,7 +20,8 @@ std::string TaskName(const Workshop::Commission& c) {
         + (c.IsBattle() ? Workshop::DescribeChallenge(c.challenge).name : Workshop::CommissionGoalName(c.goal));
 }
 std::string TaskReward(const Workshop::Commission& c) {
-    return std::format("{}阳光", c.sunReward) + (c.blueprint == Workshop::Blueprint::Count ? "" : std::string("＋") + Workshop::BlueprintName(c.blueprint) + "蓝图");
+    return std::format("{}阳光", c.sunReward) + (c.reactorKits ? std::format("＋{}核电包", c.reactorKits) : "")
+        + (c.blueprint == Workshop::Blueprint::Count ? "" : std::string("＋") + Workshop::BlueprintName(c.blueprint) + "蓝图");
 }
 // 左侧已接条目只保留冻结的挑战，目标波由右栏的正式任务持有。
 std::string BattleSummary(const Workshop::World& world, const Workshop::Commission& commission) {

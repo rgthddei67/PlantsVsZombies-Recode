@@ -7,6 +7,7 @@ namespace Workshop {
 inline constexpr int PlantGuideBase = 100; // 图解页的植物编号起点；仅用于 UI，不写入经营存档
 inline constexpr int PowerGuide = 40, DispatchGuide = 41, FocusGuide = 42; // 电网、调度、主攻预告图解页
 inline constexpr int CommissionGuide = 43; // 戴夫委托与随机蓝图奖励图解页
+inline constexpr int ReactorServiceGuide = 44; // 核电现场抢修和准备期交接图解页
 
 /** 玩家级提示记录使用稳定资源名，不依赖目录排序或机器/植物枚举值。 */
 inline std::string GuideKey(int topic) {
@@ -15,6 +16,7 @@ inline std::string GuideKey(int topic) {
     if (topic == DispatchGuide) return "dispatch";
     if (topic == FocusGuide) return "focus";
     if (topic == CommissionGuide) return "commissions";
+    if (topic == ReactorServiceGuide) return "reactor_service";
     if (topic > 0 && topic < static_cast<int>(Machine::Count)) return std::string("machine:") + Describe(static_cast<Machine>(topic)).key;
     if (topic >= PlantGuideBase && topic < PlantGuideBase + static_cast<int>(Plants.size())) return std::string("plant:") + Plants[topic - PlantGuideBase].key;
     return {};
@@ -29,7 +31,7 @@ inline std::vector<std::string> ReadTutorialHistory(const nlohmann::json& docume
         if (!entry.is_string()) continue;
         const auto key = entry.get<std::string>();
         bool known = key == "practice:intro";
-        for (int topic : {0, PowerGuide, DispatchGuide, FocusGuide, CommissionGuide}) known |= key == GuideKey(topic);
+        for (int topic : {0, PowerGuide, DispatchGuide, FocusGuide, CommissionGuide, ReactorServiceGuide}) known |= key == GuideKey(topic);
         for (int topic = 1; topic < static_cast<int>(Machine::Count); ++topic) known |= key == GuideKey(topic);
         for (int topic = PlantGuideBase; topic < PlantGuideBase + static_cast<int>(Plants.size()); ++topic) known |= key == GuideKey(topic);
         if (known) result.push_back(key);
@@ -43,6 +45,7 @@ inline int GuideUnlockWave(int topic) {
     if (topic == 0) return 0;
     if (topic == PowerGuide) return 0;
     if (topic == CommissionGuide) return 1;
+    if (topic == ReactorServiceGuide) return ReactorUnlockWave;
     if (topic == DispatchGuide) return std::max(Describe(Machine::StockSensor).unlockWave, Describe(Machine::Not).unlockWave);
     if (topic == FocusGuide) return Describe(Machine::EnemySensor).unlockWave;
     if (topic > 0 && topic < static_cast<int>(Machine::Count)) return Describe(static_cast<Machine>(topic)).unlockWave;
@@ -60,6 +63,7 @@ inline std::vector<int> GuideTopics(int completedWaves, int afterWave = -1) {
     add(0);
     add(PowerGuide); add(DispatchGuide); add(FocusGuide); add(CommissionGuide);
     for (int i = 1; i < static_cast<int>(Machine::Count); ++i) add(i);
+    add(ReactorServiceGuide);
     for (int i = 0; i < static_cast<int>(Plants.size()); ++i) add(PlantGuideBase + i);
     std::stable_sort(topics.begin(), topics.end(), [](int a, int b) { return GuideUnlockWave(a) < GuideUnlockWave(b); });
     return topics;

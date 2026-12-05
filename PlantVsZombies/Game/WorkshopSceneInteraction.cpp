@@ -133,7 +133,7 @@ void WorkshopScene::UpdateFactoryInput() {
 std::string WorkshopScene::WireHint(int index) const {
     if (index < 0 || World().Cells()[index].type == Workshop::Machine::Empty) return "请选择一台机器，空地不能接线";
     if (mWireSource < 0) {
-        if (mTool == Tool::WireB && !Workshop::IsLogic(World().Cells()[index].type)) return "B 口来源需要逻辑信号";
+        if (mTool == Tool::WireB && !Workshop::HasSignalOutput(World().Cells()[index].type)) return "B 口来源需要逻辑信号";
         return "点击设为来源，再点目标机器";
     }
     const int port = mTool == Tool::WireB ? 1 : 0;
@@ -144,8 +144,6 @@ std::string WorkshopScene::WireHint(int index) const {
     const auto type = World().Cells()[index].type;
     if (!Workshop::HasSignalInput(type, port)) return "此设备没有该信号口；生产机需从配电箱接电";
     if (port == 1 && type == Workshop::Machine::Cooler && World().CompletedWaves() < 8) return "守住第 8 波开放冷凝配方选择口";
-    if (port == 1 && type != Workshop::Machine::And && type != Workshop::Machine::Or && type != Workshop::Machine::Latch && type != Workshop::Machine::Counter && !Workshop::HasSelectionInput(type))
-        return "此机器没有 B 口，请换目标";
     return "检查来源类型：机器可接库存器或物料计数器 A 口；其他端口需要逻辑信号";
 }
 

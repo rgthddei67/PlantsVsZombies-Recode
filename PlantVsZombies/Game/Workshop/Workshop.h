@@ -44,7 +44,7 @@ inline constexpr std::array<int, 3> UpgradeWaves{0, 2, 5}; // 达到对应等级
 enum class Machine { Empty, Solar, Grower, Belt, Splitter, Store, Feeder,
     Switch, EnemySensor, StockSensor, And, Or, Not, Timer, Latch, Cooler,
     SporeGrower, MelonGrower, SalvagePort, Recycler, Counter, Cannon, PowerBox, RepairAssembler, PressureGrower,
-    DelayRelay, Pulse, StockRegulator, Battery, Photovoltaic, Windmill, Reactor, Count };
+    DelayRelay, Pulse, StockRegulator, Battery, Photovoltaic, Windmill, Reactor, WellPump, Count };
 // 弹药与维修包进入前线弹仓，残骸只参与工厂物流；本版存档单独校验。
 enum class Ammo { Pea, Ice, Spore, Melon, IceMelon, RepairKit, Scrap, Count };
 inline constexpr int AmmoCount = static_cast<int>(Ammo::Scrap);
@@ -61,12 +61,25 @@ inline constexpr float RepairKitEnergy = 10; // 每份维修包加工消耗的�
 inline constexpr std::array<float, 3> RepairKitPeriods{4, 3.2f, 2.5f}; // 维修机各级生产周期，游戏秒/包
 inline constexpr int MainPowerSource = -2; // 固定总站身份，不占工厂格；-1 表示未接电
 inline constexpr int StarterPowerBox = 2 * MaxColumns; // 开局配电箱格位，位于两台集光器下方
-inline constexpr int SaveVersion = 11; // v11 新增蓄电、自发电与携敌收波；同时迁移开波检查点
+inline constexpr int SaveVersion = 12; // v12 保存核电热工、水路、随机序列与基地抢修库存
 inline constexpr double BaseStorage = 1.0, BatteryStorage = 1.5; // 总站和每组接入电池的容量，kWh
 inline constexpr float FactoryStep = 1.0f / 60; // 工厂模拟子步上限，亦用于单步供电预估，单位：游戏秒
 inline constexpr int ReactorStartCost = 180; // 单台核电每波开机费用，阳光
+inline constexpr int StartingReactorKits = 4; // 每个基地一次性获赠的核电专用抢修包
+inline constexpr int ReactorUnlockWave = 17; // 守住该波后开放井泵、核电和相关委托补给
+inline constexpr float ReactorRepairSeconds = 4; // 战中单个接头的抢修时长，游戏秒
+struct ReactorState {
+    std::array<int, 2> pumps{-1, -1};
+    std::array<bool, 2> loose{};
+    float water = 100, temperature = 42, power = 0, elapsed = 0, load = 0;
+    float faultBudget = 1, baseFaultIn = -1, grace = 0, repairLeft = 0, shockLeft = 0;
+    int repairing = -1, waveFault = -1;
+    bool boost = false, stopped = false, wreck = false, legacyCooling = false; // 旧档已开始的波次及其重试沿用原机组
+};
+void to_json(nlohmann::json& j, const ReactorState& r);
 inline constexpr float TailDuration = 20; // 最后一只计划僵尸进场后至携敌收波的秒数
 bool IsPowerFacility(Machine type);
+bool HasSignalOutput(Machine type);
 inline constexpr int MaxAssaultSpawns = 315; // 原105只波次上限乘最大三倍尸潮，不含僵尸自身召唤
 inline constexpr float PressureGrowerRate = 3, PressureGrowerPower = 2; // 相同等级的产能与耗电倍率
 inline constexpr int HeavyGatlingCost = 600, BlazeTorchCost = 350; // 蓝图解锁后改造/种植费用，阳光
@@ -229,6 +242,15 @@ public:
     void SetPowerWeather(RainIntensity rain, TyphoonStrength wind);
     float UnitGeneration(Machine type) const;
     int ReactorStartTotal() const;
+    const ReactorState& ReactorAt(int index) const { return mReactors.at(index); }
+    int ReactorKits() const { return mReactorKits; }
+    /** 准备期选择井泵，其中 -1 表示拆管；接回脱落接头用 ServicePipe。 */
+    bool ConnectPipe(int index, int pipe, int pump);
+    bool ServicePipe(int index, int pipe);
+    bool SetReactorMode(int index, int mode); // 0 常规、1 超载、2 本波紧急停机
+    bool RestoreReactor(int index);
+    std::string ReactorAlert() const;
+    std::array<unsigned, 2> ReactorAlarmCounts() const { return mReactorAlarms; }
     int FootprintOwner(int index) const;
     double WaveConsumption() const { return mUsedKwh; }
     double WaveGeneration() const { return mGeneratedKwh; }
@@ -362,6 +384,16 @@ private:
     std::array<Lane, Rows> mLanes{};
     std::array<int, Rows> mEnemyCounts{};
     std::map<std::string, float> mPlantCooldowns;
+    std::map<int, ReactorState> mReactors;
+    int mReactorKits = StartingReactorKits;
+    std::uint32_t mReactorRandom = 1;
+    std::array<unsigned, 2> mReactorAlarms{}; // 本地演出边沿：高温预警、炸炉；读档不重放
+    float ReactorRandom();
+    void StartReactors();
+    void TickReactors(float dt, const PowerNetwork& network);
+    void SaveReactors(nlohmann::json& cells) const;
+    void ReadReactors(const nlohmann::json& cells);
+    bool Shocked(int index) const;
     std::set<int> mRewardedZombieIDs; // 本波已结算击杀收益的实体，时间锚复活不返还奖励资格
     Commissions mCommissions;
     Challenge mWaveChallenge = Challenge::None;

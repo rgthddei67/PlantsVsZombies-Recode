@@ -15,6 +15,7 @@ float RatedPower(Machine type, int level) {
     case Machine::SporeGrower: base = 3; break;
     case Machine::Cooler: case Machine::RepairAssembler: base = 4; break;
     case Machine::MelonGrower: base = 6; break;
+    case Machine::WellPump: base = 1; break;
     default: break;
     }
     return base * 6.0f * kPowerLevels.at(level - 1); // 原功率刻度折算为 kW
@@ -75,7 +76,7 @@ int World::ReactorStartTotal() const {
 }
 
 bool World::SetMachineRunning(int index, bool running) {
-    if (Valid(index) && mCells[index].type == Machine::Reactor && mPhase == Phase::Planning) { mCells[index].manual = running; return true; }
+    if (Valid(index) && mCells[index].type == Machine::Reactor && mPhase == Phase::Planning && !ReactorAt(index).wreck) { mCells[index].manual = running; return true; }
     if (!Valid(index) || mPhase == Phase::Dead || (RatedPower(mCells[index].type, mCells[index].level) == 0 && mCells[index].type != Machine::PowerBox)) return false;
     mCells[index].manual = running; return true;
 }
@@ -85,6 +86,10 @@ bool World::CanProcess(int index) const {
     const auto& c = mCells[index];
     if (!Enabled(index)) return false;
     switch (c.type) {
+    case Machine::WellPump:
+        for (const auto& [owner, r] : mReactors) if (!r.wreck)
+            for (int p = 0; p < 2; ++p) if (r.pumps[p] == index && !r.loose[p]) return true;
+        return false;
     case Machine::Grower: case Machine::PressureGrower: case Machine::SporeGrower: case Machine::MelonGrower: {
         const float cost = c.type == Machine::SporeGrower ? SporeEnergy : c.type == Machine::MelonGrower ? MelonEnergy : GrowEnergy;
         return c.TotalStock() < Capacity(c.type, c.level) && mEnergy >= cost;
@@ -101,6 +106,7 @@ bool World::CanProcess(int index) const {
 }
 
 bool HasSignalInput(Machine type, int port) {
+    if (type == Machine::Reactor) return port == 0 || port == 1;
     if (port == 1) return HasSelectionInput(type) || type == Machine::And || type == Machine::Or || type == Machine::Latch || type == Machine::Counter;
     return port == 0 && !IsPowerFacility(type) && type != Machine::Empty && RatedPower(type) == 0 && type != Machine::Switch && type != Machine::EnemySensor;
 }
@@ -137,8 +143,11 @@ float World::MachinePower(int index) const {
 /** 每拍先汇总真实负载，再按优先层级分配；同级同比分配，未使用电力立即供下一层。 */
 PowerNetwork World::Distribution(float seconds, Machine preview) const {
     PowerNetwork result;
-    for (const auto& c : mCells) {
-        if (c.powerSource == MainPowerSource && c.manual) result.total.generation += UnitGeneration(c.type);
+    for (int i = 0; i < CellCount; ++i) {
+        const auto& c = mCells[i];
+        if (c.powerSource != MainPowerSource || !c.manual) continue;
+        if (c.type == Machine::Reactor && mPhase != Phase::Planning) result.total.generation += ReactorAt(i).power;
+        else result.total.generation += UnitGeneration(c.type);
     }
     for (int i = 0; i < CellCount; ++i) if (mCells[i].type == Machine::PowerBox) {
         auto& b = result.branches[i];

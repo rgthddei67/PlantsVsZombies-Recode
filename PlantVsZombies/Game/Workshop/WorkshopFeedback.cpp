@@ -7,6 +7,7 @@
 namespace Workshop {
 const char* SignalName(bool signal) { return signal ? "开（高）" : "关（低）"; }
 std::string PortLabel(const Cell& cell, int port) {
+    if (cell.type == Machine::Reactor) return port == 0 ? "A 抢修许可" : "B 降至常规";
     if (port == 1) {
         if (cell.type == Machine::Cooler) return "B 配方";
         if (cell.type == Machine::PowerBox) return "B 优先级";
@@ -52,8 +53,9 @@ std::vector<std::string> World::Explain(int index) const {
     };
     for (int port = 0; circuits && port < 2; ++port) {
         const int source = c.inputs[port];
-        if (port == 1 && !HasSelectionInput(c.type) && c.type != Machine::And && c.type != Machine::Or && c.type != Machine::Latch && c.type != Machine::Counter) continue;
+        if (port == 1 && !HasSignalInput(c.type, 1)) continue;
         if (source < 0) {
+            if (c.type == Machine::Reactor) { result.push_back(PortLabel(c, port) + "：未连接，手动控制。"); continue; }
             result.push_back(PortLabel(c, port) + "：未接线。" + (port == 1 && HasSelectionInput(c.type) ? "使用手动选择的方案。"
                 : port == 0 && !IsLogic(c.type) ? "默认允许运行。" : ""));
         } else {

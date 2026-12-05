@@ -28,6 +28,62 @@ std::unique_ptr<World> Fixture(int completed = 8, int grid = 1) {
 }
 
 struct SupplyResult { int requested = 0, supplied = 0, focusMissed = 0; };
+/** 覆盖真实开波/收波和检查点入口，精确比较原始水温和库存。 */
+void CheckReactorHandoff() {
+    auto w = Fixture(20);
+    Check(w->Build(5, Machine::Reactor, 0) && w->Build(3, Machine::WellPump, 0), "build station and well");
+    Check(w->ConnectPower(MainPowerSource, 5) && w->ConnectPower(StarterPowerBox, 3) && w->SetMachineRunning(5,true), "wire station and pump");
+    Check(w->ConnectPipe(5,0,3) && w->ConnectPipe(5,1,3) && w->ReactorKits() == 4, "shared starting emergency kits and two hoses");
+    Check(w->StartAssault() && w->SetReactorMode(5,1), "start real overload");
+    auto forced = w->Save();
+    auto& fixture = forced["state"]["cells"][5]["reactor"];
+    fixture["baseFaultIn"] = .05; fixture["water"] = 48.375; fixture["temperature"] = 77.125;
+    Load(*w,forced); w->Tick(.2f);
+    const int pipe = w->ReactorAt(5).waveFault;
+    Check(pipe >= 0 && w->ReactorAt(5).loose[pipe], "a connected hose broke");
+    auto end = w->Save();
+    end["state"]["spawned"] = end["state"]["assaultTypes"].size(); end["state"]["remainingSpawns"] = 0;
+    Load(*w,end);
+    const auto water = w->ReactorAt(5).water, temperature = w->ReactorAt(5).temperature;
+    w->CompleteAssault(); w->Tick(120);
+    Check(w->State()==Phase::Planning && w->ReactorAt(5).loose[pipe] && w->ServicePipe(5,pipe)
+        && !w->ServicePipe(5,pipe) && w->ReactorKits()==4, "planning reconnects damaged hose for free, once");
+    const auto prep = w->Save(); Load(*w,prep);
+    Check(w->StartAssault() && w->ReactorAt(5).water==water && w->ReactorAt(5).temperature==temperature,
+        "water and temperature survive settlement, planning wait, service, save/load and start exactly");
+    w->Build(7,Machine::Switch,0); w->Connect(7,5,0);
+    auto active = w->Save(); auto& reactor = active["state"]["cells"][5]["reactor"];
+    reactor["baseFaultIn"]=.9; reactor["grace"]=0; reactor["faultBudget"]=1;
+    Load(*w,active); w->Tick(2);
+    Check(w->ReactorKits()==3 && w->ReactorAt(5).repairing>=0, "existing switch permits exactly one paid repair");
+    const auto midway = w->Save(); Load(*w,midway); w->Tick(5);
+    Check(w->ReactorKits()==3 && w->ReactorAt(5).repairing<0 && !w->ReactorAt(5).loose[0] && !w->ReactorAt(5).loose[1], "paid repair resumes once");
+    w->RecordBreach(); w->RecordBreach(); w->RecordBreach();
+    Check(w->Retry() && w->Save()==prep, "retry restores exact pre-assault reactor and kits");
+    const auto old=prep; auto corrupt=old; corrupt["state"]["cells"][5]["reactor"]["pumps"][0]=5;
+    std::string error; Check(!w->Load(corrupt,error) && w->Save()==old, "invalid water source rejects atomically");
+    w->Tasks().OnWaveCompleted(20);
+    Check(w->Tasks().Offers()[2].reactorKits==2 && w->AcceptCommission(2), "medium supply offer advertises its kits");
+    const auto task=w->Tasks().Active()[0]; w->Tasks().Record(task.goal, task.target);
+    Check(w->ClaimCommission(0) && w->ReactorKits()==6 && !w->ClaimCommission(0), "kits only credited once on claim");
+    Check(w->StartAssault(), "commission reserve survives start");
+    auto stable = w->Save(); auto& twin = stable["state"]["cells"][5]["reactor"];
+    twin["baseFaultIn"]=-1; twin["faultBudget"]=10; twin["water"]=100; twin["temperature"]=42;
+    Load(*w,stable); w->SetReactorMode(5,1); w->Tick(22);
+    Check(w->ReactorAt(5).power>159 && w->ReactorAt(5).water==100 && w->ReactorAt(5).temperature<60
+        && w->ReactorAt(5).faultBudget<10, "two powered hoses sustain boost but do not remove overload risk");
+    Load(*w,stable); w->Tick(22);
+    Check(w->ReactorAt(5).faultBudget==10 && w->ReactorAt(5).temperature!=42, "normal mode drifts without overload faults");
+    auto legacy = stable; legacy["schemaVersion"]=11;
+    for (const auto* name : {"state","checkpoint"}) {
+        legacy[name].erase("reactorKits"); legacy[name].erase("reactorRandom");
+        legacy[name]["cells"][5].erase("reactor");
+        legacy[name]["cells"][3] = legacy[name]["cells"][8];
+    }
+    Load(*w,legacy); w->Tick(35);
+    Check(w->ReactorAt(5).water==100 && w->ReactorAt(5).power==96 && !w->SetReactorMode(5,1),
+        "legacy paid assault retains rated power until a chance to install plumbing");
+}
 /** 同预算、同布局、满库存连续十波的供需压力代理；不把供弹成功率冒充原生战斗胜率。 */
 SupplyResult CompareDispatch(int mode, int grid = 5, float focusDemand = 1.35f) {
     auto w = Fixture(22, grid);
@@ -209,6 +265,7 @@ void TestWorkshopPower() {
     Check(plant->Retry() && plant->Save() == beforeNuclear, "nuclear retry restores unpaid startup");
     auto corrupt = beforeNuclear; corrupt["state"]["storedKwh"] = 100000; Check(!plant->Load(corrupt, error) && plant->Save() == beforeNuclear, "invalid battery load atomic");
     const auto brute = CompareDispatch(0), basic = CompareDispatch(1), smart = CompareDispatch(2);
+    CheckReactorHandoff();
     std::cout << "Power supply comparison (10 full-stock-start continuous waves): requested=" << brute.requested
         << " supplied(all/basic/smart)=" << brute.supplied << '/' << basic.supplied << '/' << smart.supplied
         << " focusMissed=" << brute.focusMissed << '/' << basic.focusMissed << '/' << smart.focusMissed << '\n';

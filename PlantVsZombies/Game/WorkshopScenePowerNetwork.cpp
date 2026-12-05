@@ -63,6 +63,21 @@ void WorkshopScene::HandlePowerClick(int index) {
 void WorkshopScene::DrawPowerNetwork(Graphics* g) {
     if (mFrontView || mUIManager.GetTopActiveMessageBox()) return;
     const auto network = World().Distribution();
+    if (mSelected >= 0 && (World().Cells()[mSelected].type == Workshop::Machine::WellPump || World().Cells()[mSelected].type == Workshop::Machine::Reactor)) {
+        g->PushClipRect(kGridX, kGridY, kViewW, kViewH);
+        for (int i = 0; i < Workshop::CellCount; ++i) if (World().Cells()[i].type == Workshop::Machine::Reactor) {
+            const auto& r = World().ReactorAt(i);
+            for (int p = 0; p < 2; ++p) {
+                const int well = r.pumps[p];
+                if (well < 0 || (i != mSelected && well != mSelected)) continue;
+                const auto offset = Vector(0, (p ? -10.f : -16.f) * mMapZoom);
+                const auto from = CellScreenCenter(well / Workshop::MaxColumns, well % Workshop::MaxColumns) + offset;
+                const auto to = CellScreenCenter(i / Workshop::MaxColumns, i % Workshop::MaxColumns) + offset;
+                g->DrawLine(from.x, from.y, to.x, to.y, r.loose[p] ? glm::vec4(198,98,48,255) : glm::vec4(48,153,164,255));
+            }
+        }
+        g->PopClipRect();
+    }
     if (PowerLayerVisible()) {
         g->PushClipRect(kGridX, kGridY, kViewW, kViewH);
         int selectedBox = mWireSource >= 0 ? mWireSource : mSelected;

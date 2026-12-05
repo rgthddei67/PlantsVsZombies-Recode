@@ -1,4 +1,5 @@
 #include "WorkshopScene.h"
+#include "AudioSystem.h"
 #include "SceneManager.h"
 #include "AutoTest/TestDriver.h"
 #include "../GameApp.h"
@@ -125,7 +126,12 @@ bool WorkshopScene::SimulatesWorld() const {
 }
 
 void WorkshopScene::UpdateAfterGameObjects() {
-    if (SimulatesWorld()) mBoard->Update();
+    if (!SimulatesWorld()) return;
+    const auto before = World().ReactorAlarmCounts();
+    mBoard->Update();
+    const auto after = World().ReactorAlarmCounts();
+    if (after[1] != before[1]) AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_EXPLOSION, .65f);
+    else if (after[0] != before[0]) AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_CLICKFAILED, .8f);
 }
 void WorkshopScene::DrawGameObjects(Graphics* g) {
     // 与 CardSlotManager 一样，在世界对象提交前使用本帧最终相机定位手持预览。
@@ -592,6 +598,7 @@ bool WorkshopScene::Act(const std::string& action, int index, const std::string&
         if (action == "commission_claim" && index >= 0 && index < static_cast<int>(World().Tasks().Active().size())) {
             const auto& task = World().Tasks().Active()[index];
             claimed = std::format("已领取{}阳光", task.sunReward);
+            if (task.reactorKits) claimed += std::format(" · 核电抢修包×{}", task.reactorKits);
             if (task.blueprint != Workshop::Blueprint::Count) claimed += std::string(" · ") + Workshop::BlueprintName(task.blueprint) + "蓝图＋免费机会";
             if (task.trait != Workshop::Trait::Count) {
                 const auto& trait = Workshop::DescribeTrait(task.trait);
@@ -613,6 +620,10 @@ bool WorkshopScene::Act(const std::string& action, int index, const std::string&
     if (action == "build") result = World().Build(index, Workshop::FindMachine(type), value);
     else if (action == "buy_power" || action == "fill_power") result = World().BuyElectricity(action == "buy_power" ? .25 : World().StorageCapacity());
     else if (action == "machine_running") result = World().SetMachineRunning(index, value != 0);
+    else if (action == "reactor_pipe1" || action == "reactor_pipe2") result = World().ConnectPipe(index, action == "reactor_pipe2", value);
+    else if (action == "reactor_mode") result = World().SetReactorMode(index, value);
+    else if (action == "reactor_service") result = World().ServicePipe(index, value);
+    else if (action == "reactor_restore") result = World().RestoreReactor(index);
     else if (action == "select_machine") {
         if (index < 0 || index >= Workshop::CellCount) return false;
         mTracedWire.reset(); mSelected = index; mTool = Tool::Inspect; UpdateUpgradeControls(); return true;
@@ -802,7 +813,7 @@ void WorkshopScene::HandleGridClick(int index, Vector point) {
         }
     } else if (mTool == Tool::WireA || mTool == Tool::WireB) {
         if (mWireSource < 0) {
-            if (!occupied || (mTool == Tool::WireB && !Workshop::IsLogic(World().Cells()[index].type))) {
+            if (!occupied || (mTool == Tool::WireB && !Workshop::HasSignalOutput(World().Cells()[index].type))) {
                 ShowError(WireHint(index)); return;
             }
             mWireSource = index; mSelected = index; mNotice = "来源已选，请点目标机器。";
@@ -1121,7 +1132,19 @@ void WorkshopScene::DrawTooltip(Graphics* g) {
 }
 
 void WorkshopScene::DrawMachine(Graphics* g, int index, float x, float y) {
-    DrawMachineVisual(g, World().Cells()[index], x, y, mMapZoom, World().Enabled(index), true);
+    const bool running = World().Cells()[index].type == Workshop::Machine::Reactor ? World().ReactorAt(index).power > 0 : World().Enabled(index);
+    DrawMachineVisual(g, World().Cells()[index], x, y, mMapZoom, running, true);
+    if (World().Cells()[index].type != Workshop::Machine::Reactor) return;
+    const auto& r = World().ReactorAt(index);
+    if (r.wreck) {
+        g->DrawTexture(ResourceManager::GetInstance().GetTexture(ResourceKeys::Particles::PARTICLE_BLASTMARK, false),
+            x+6, y+9, 91, 46, 0, glm::vec4(76,69,59,230));
+        if (r.shockLeft > 2.5f) {
+            const float t = (4.f-r.shockLeft)/1.5f, size = 40.f+75.f*t;
+            g->DrawTexture(ResourceManager::GetInstance().GetTexture(ResourceKeys::Particles::PARTICLE_EXPLOSIONCLOUD, false),
+                x+50-size/2, y+18-size*.65f, size, size, 0, glm::vec4(255,215-56*t,145,255*(1-t)));
+        }
+    }
 }
 
 void WorkshopScene::DrawMachineVisual(Graphics* g, const Workshop::Cell& cell, float x, float y,
@@ -1139,7 +1162,7 @@ void WorkshopScene::DrawMachineVisual(Graphics* g, const Workshop::Cell& cell, f
             g->DrawTexture(ResourceManager::GetInstance().GetTexture(key, false), x + dx, y + dy,
                 width, height, angle, glm::vec4(light, light, light, 255));
         };
-        const bool running = details && cell.powerSource == Workshop::MainPowerSource && cell.manual && World().State() == Workshop::Phase::Assault;
+        const bool running = details && enabled && cell.powerSource == Workshop::MainPowerSource && cell.manual && World().State() == Workshop::Phase::Assault;
         if (cell.type == M::Battery) {
             sprite("IMAGE_WORKSHOP_POWER_BATTERY", -3, 3, 57, 49);
             const float fill = details && cell.powerSource == Workshop::MainPowerSource ? static_cast<float>(World().StoredElectricity() / World().StorageCapacity()) : 0;
@@ -1167,7 +1190,13 @@ void WorkshopScene::DrawMachineVisual(Graphics* g, const Workshop::Cell& cell, f
     g->DrawRect(x + 3, y + 3, 45, 46, glm::vec4(179, 188, 141, 255));
     for (float dx : {6.0f, 44.0f}) for (float dy : {6.0f, 45.0f})
         g->FillCircle(x + dx, y + dy, 1.5f, glm::vec4(211, 211, 169, 255));
-    if (cell.type == M::Solar) PlantIcon(g, true, x + 10, y + 7, 29, 34);
+    if (cell.type == M::WellPump) {
+        const glm::vec4 iron(49,81,86,255), aqua(111,205,203,255);
+        g->FillRect(x+7,y+37,37,6,iron); g->FillRect(x+14,y+17,13,21,iron);
+        g->FillCircle(x+20,y+16,8,iron); g->FillCircle(x+20,y+16,3,aqua);
+        g->FillRect(x+25,y+21,14,5,iron); g->FillRect(x+35,y+22,4,9,iron);
+        g->DrawLine(x+8,y+9,x+36,y+16,aqua); g->FillCircle(x+37,y+34,2,aqua);
+    } else if (cell.type == M::Solar) PlantIcon(g, true, x + 10, y + 7, 29, 34);
     else if (cell.type == M::PowerBox) {
         g->FillRect(x + 9, y + 9, 32, 30, glm::vec4(55, 69, 86, 255));
         g->DrawRect(x + 9, y + 9, 32, 30, kGold);
@@ -1372,6 +1401,11 @@ void WorkshopScene::DrawWorkshop(Graphics* g) {
             shortfall > 0 ? glm::vec4(152, 49, 26, 255) : kGreen);
     }
     const float fill = static_cast<float>(World().StoredElectricity() / World().StorageCapacity());
+    const auto alarm = World().ReactorAlert();
+    const auto drawAlarm = [&](float y) {
+        if (alarm.empty()) return;
+        g->FillRect(435, y, 235, 23, glm::vec4(104,51,32,242)); Text(alarm, 443, y+2, 15, kGold);
+    };
     g->FillRect(780, 44, 300, 4, glm::vec4(89, 84, 64, 255));
     g->FillRect(780, 44, 300 * fill, 4, fill < .1f ? glm::vec4(196, 81, 42, 255) : kGreen);
     if (mFrontView) {
@@ -1384,7 +1418,7 @@ void WorkshopScene::DrawWorkshop(Graphics* g) {
         Text("阳光 " + std::to_string(static_cast<int>(World().Energy())) + " · 基地 " + std::to_string(World().Health()) + "/3", 23, 50, 14);
         Text("第 " + std::to_string(World().CompletedWaves() + 1) + " 波 · "
             + (mSaveFailed ? "保存失败" : mPaused ? "暂停" : World().State() == Workshop::Phase::Assault ? "袭击中" : "准备中"), 23, 70, 14, kGreen);
-        DrawFront(g); return;
+        DrawFront(g); drawAlarm(47); return;
     }
     Text("戴夫工坊", 20, 14, 27, kGreen);
     Text("阳光 " + std::to_string(static_cast<int>(World().Energy())), 185, 19, 19);
@@ -1402,6 +1436,7 @@ void WorkshopScene::DrawWorkshop(Graphics* g) {
     }
     DrawFactoryMap(g);
     DrawFactoryPanel(g);
+    drawAlarm(550);
     const auto weather = WorkshopWeatherText();
     g->FillRect(17, 550, 12 + g->MeasureTextWidth(weather, ResourceKeys::Fonts::FONT_FZCQ, 13), 21, glm::vec4(241, 232, 193, 225));
     Text(weather, 22, 552, 13, kGreen);
@@ -1418,6 +1453,10 @@ void WorkshopScene::DrawWorkshop(Graphics* g) {
 nlohmann::json WorkshopScene::Inspect() const {
     auto j = World().Inspect(); j["paused"] = mPaused; j["resourcesReady"] = mResourcesReady;
     j["displayedReactorFee"] = mDisplayedReactorFee;
+    j["reactorAccidentTextures"] = ResourceManager::GetInstance().GetTexture(ResourceKeys::Particles::PARTICLE_EXPLOSIONCLOUD, false)
+        && ResourceManager::GetInstance().GetTexture(ResourceKeys::Particles::PARTICLE_BLASTMARK, false);
+    j["reactorDialTextures"] = ResourceManager::GetInstance().GetTexture("IMAGE_WORKSHOP_REACTOR_DIAL", false)
+        && ResourceManager::GetInstance().GetTexture("IMAGE_WORKSHOP_REACTOR_NEEDLE", false);
     j["saveProtected"] = mLoadFailed; j["selected"] = mSelected;
     j["wireListOpen"] = mWireListDialog && mWireListDialog->IsActive();
     j["wireListSize"] = mListedWires.size(); j["wireListPage"] = mWirePage;

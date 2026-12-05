@@ -30,6 +30,7 @@ struct Commission {
     CommissionGoal goal = CommissionGoal::Produce;
     CommissionStatus status = CommissionStatus::Offered;
     int difficulty = 0, target = 1, progress = 0, sunReward = 0;
+    int reactorKits = 0; // 随这条经营委托一次领取的核电专用抢修包数
     float remaining = 0;
     Blueprint blueprint = Blueprint::Count;
     Challenge challenge = Challenge::None;

@@ -27,6 +27,9 @@ void WorkshopScene::OpenMachineConfig(int index) {
         || mUIManager.GetTopActiveMessageBox()) return;
     mConfigMachine = index; mConfigNotice.clear(); CancelMapGesture(); ClearFrontPreview(); mTooltipLines.clear(); mHoverKey = -1;
     const auto type = World().Cells()[index].type;
+    mConfigPump = -1;
+    if (type == M::Reactor) for (int i = 0; i < Workshop::CellCount; ++i)
+        if (World().Cells()[i].type == M::WellPump) { mConfigPump = i; break; }
     auto builder = GameMessageBox::Builder(Vector(550, 300)).Panel(900, 540);
     std::vector<std::string> keys;
     auto add = [&](const std::string& key, const std::string& text, float x, float y, float width, std::function<void()> callback) {
@@ -111,6 +114,21 @@ void WorkshopScene::OpenMachineConfig(int index) {
     if (Workshop::RatedPower(type) > 0 || type == M::Reactor)
         add("cfg_power", "加工电源", 140, 458, 190, [this, action] { action("machine_running", !World().Cells()[mConfigMachine].manual); });
     if (type == M::Cannon) add("cfg_fire", "手动齐射", 798, 458, 150, [action] { action("fire_cannon"); });
+    if (type == M::Reactor) {
+        add("cfg_well", "选择水源", 140, 397, 190, [this] {
+            for (int i = mConfigPump + 1; i < Workshop::CellCount; ++i)
+                if (World().Cells()[i].type == M::WellPump) { mConfigPump = i; RefreshMachineConfig(); return; }
+            mConfigPump = -1; RefreshMachineConfig();
+        });
+        for (int p = 0; p < 2; ++p) add("cfg_pipe" + std::to_string(p), "水管", 350 + 282.f * p, 397, 272, [this, action, p] {
+            if (World().ReactorAt(mConfigMachine).loose[p]) action("reactor_service", p);
+            else action(p ? "reactor_pipe2" : "reactor_pipe1", mConfigPump);
+        });
+        add("cfg_normal", "常规档", 345, 458, 135, [action] { action("reactor_mode", 0); });
+        add("cfg_boost", "超载档", 490, 458, 135, [action] { action("reactor_mode", 1); });
+        add("cfg_stop", "紧急停机", 635, 458, 135, [action] { action("reactor_mode", 2); });
+        add("cfg_rebuild", "检修机组", 780, 458, 170, [action] { action("reactor_restore"); });
+    }
     if (type == M::Cooler || type == M::Feeder || type == M::Cannon) {
         // 空白区拆成互不重叠的命中块，复用模态按钮输入；不能遮住路线/弹种按钮。
         for (int plan = 0; plan < 2; ++plan) {
@@ -152,6 +170,23 @@ void WorkshopScene::RefreshMachineConfig() {
     };
     set("cfg_disconnect_power", "断开供电", c.powerSource != -1);
     set("cfg_disconnect_a", "断开 A", c.inputs[0] >= 0);
+    if (c.type == M::Reactor) {
+        const auto& r = World().ReactorAt(mConfigMachine);
+        const bool prep = World().State() == Workshop::Phase::Planning;
+        auto where = [](int i) { return std::format("井({},{})", i / Workshop::MaxColumns + 1, i % Workshop::MaxColumns + 1); };
+        set("cfg_well", mConfigPump >= 0 ? "水源 " + where(mConfigPump) : "水源：无", prep);
+        for (int p = 0; p < 2; ++p) {
+            const std::string prefix = std::to_string(p + 1) + "号管 · ";
+            const auto text = r.loose[p] ? (prep ? "免费接回" : r.repairing == p ? "抢修中" : "抢修 1 包")
+                : prep && r.pumps[p] != mConfigPump ? (mConfigPump < 0 ? "拆管" : "铺管 100 阳光") : r.pumps[p] < 0 ? "未铺设" : "已接通";
+            set("cfg_pipe" + std::to_string(p), prefix + text, prep ? r.loose[p] || r.pumps[p] != mConfigPump
+                : r.loose[p] && !r.wreck && r.repairing < 0 && World().ReactorKits() > 0);
+        }
+        const bool run = !prep && !r.stopped && !r.wreck && c.IsScheduledReactor();
+        set("cfg_normal", "常规档", run && r.boost); set("cfg_boost", r.legacyCooling ? "旧机组常规档" : "超载档", run && !r.boost && !r.legacyCooling);
+        set("cfg_stop", "紧急停机", run);
+        set("cfg_rebuild", std::format("检修 {} 阳光", Workshop::Describe(c.type).cost / 4), prep && r.wreck && World().Energy() >= Workshop::Describe(c.type).cost / 4);
+    }
     set("cfg_disconnect_b", "断开 B", c.inputs[1] >= 0);
     set("cfg_upgrade", std::format("升级 Lv.{} · {} 阳光", c.level + 1, Workshop::UpgradeCost(Workshop::Describe(c.type).cost, c.level)),
         World().CanBuyUpgrade(Workshop::Describe(c.type).cost, c.level));
@@ -170,7 +205,7 @@ void WorkshopScene::RefreshMachineConfig() {
     set("cfg_counter_output", c.counterOutput == Workshop::CounterOutput::Hold ? "输出：达标后保持开启" : "输出：每批完成翻转开 / 关");
     set("cfg_manual", (c.type == M::Switch || c.type == M::PowerBox) ? (c.manual ? "开关：开" : "开关：关") : (c.manual ? "自动：开" : "自动：待机"));
     set("cfg_power", c.type == M::Reactor ? (c.manual ? "本波核电：启动" : "本波核电：停机")
-        : c.manual ? "加工电源：开" : "加工电源：关", c.type != M::Reactor || World().State() == Workshop::Phase::Planning);
+        : c.manual ? "加工电源：开" : "加工电源：关", c.type != M::Reactor || (World().State() == Workshop::Phase::Planning && !World().ReactorAt(mConfigMachine).wreck));
     set("cfg_fire", "手动齐射", c.type == M::Cannon && World().State() == Workshop::Phase::Assault && c.volleyRemaining == 0 && c.clock >= Workshop::CannonChargeSeconds
         && c.Inventory(static_cast<Workshop::Ammo>(World().ActiveFilter(mConfigMachine))) >= Workshop::CannonVolleySize);
     for (int i = 0; i < 4; ++i) if (auto it = mConfigControls.find("cfg_setting" + std::to_string(i)); it != mConfigControls.end()) {
@@ -206,7 +241,7 @@ void WorkshopScene::DrawMachineConfig(Graphics* g) {
     };
     const bool circuits = World().Unlocked(M::Switch);
     if (circuits && Workshop::HasSignalInput(type, 0)) Label(connection(0), 140, 133, 14, SignalWireColor(0, false));
-    if (circuits && (Workshop::HasSelectionInput(type) || type == M::And || type == M::Or || type == M::Latch || type == M::Counter)) Label(connection(1), 415, 133, 14, SignalWireColor(1, false));
+    if (circuits && Workshop::HasSignalInput(type, 1)) Label(connection(1), 415, 133, 14, SignalWireColor(1, false));
     if (Workshop::RatedPower(type) > 0 || type == M::PowerBox) {
         const auto source = c.powerSource;
         Label(source == Workshop::MainPowerSource ? "供电来源：总站" : source < 0 ? (type == M::PowerBox || Workshop::IsPowerFacility(type) ? "未接总站：点总站，再点本机" : "未接电：按P先点配电箱，再点机器") : std::format("供电来源：配电箱 ({},{})", source / Workshop::MaxColumns + 1, source % Workshop::MaxColumns + 1), 325, 183, 15, kConfigGreen);
@@ -223,6 +258,34 @@ void WorkshopScene::DrawMachineConfig(Graphics* g) {
         Label("优先支路先分配，同级按需求比例分配；未用电力交给其他支路。", 140, 400, 15);
         Label("不足时产速为供电比的平方，断电保留进度，成品仍能运出。", 140, 430, 15);
         Label(circuits ? "A控制整组通断；B关闭选普通，开启选优先。" : "先练习手动切换方案；电路元件解锁后开放自动控制。", 140, 475, 15);
+    } else if (type == M::Reactor) {
+        const auto& r = World().ReactorAt(mConfigMachine);
+        Label(std::format("{} · 核电抢修包 × {}", World().Status(mConfigMachine), World().ReactorKits()), 340, 183, 17);
+        auto& resources = ResourceManager::GetInstance();
+        g->DrawTexture(resources.GetTexture("IMAGE_WORKSHOP_REACTOR_DIAL", false), 140, 218, 330, 145);
+        // 表盘绘制坐标为 330×145，轴心 (165,99)，96 kW 对齐两色弧带的交界。
+        g->PushTransform(); g->Translate(305, 317);
+        g->Rotate(std::clamp(r.power / 160.f, 0.f, 1.f) * 180.f - 90.f);
+        g->DrawTexture(resources.GetTexture("IMAGE_WORKSHOP_REACTOR_NEEDLE", false), -5, -72, 10, 73);
+        g->PopTransform(); g->FillCircle(305, 317, 7, glm::vec4(64,75,66,255));
+        Label("P  输出功率", 214, 337, 14);
+        Label(std::format("{:.0f}", r.power), 298, 328, 27);
+        Label("kW", 359, 337, 15);
+        auto meter = [&](int y, const std::string& title, float fill, glm::vec4 color) {
+            Label(title, 500, y, 18); g->FillRect(500, y + 27, 423, 14, glm::vec4(167,161,131,255));
+            g->FillRect(500, y + 27, 423 * std::clamp(fill, 0.f, 1.f), 14, color);
+        };
+        meter(221, std::format("水量    {:.0f}%", r.water), r.water / 100, glm::vec4(57,145,155,255));
+        meter(281, std::format("温度    {:.0f} °C", r.temperature), (r.temperature - 20) / 92,
+            r.temperature >= 82 ? glm::vec4(194,67,37,255) : glm::vec4(190,139,67,255));
+        g->FillRect(500 + 423 * 62.f/92, 306, 2, 19, kConfigInk);
+        for (int p = 0; p < 2; ++p) {
+            const int i = r.pumps[p]; const auto x = 350 + p * 282.f;
+            Label(std::format("{}号管  {}", p+1, i < 0 ? "未接" : std::format("井({},{})", i / Workshop::MaxColumns + 1, i % Workshop::MaxColumns + 1)), x, 369, 14);
+            g->FillRect(x+137, 378, 106, 6, i < 0 ? kConfigInk : glm::vec4(57,145,155,255));
+            if (r.loose[p]) g->FillRect(x+173, 375, 23, 12, glm::vec4(213,111,55,255));
+            if (r.repairing == p) g->FillRect(x+173, 375, 23*(1-r.repairLeft/Workshop::ReactorRepairSeconds), 12, kConfigGreen);
+        }
     } else if (Workshop::IsPowerFacility(type)) {
         Label(c.powerSource == Workshop::MainPowerSource ? "已接入总站" : "未接电 · 点总站再点本机接线", 140, 259, 20, kConfigGreen);
         Label(Workshop::Describe(type).description, 140, 312, 17);
