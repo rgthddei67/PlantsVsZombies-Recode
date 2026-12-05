@@ -23,7 +23,6 @@ namespace {
 	constexpr float kThrownClipSpeed = 18.0f / 12.0f;        // 原版一次性抛出动作 18fps 相对资源 12fps
 	constexpr float kLandClipSpeed = 24.0f / 12.0f;          // 原版落地 24fps 相对资源 12fps
 	constexpr float kEatClipSpeed = 24.0f / 12.0f;           // 小鬼啃食轨采用原版常用 24fps
-	constexpr float kHorizontalThrowSpeed = ImpThrowRules::HorizontalSpeed; // 共享逻辑飞行速度，px/s
 	constexpr float kThrowGravity = ImpThrowRules::Gravity; // 共享逻辑重力，px/s^2
 	constexpr float kInitialAltitude = 112.0f;               // 小鬼脱手高度；按主人目验在原版 88px 基础上上抬 24px
 	constexpr float kLimbVolume = 0.25f;                     // 小鬼断肢断头音量
@@ -75,9 +74,9 @@ void ImpZombie::ConfigureThrown(float throwDistance, bool movingRight,
 	if (inheritMindControl) StartMindControlled();
 	mPhase = Phase::THROWN;
 	mAltitude = kInitialAltitude;
-	mHorizontalVelocity = kHorizontalThrowSpeed;
 	mThrowMovingRight = movingRight;
 	const float originalFlightSeconds = ImpThrowRules::FlightSeconds(throwDistance);
+	mHorizontalVelocity = ImpThrowRules::HorizontalRange(originalFlightSeconds) / originalFlightSeconds;
 	// 只抬高视觉起点，不延长既有飞行时长；否则非屋顶会越过预定落区直达房屋侧首格。
 	mVerticalVelocity = (0.5f * kThrowGravity * originalFlightSeconds * originalFlightSeconds
 		- kInitialAltitude) / originalFlightSeconds;
@@ -272,7 +271,7 @@ void ImpZombie::LoadExtraData(const nlohmann::json& j)
 	mVerticalVelocity = std::clamp(j.value("verticalVelocity", 0.0f),
 		-2000.0f, 2000.0f);
 	mHorizontalVelocity = std::clamp(j.value("horizontalVelocity",
-		kHorizontalThrowSpeed), 0.0f, 1000.0f);
+		ImpThrowRules::BaseHorizontalSpeed), 0.0f, 1000.0f);
 	mThrowMovingRight = j.value("throwMovingRight", mIsMindControlled);
 
 	if (mIsDying || mIsDead) {

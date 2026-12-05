@@ -5059,7 +5059,7 @@ Weights Evaluate(const Snapshot& s, const std::vector<Action>& plan, Constructio
 					const int childIndex = thrownChild[i];
 					auto& child = units[childIndex];
 					const float flight = ImpThrowRules::FlightSeconds(u.x-worker.throwAnchorX);
-					child.body.x = u.x-ImpThrowRules::ReleaseOffsetX-ImpThrowRules::HorizontalSpeed*flight;
+					child.body.x = u.x - ImpThrowRules::ReleaseOffsetX - ImpThrowRules::HorizontalRange(flight);
 					child.body.health = ImpThrowRules::Health;
 					child.body.spawnAt = t+flight+kForecastImpLanding;
 					child.body.slow = u.slow;

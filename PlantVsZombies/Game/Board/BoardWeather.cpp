@@ -729,7 +729,7 @@ bool Board::IsTyphoonGustWarning() const
  */
 float Board::GetZombieGustDriftVelocity() const
 {
-	if (!mTyphoonGustActive || !IsHeavyRainIntensity(mRainIntensity)
+	if (IsWorkshop() || !mTyphoonGustActive || !IsHeavyRainIntensity(mRainIntensity)
 		|| mActiveGustDuration <= 0.0f) return 0.0f;
 	const float progress = std::clamp(
 		1.0f - mActiveGustTimer / mActiveGustDuration, 0.0f, 1.0f);
@@ -1929,7 +1929,7 @@ void Board::TriggerTyphoonPlantMove(TyphoonStrength strength, WindDirection dire
 	mLastTyphoonMovedPlants = 0;
 	mLastTyphoonLostPlants = 0;
 	mLastTyphoonBlockedPlantSteps = 0;
-	// 工坊前线固定布阵；自然阵风和读档续播的阵风都只跳过植物受力。
+	// 工坊前线固定布阵，阵风不改变植物格位。
 	if (IsWorkshop() || !HasTyphoon() || !IsHeavyRainIntensity(mRainIntensity)
 		|| direction == WindDirection::NONE) return;
 

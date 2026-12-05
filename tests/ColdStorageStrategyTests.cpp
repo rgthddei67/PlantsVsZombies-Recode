@@ -779,6 +779,10 @@ int main()
 	coveringFire.x = 200; coveringFire.health = 100000; coveringFire.dps = 10;
 	coveringFire.multiTarget = true; coveringFire.edible = false;
 	lostSmashTarget.plants = {weakWall,coveringFire};
+	check(ColdStorageSearch::Evaluate(lostSmashTarget,{})[2] == 0,
+		"the shorter imp throw leaves enough ground for covering fire to prevent a breach");
+	// 将判定线移近，确认小鬼确实脱手；巨人和队友在推演时限内都走不到这里。
+	lostSmashTarget.houseX = 400;
 	check(ColdStorageSearch::Evaluate(lostSmashTarget,{})[2] == 1,
 		"a teammate removing the smash target cannot permanently suppress the giant's later imp throw");
 	lostSmashTarget.plants[1].dps = 0;
