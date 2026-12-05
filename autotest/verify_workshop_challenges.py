@@ -3,6 +3,7 @@ import json
 import math
 import sys
 from pathlib import Path
+from verify_preview_opacity import read_png
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "build/clang-release/autotest/out/smoke_workshop_challenges"
@@ -160,6 +161,26 @@ def generate():
         load(tag, [("/state/waveChallenge", 0)])
         dump(tag + "_ordinary")
 
+    # While wave 40 is in progress, newly accepted jobs target wave 41 at different odds.
+    base("signed_details", offer(8) + [("/state/completedWaves", 39), ("/guideSeenWave", 39)])
+    act("commission_accept", 4)
+    check("commissions.active.0.targetWave", 40)
+    act("start")
+    act("pause")
+    act("view_factory")
+    act("commissions")
+    for control, name in (("commission_details_4", "signed_board"), ("commission_active_details_0", "signed_active")):
+        click(control)
+        op("screenshot", name=name + ".png")
+        op("key", name="escape")
+        wait()
+    act("commission_abandon", 0)
+    click("commission_details_4")
+    op("screenshot", name="closed_details.png")
+    op("key", name="escape")
+    wait()
+    click("commission_close")
+
     # Formation lock and grid restriction stay active after abandon.
     base("locked_base", offer(18))
     act("commission_accept", 4)
@@ -285,6 +306,13 @@ def verify():
         return read(name)["workshop"]
 
     assert read("status")["status"] == "passed"
+    _, _, board = read_png(OUT / "signed_board.png")
+    _, _, active = read_png(OUT / "signed_active.png")
+    _, _, closed = read_png(OUT / "closed_details.png")
+    assert all(board(x, y) == active(x, y) for y in range(90, 142) for x in range(65, 1040)), "signed terms differ by entry point"
+    # The wave-40 line ends near x=905 when the epic chance is shown as 4.27%.
+    assert all(board(x, y) == board(555, y) for y in range(119, 140) for x in range(955, 1040)), "excess digits in displayed odds"
+    assert all(closed(x, y) == closed(555, y) for y in range(119, 140) for x in range(560, 1040)), "closed task shows future odds"
     before, after = state("live_combination"), state("restored_combination")
     for key in ("nativeZombies", "assaultTypes", "spawnRandom", "commissions", "waveChallenge"):
         assert before[key] == after[key], key

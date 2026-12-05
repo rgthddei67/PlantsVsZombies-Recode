@@ -864,7 +864,8 @@ void World::ReadState(const nlohmann::json& s) {
     mCommissions.Load(s.at("commissions"), mCompletedWaves);
     mWaveChallenge = static_cast<Challenge>(ReadInt(s, "waveChallenge", 0, static_cast<int>(Challenge::Count) - 1));
     Require(mPhase != Phase::Planning || mWaveChallenge == Challenge::None, "准备期不能残留已生效挑战");
-    Require(DescribeChallenge(mWaveChallenge).unlockWave <= mCompletedWaves, "本波挑战尚未开放");
+    const auto& waveRules = DescribeChallenge(mWaveChallenge);
+    Require(waveRules.unlockWave <= mCompletedWaves && waveRules.firstTargetWave <= mCompletedWaves + 1, "本波挑战尚未开放");
     mGridLevel = ReadInt(s, "gridLevel", 1, UnlockedGridLevel(mCompletedWaves));
     mLegacyAssault = ReadBool(s, "legacyAssault");
     auto electricity = [&](const char* key) {

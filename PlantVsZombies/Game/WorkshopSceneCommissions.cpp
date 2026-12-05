@@ -36,8 +36,11 @@ std::string BattleSummary(const Workshop::World& world, const Workshop::Commissi
     return text;
 }
 // 保留至多两位小数；实际抽取始终使用完整权重。
-double DisplayPercent(double value) {
-    return std::round(value * 100) / 100;
+std::string DisplayPercent(double value) {
+    auto text = std::format("{:.2f}", value);
+    text.erase(text.find_last_not_of('0') + 1);
+    if (text.back() == '.') text.pop_back();
+    return text;
 }
 }
 
@@ -183,8 +186,12 @@ void WorkshopScene::OpenCommissionDetails(int index, bool active) {
     if (active && (index < 0 || index >= static_cast<int>(tasks.Active().size()))) return;
     if (!active && index >= Workshop::CommissionOfferCount) return;
     const bool hasTask = index >= 0;
-    const auto commission = hasTask ? (active ? tasks.Active()[index] : tasks.Offers()[index].ForTargetWave(World().NextCommissionWave()))
-                                    : Workshop::Commission{};
+    auto commission = hasTask ? (active ? tasks.Active()[index] : tasks.Offers()[index].ForTargetWave(World().NextCommissionWave()))
+                              : Workshop::Commission{};
+    if (commission.status == Workshop::CommissionStatus::Taken) {
+        const auto signedTask = std::ranges::find(tasks.Active(), commission.id, &Workshop::Commission::id);
+        if (signedTask != tasks.Active().end()) commission = *signedTask;
+    }
     auto dialog = GameMessageBox::Builder(Vector(550, 300)).Panel(1020, 560)
         .Button("返回", Vector(932, 36), Vector(100, 32), 16, [] {}, ResourceKeys::Textures::IMAGE_BUTTONSMALL).Show();
     mDismissibleDialog = dialog;
@@ -219,13 +226,17 @@ void WorkshopScene::OpenCommissionDetails(int index, bool active) {
         }
         float y = 94;
         for (const auto& line : lines) { TaskText(line, 68, y, 14); y += 29; }
-        const int rewardWave = commission.IsBattle() && commission.difficulty == 2 && commission.targetWave > 0
-            ? commission.targetWave : World().NextCommissionWave();
-        const auto chances = World().Tasks().TraitDropPercents(rewardWave);
-        const double total = chances[0] + chances[1] + chances[2];
-        TaskText(Workshop::FormatText("commission.pool", rewardWave, DisplayPercent(total)), 560, 92, 17, kTaskGreen);
-        TaskText(Workshop::FormatText("commission.trait_odds", DisplayPercent(chances[0]), DisplayPercent(chances[1]),
-            DisplayPercent(chances[2]), DisplayPercent(100 - total)), 560, 119, 14);
+        if (commission.IsBattle() && commission.difficulty == 2 && commission.status == Workshop::CommissionStatus::Taken) {
+            // 已领奖或放弃，任务板只留下占位；没有目标波可供还原历史掉率。
+            TaskText(Workshop::Text("commission.closed_pool"), 560, 92, 17, kTaskGreen);
+        } else {
+            const int rewardWave = commission.IsBattle() && commission.difficulty == 2 ? commission.targetWave : World().NextCommissionWave();
+            const auto chances = World().Tasks().TraitDropPercents(rewardWave);
+            const double total = chances[0] + chances[1] + chances[2];
+            TaskText(Workshop::FormatText("commission.pool", rewardWave, DisplayPercent(total)), 560, 92, 17, kTaskGreen);
+            TaskText(Workshop::FormatText("commission.trait_odds", DisplayPercent(chances[0]), DisplayPercent(chances[1]),
+                DisplayPercent(chances[2]), DisplayPercent(100 - total)), 560, 119, 14);
+        }
         for (int i = 0; i < Workshop::TraitCount; ++i) {
             const auto trait = static_cast<Workshop::Trait>(i); const auto& d = Workshop::DescribeTrait(trait);
             const float top = 151 + i * 40.0f;

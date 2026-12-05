@@ -2190,6 +2190,9 @@ A 口接入机器时检测该机器库存；A 口未接时检测所选路线的�
 [WORKSHOP.commission.pool]
 第 {} 波困难词条奖池 · 总掉率 {}%
 
+[WORKSHOP.commission.closed_pool]
+本委托已结束 · 本基地词条收藏
+
 [WORKSHOP.commission.pool_full]
 无保底机制；已叠满的词条会移出该档奖池，该档全满时则不再产出词条。
 

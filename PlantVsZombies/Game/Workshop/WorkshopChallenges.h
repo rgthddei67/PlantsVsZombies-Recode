@@ -20,6 +20,7 @@ struct ChallengeDefinition {
     float power = 1;
     bool lockFormation = false, noBreach = false;
     const char* stageName = ""; // 已绑定的后期档位，供接单预览和已接任务共用
+    int firstTargetWave = 0; // 签约变体适用的首个目标波；基础规则为 0
 };
 
 /** 委托和波次使用同一份倍率；移动增益不进入攻击动画或技能时钟。 */

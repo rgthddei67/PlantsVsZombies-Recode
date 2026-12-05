@@ -53,10 +53,13 @@ static_assert(static_cast<int>(Challenge::Count) == static_cast<int>(Challenge::
 constexpr auto kChallenges = [] {
     std::array<ChallengeDefinition, static_cast<int>(Challenge::Count)> all{};
     for (size_t i = 0; i < kBaseChallenges.size(); ++i) all[i] = kBaseChallenges[i];
+    all[static_cast<int>(Challenge::FastHordeTier2)].firstTargetWave = kFastHordeTier2Wave;
+    all[static_cast<int>(Challenge::FastHordeTier3)].firstTargetWave = kFastHordeTier3Wave;
     for (const auto& stage : kStages) for (int i = 1; i <= kBaseCount; ++i) {
         auto rules = static_cast<Challenge>(i) == Challenge::FastHorde
             ? kBaseChallenges[static_cast<int>(Challenge::FastHordeTier3)] : kBaseChallenges[i];
         rules.stageName = stage.name;
+        rules.firstTargetWave = stage.targetWave;
         rules.health *= rules.difficulty == 2 ? stage.hardHealth : stage.mediumHealth;
         if (rules.difficulty == 2) rules.eliteWeight += stage.hardEliteBonus;
         all[static_cast<int>(stage.first) + i - 1] = rules;

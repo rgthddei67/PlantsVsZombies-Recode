@@ -78,7 +78,13 @@ Commission ReadCommission(const nlohmann::json& j, int waves) {
         const auto& challenge = DescribeChallenge(c.challenge);
         Require(!c.legacy && c.target == 1 && c.timeLimit == 0 && challenge.difficulty == c.difficulty
             && challenge.unlockWave <= waves, "战斗委托配置错误");
+        // 待接条目尚未定档；已接占位只存档位，袭击中可以提前签下一完整波。
+        if (c.status == CommissionStatus::Offered) Require(challenge.firstTargetWave == 0, "待接委托不能预绑定档位");
+        else if (c.status == CommissionStatus::Taken) Require(challenge.firstTargetWave <= waves + 2, "已接条目档位尚未开放");
+        else Require(c.targetWave > challenge.unlockWave && c.targetWave >= challenge.firstTargetWave, "挑战档位早于首个目标波");
         if (c.status == CommissionStatus::Running) Require(c.targetWave > waves && c.targetWave <= waves + 2, "挑战目标波错误");
+        if (c.status == CommissionStatus::Ready) Require(c.targetWave <= waves, "领奖挑战的目标波尚未完成");
+        if (c.status == CommissionStatus::Expired) Require(c.targetWave <= waves + 1, "失败挑战的目标波尚未开始");
     } else {
         Require(c.timeLimit > 0 && c.targetWave == 0 && c.trait == Trait::Count, "经营委托配置错误");
         if (!c.legacy) Require(c.difficulty < 2 && c.goal <= CommissionGoal::Recycle

@@ -18,6 +18,37 @@ void BattleOffer(nlohmann::json& document, Challenge challenge) {
     c["blueprint"] = BlueprintCount;
 }
 
+/** 签约专用编号只接受适用波次；检查未接、已接、本波和重试检查点四条读档路径。 */
+void CheckSavedChallengeTiers() {
+    auto world = std::make_unique<World>();
+    std::string error;
+    const auto starter = world->Save();
+    const auto master = ChallengeAtWave(Challenge::Armor, 51);
+    auto invalid = starter;
+    BattleOffer(invalid, master);
+    Check(!world->Load(invalid, error) && world->Save() == starter, "reject a master offer before wave one");
+    invalid["state"]["completedWaves"] = 50;
+    Check(!world->Load(invalid, error), "unsigned offers never contain signed tiers, even after unlock");
+
+    auto fixture = starter;
+    fixture["state"]["completedWaves"] = 49;
+    BattleOffer(fixture, Challenge::Armor);
+    Check(world->Load(fixture, error) && world->StartAssault() && world->AcceptCommission(4), "sign wave 51 during wave 50");
+    const auto signedSave = world->Save();
+    Check(world->Load(signedSave, error) && world->Tasks().Active()[0].challenge == master, "restore early booking for first master wave");
+
+    invalid = signedSave;
+    invalid["state"]["commissions"]["active"][0]["targetWave"] = 50;
+    Check(!world->Load(invalid, error), "an active master task cannot target wave 50");
+    invalid = signedSave;
+    invalid["state"]["waveChallenge"] = static_cast<int>(master);
+    Check(!world->Load(invalid, error), "current wave cannot use next wave's tier");
+    invalid = signedSave;
+    invalid["checkpoint"]["commissions"] = starter["state"]["commissions"];
+    invalid["checkpoint"]["commissions"]["offers"][3]["challenge"] = static_cast<int>(master);
+    Check(!world->Load(invalid, error) && world->Save() == signedSave, "reject premature tiers in retry checkpoint atomically");
+}
+
 /** 逐档核对显示值，再以正式刷新、接单和完成入口抽样验证封顶后的奖励分布。 */
 void CheckLateRewardOdds() {
     Commissions tasks;
@@ -64,6 +95,7 @@ void CheckLateRewardOdds() {
 void TestWorkshopCommissions() {
     using namespace Workshop;
     CheckLateRewardOdds();
+    CheckSavedChallengeTiers();
     {
         auto oldWorld = std::make_unique<World>(); auto old = oldWorld->Save(); std::string error;
         old["schemaVersion"] = 9; old["state"]["completedWaves"] = 14;

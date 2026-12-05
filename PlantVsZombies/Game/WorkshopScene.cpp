@@ -431,6 +431,7 @@ std::shared_ptr<Button> WorkshopScene::GetControlButton(const std::string& actio
         for (int i = 0; i < Workshop::CommissionActiveLimit; ++i) {
             if (action == "commission_claim_" + std::to_string(i)) return mCommissionsDialog->GetButton(7 + i * 2);
             if (action == "commission_abandon_" + std::to_string(i)) return mCommissionsDialog->GetButton(8 + i * 2);
+            if (action == "commission_active_details_" + std::to_string(i)) return mCommissionsDialog->GetButton(17 + i);
         }
     }
     if (auto found = mPracticeControls.find(action); found != mPracticeControls.end()) return found->second;
