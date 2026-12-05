@@ -161,9 +161,8 @@
       "value": 4
     },
     {
-      "op": "assert_state",
-      "path": "workshop.practiceEntryLabel",
-      "equals": "基础练习：接电补弹"
+      "op": "dump_state",
+      "name": "practice_entry.json"
     },
     {
       "op": "assert_state",

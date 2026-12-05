@@ -1647,6 +1647,149 @@ A 抢修许可
 [WORKSHOP.diagram.target_lane_one]
 目标第 1 路
 
+[WORKSHOP.practice.button.belt]
+运输带
+[WORKSHOP.practice.button.close]
+跳过 / 返回
+[WORKSHOP.practice.button.disconnect]
+断开输入
+[WORKSHOP.practice.button.enemy_minus]
+僵尸 -1
+[WORKSHOP.practice.button.enemy_plus]
+僵尸 +1
+[WORKSHOP.practice.button.feeder]
+装填口
+[WORKSHOP.practice.button.filter]
+弹种筛选
+[WORKSHOP.practice.button.filter_ammo]
+检测：{}
+[WORKSHOP.practice.button.finish]
+完成 / 返回
+[WORKSHOP.practice.button.inspect]
+查看
+[WORKSHOP.practice.button.next]
+完成本课后继续
+[WORKSHOP.practice.button.next_lesson]
+下一课
+[WORKSHOP.practice.button.pause]
+暂停练习
+[WORKSHOP.practice.button.power]
+加工电源
+[WORKSHOP.practice.button.power_manual]
+手动电源
+[WORKSHOP.practice.button.power_off]
+手动电源：关
+[WORKSHOP.practice.button.power_on]
+手动电源：开
+[WORKSHOP.practice.button.priority]
+供电优先级
+[WORKSHOP.practice.button.priority_off]
+方案：普通供电
+[WORKSHOP.practice.button.priority_on]
+方案：优先供电
+[WORKSHOP.practice.button.reset]
+重做本课
+[WORKSHOP.practice.button.route]
+目标路线
+[WORKSHOP.practice.button.route2]
+方案2路线
+[WORKSHOP.practice.button.route_first]
+方案1：第{}路
+[WORKSHOP.practice.button.route_monitor]
+监视：第{}路
+[WORKSHOP.practice.button.route_second]
+方案2：第{}路
+[WORKSHOP.practice.button.run]
+运行练习
+[WORKSHOP.practice.button.select_machine]
+先选择机器
+[WORKSHOP.practice.button.setting_minus]
+门槛 -1
+[WORKSHOP.practice.button.setting_plus]
+门槛 +1
+[WORKSHOP.practice.button.station]
+总站
+[WORKSHOP.practice.button.stock_empty]
+设为0颗
+[WORKSHOP.practice.button.stock_full]
+设为5颗
+[WORKSHOP.practice.button.tick]
+推进1秒
+[WORKSHOP.practice.button.verify]
+开始检验
+[WORKSHOP.practice.button.wire_a]
+接 A口
+[WORKSHOP.practice.button.wire_b]
+接 B口
+[WORKSHOP.practice.button.wire_power]
+接电
+
+[WORKSHOP.practice.entry.enemy]
+练习：敌情优先
+[WORKSHOP.practice.entry.priority]
+练习：优先供电
+[WORKSHOP.practice.entry.stock]
+练习：库存停机
+[WORKSHOP.practice.entry.supply]
+基础练习：接电补弹
+
+[WORKSHOP.practice.status.active_route]
+当前方案{} → 第{}路
+[WORKSHOP.practice.status.allocation]
+需求{:.1f} / 分到{:.1f} kW
+[WORKSHOP.practice.status.box_connected]
+已接总站
+[WORKSHOP.practice.status.box_disconnected]
+未接总站
+[WORKSHOP.practice.status.branch_off]
+支路已关闭 · 不占电力
+[WORKSHOP.practice.status.check_progress]
+独立验收 {}/2
+[WORKSHOP.practice.status.complete]
+本课完成
+[WORKSHOP.practice.status.enemy_count]
+第3路僵尸：{}只
+[WORKSHOP.practice.status.feeder_manual]
+手动配送：选择目标路线
+[WORKSHOP.practice.status.follow_step]
+按步骤点选机器或亮框空格
+[WORKSHOP.practice.status.inspect_machine]
+点选机器，查看或调整配置
+[WORKSHOP.practice.status.lane_stock]
+弹仓：第2路 {}颗 · 第3路 {}颗
+[WORKSHOP.practice.status.lesson_done]
+已练 · {}
+[WORKSHOP.practice.status.machine_connected]
+已接配电箱，自动启停由箱控制
+[WORKSHOP.practice.status.machine_disconnected]
+未接配电箱
+[WORKSHOP.practice.status.machine_speed]
+本机实际产速 {:.0f}%
+[WORKSHOP.practice.status.no_demand]
+暂无用电需求
+[WORKSHOP.practice.status.output]
+输出：{}
+[WORKSHOP.practice.status.plan_signal]
+B 方案信号：{}
+[WORKSHOP.practice.status.power]
+发电 {:.0f} · 负载 {:.1f} · 实供 {:.1f} kW
+[WORKSHOP.practice.status.reserve]
+储电 {:.2f}/{:.2f} kWh · 平均产速 {:.0f}%
+[WORKSHOP.practice.status.progress]
+第 {} / {} 步
+[WORKSHOP.practice.status.signal_normal]
+B控制：普通供电
+[WORKSHOP.practice.status.signal_priority]
+B控制：优先供电
+[WORKSHOP.practice.status.stock]
+第3路库存：{}颗
+[WORKSHOP.practice.status.supply_speed]
+供电{:.0f}% → 产速{:.0f}%
+[WORKSHOP.practice.status.threshold]
+门槛：{}颗
+[WORKSHOP.practice.status.unwired_plan]
+B 未接线，使用手动方案
+
 [WORKSHOP.practice.challenge.title]
 独立分组验收
 [WORKSHOP.practice.challenge.check_resume]
@@ -1717,6 +1860,8 @@ B开（高）选优先，B关（低）选普通；A控制整组通断。信号�
 [WORKSHOP.practice.notice.wire_target]
 来源已选好，现在点接收信号的目标机器。
 
+[WORKSHOP.practice.panel.solar_intro]
+独立练习 · 场外三块晴天光伏供电，电池起始为空
 [WORKSHOP.practice.panel.title]
 戴夫的动手练习
 [WORKSHOP.practice.panel.intro]

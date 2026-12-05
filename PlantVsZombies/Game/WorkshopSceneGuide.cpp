@@ -36,6 +36,14 @@ std::string TopicName(int topic) {
 void Label(const std::string& text, float x, float y, int size = 16, glm::vec4 color = kInk) {
     GameAPP::GetInstance().DrawText(text, Vector(x, y), color, ResourceKeys::Fonts::FONT_FZCQ, size);
 }
+/** 单行图解按实绘字宽缩放，保留左侧插图和右侧纸边的留白。 */
+void DrawGuideLine(Graphics* g, const std::string& text, float x, float y, float right, int size, glm::vec4 color = kInk) {
+    if (text.empty()) return;
+    const auto& font = ResourceKeys::Fonts::FONT_FZCQ;
+    const float width = g->MeasureTextWidth(text, font, size);
+    const float scale = width > right - x ? (right - x) / width : 1.0f;
+    g->DrawText(text, font, size, color, x, y, scale);
+}
 struct Node { int topic; Vector pos; std::string label{}; };
 enum class Link { Material, Power, SignalA, SignalB };
 struct Edge { int from, to; Link kind = Link::Material; std::string label{}; };
@@ -398,7 +406,7 @@ void WorkshopScene::OpenGuide(int topic, std::vector<int> unlocks) {
     for (int mode = 0; mode < 3; ++mode)
         builder.Button(std::array<const char*, 3>{"1 全部开启", "2 手动关闲线", "3 电路自动关"}[mode], Vector(286 + mode * 224.0f, 264), Vector(214, 34), 15,
             [this, mode] { ResetPowerDemo(mode); }, ResourceKeys::Textures::IMAGE_BUTTONSMALL, false);
-    builder.Button("动手练习", Vector(689, 43), Vector(217, 34), 15, [this] { OpenPractice(RecommendedPracticeLesson(mGuideTopics[mGuidePage])); }, ResourceKeys::Textures::IMAGE_BUTTONSMALL, false);
+    builder.Button("", Vector(689, 43), Vector(217, 34), 15, [this] { OpenPractice(RecommendedPracticeLesson(mGuideTopics[mGuidePage])); }, ResourceKeys::Textures::IMAGE_BUTTONSMALL, false);
     mGuide = builder.Show();
     if (newUnlocks) {
         std::vector<std::string> keys;
@@ -511,18 +519,23 @@ void WorkshopScene::DrawGuide(Graphics* g) {
     };
     Label(TopicName(topic), 280, 93, 25, kGreen);
     picture(topic, 288, 144, 100);
-    Label(lesson.purpose, 408, 137, 17);
-    for (int i = 0; i < 3; ++i) Label(lesson.steps[i], 408, 175 + i * 29.0f, 16);
+    DrawGuideLine(g, lesson.purpose, 408, 137, 1026, 17);
+    for (int i = 0; i < 3; ++i) DrawGuideLine(g, lesson.steps[i], 408, 175 + i * 29.0f, 1026, 16);
     if (topic == 0) Label(TouchControls() ? Text("guide.controls.touch") : Text("guide.controls.desktop"), 280, 261, 13);
-    if (topic != Workshop::PowerGuide) Label(lesson.tip, 280, 282, 14, kGreen);
+    if (topic != Workshop::PowerGuide) DrawGuideLine(g, lesson.tip, 280, 282, 1026, 14, kGreen);
     g->FillRect(276, 312, 750, 192, glm::vec4(220, 224, 184, 255));
-    Label(lesson.example, 291, 319, 16, kGreen);
+    DrawGuideLine(g, lesson.example, 291, 319, 1011, 16, kGreen);
     for (const auto& edge : lesson.edges) {
         const auto source = lesson.nodes[edge.from].pos, target = lesson.nodes[edge.to].pos;
         auto direction = target - source;
         const float length = std::sqrt(direction.x * direction.x + direction.y * direction.y);
         direction = direction * (1.0f / length);
-        const auto start = source + direction * 34, end = target - direction * 34;
+        // 分流器向下出料时，连线须避开节点图标下方的名称。
+        const auto inset = [&](float down) {
+            if (down <= .8f) return 34.0f;
+            return (27.0f + g->MeasureTextSize("Mg", ResourceKeys::Fonts::FONT_FZCQ, 13).y + 3.0f) / down;
+        };
+        const auto start = source + direction * inset(direction.y), end = target - direction * inset(-direction.y);
         const int port = edge.kind == Link::SignalB ? 1 : 0;
         const bool powerWire = edge.kind == Link::Power;
         const bool signal = edge.kind == Link::SignalA || edge.kind == Link::SignalB;
