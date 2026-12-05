@@ -34,6 +34,35 @@ void Step(World& world, float seconds) {
         if (world.NextSpawnRow() >= 0) world.CommitSpawn();
     }
 }
+// 两个料仓各剩一格，三条带同拍送货；同种物料争一个空位，异种物料各占自己的空位。
+void CheckSeparateInputBuffers(Machine machine, Ammo first, Ammo second, int capacity) {
+    World& world = TestWorld();
+    auto save = world.Save();
+    save["state"]["completedWaves"] = 8;
+    std::string error;
+    const int sideBelt = MaxColumns + 3;
+    Check(world.Load(save, error) && world.Build(3, machine, 0) && world.Build(2, Machine::Belt, 0)
+        && world.Build(4, Machine::Belt, 2) && world.Build(sideBelt, Machine::Belt, 3), "build three intake lines");
+    save = world.Save();
+    auto setStock = [&](int index, Ammo item, int count) {
+        auto& cell = save["state"]["cells"][index];
+        if (item == Ammo::Pea) cell["stock"] = count;
+        else if (item == Ammo::Ice) cell["iceStock"] = count;
+        else cell["extraStock"][static_cast<int>(item) - 2] = count;
+    };
+    setStock(3, first, capacity - 1);
+    setStock(3, second, capacity - 1);
+    setStock(2, first, 1);
+    setStock(4, first, 1);
+    setStock(sideBelt, second, 1);
+    Check(world.Load(save, error) && world.StartAssault(), "start with one free slot per input buffer");
+    Step(world, TransportPeriod);
+    const auto& cells = world.Cells();
+    Check(cells[3].Inventory(first) == capacity && cells[3].Inventory(second) == capacity,
+        "both independent input buffers fill in one tick");
+    Check(cells[2].TotalStock() == 0 && cells[4].Inventory(first) == 1 && cells[sideBelt].TotalStock() == 0,
+        "only the competing belt carrying the same item keeps its cargo");
+}
 void Supply(World& world) {
     for (int row = 0; row < Rows; ++row) {
         Check(Build(world, row * MaxColumns + 2, Machine::Grower, 0), "build grower");
@@ -246,14 +275,18 @@ int main() {
     const int sideBelt = MaxColumns + 3;
     Check(Build(merge, sideBelt, Machine::Belt, 3), "build side belt");
     auto mergeSave = merge.Save();
-    for (int i : {2, 3, sideBelt}) mergeSave["state"]["cells"][i]["stock"] = 1;
+    for (int i : {2, 3}) mergeSave["state"]["cells"][i]["stock"] = 1;
+    mergeSave["state"]["cells"][sideBelt]["iceStock"] = 1;
     Check(merge.Load(mergeSave, error) && merge.StartAssault(), "start with a full receiving belt");
     Step(merge, TransportPeriod);
     Check(merge.Cells()[2].stock == 1 && merge.Cells()[3].stock == 0 && merge.Cells()[4].stock == 1
-        && merge.Cells()[sideBelt].stock == 1, "space freed this tick is unavailable to either input");
+        && merge.Cells()[sideBelt].iceStock == 1, "space freed this tick is unavailable to either input");
     Step(merge, TransportPeriod);
     Check(merge.Cells()[2].stock == 0 && merge.Cells()[3].stock == 1 && merge.Cells()[4].stock == 1
-        && merge.Cells()[sideBelt].stock == 1, "only the first input reserves the free slot next tick");
+        && merge.Cells()[sideBelt].iceStock == 1, "different items compete for the same belt slot");
+
+    CheckSeparateInputBuffers(Machine::Cannon, Ammo::Melon, Ammo::IceMelon, CannonBufferPerAmmo);
+    CheckSeparateInputBuffers(Machine::Cooler, Ammo::Pea, Ammo::Melon, 5);
 
     World& circuits = TestWorld();
     auto circuitFixture = circuits.Save(); circuitFixture["state"]["completedWaves"] = 2;

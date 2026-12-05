@@ -136,6 +136,20 @@ bool CanOutputItem(const Cell& cell, Ammo item) {
     return HasDirectionalOutput(cell.type) || cell.type == Machine::Feeder;
 }
 int CoolerOutputCount(const Cell& cell) { return cell.iceStock + cell.Inventory(Ammo::IceMelon); }
+
+struct InputBuffer {
+    int room;
+    int slot; // 独立料仓按物料编号预留；共享料仓的所有物料都占用第 0 槽。
+};
+
+/** 调用方先检查入库类型；剩余容量和预留槽必须取自同一个料仓。 */
+InputBuffer GetInputBuffer(const Cell& cell, Ammo item) {
+    if (cell.type == Machine::Cooler || cell.type == Machine::RepairAssembler)
+        return {5 - cell.Inventory(item), static_cast<int>(item)};
+    if (cell.type == Machine::Cannon)
+        return {CannonBufferPerAmmo - cell.Inventory(item), static_cast<int>(item)};
+    return {Capacity(cell.type, cell.level) - cell.TotalStock(), 0};
+}
 }
 int UpgradeCost(int baseCost, int currentLevel) {
     return currentLevel > 0 && currentLevel < MaxUpgradeLevel ? baseCost * currentLevel : 0;
@@ -428,12 +442,6 @@ bool World::Accepts(const Cell& cell, Ammo type) const {
     }
     return cell.type == Machine::Belt || cell.type == Machine::Splitter;
 }
-int World::ReceivingRoom(const Cell& cell, Ammo type) const {
-    if (!Accepts(cell, type)) return 0;
-    if (cell.type == Machine::Cooler || cell.type == Machine::RepairAssembler) return 5 - cell.Inventory(type);
-    if (cell.type == Machine::Cannon) return CannonBufferPerAmmo - cell.Inventory(type);
-    return Capacity(cell.type, cell.level) - cell.TotalStock();
-}
 
 OutputInfo World::InspectOutput(int i, bool side) const {
     OutputInfo result;
@@ -458,7 +466,7 @@ OutputInfo World::InspectOutput(int i, bool side) const {
         hasCargoType = true;
         if (!Accepts(target, ammo)) continue;
         accepts = true;
-        if (ReceivingRoom(target, ammo) > 0) result.ready = true;
+        if (GetInputBuffer(target, ammo).room > 0) result.ready = true;
     }
     result.message = result.ready ? std::string("朝") + DirectionName(direction) + " → " + Describe(target.type).name
         : !hasCargoType ? "此出口暂无对应弹药"
@@ -532,7 +540,8 @@ void World::TransportStep() {
     struct Transfer { int source, target; Ammo ammo; };
     std::array<Transfer, CellCount> transfers;
     int transferCount = 0;
-    std::array<int, CellCount> reserved{};
+    // 四邻每格每拍最多送来一件，单个料仓的预留计数最多为 4。
+    std::array<std::array<std::uint8_t, ItemCount>, CellCount> reserved{};
     for (int i = 0; i < CellCount; ++i) {
         auto& c = mCells[i];
         if (!Valid(i) || c.TotalStock() <= 0 || (!Enabled(i) && RatedPower(c.type) == 0)) continue;
@@ -559,9 +568,12 @@ void World::TransportStep() {
                     const int direction = (c.direction + (split && (sideFirst != (attempt != 0)) ? 1 : 0)) % 4;
                     const int next = Neighbor(i, direction);
                     if (next < 0) continue;
-                    if (ReceivingRoom(mCells[next], ammo) <= reserved[next]) continue;
+                    if (!Accepts(mCells[next], ammo)) continue;
+                    const auto buffer = GetInputBuffer(mCells[next], ammo);
+                    auto& reservedSlots = reserved[next][buffer.slot];
+                    if (buffer.room <= reservedSlots) continue;
                     transfers[transferCount++] = {i, next, ammo};
-                    ++reserved[next]; c.alternate = !c.alternate; moved = true; break;
+                    ++reservedSlots; c.alternate = !c.alternate; moved = true; break;
                 }
             }
             if (moved) { ++c.transferredItems[static_cast<int>(ammo)]; c.nextItem = (static_cast<int>(ammo) + 1) % ItemCount; c.iceNext = ammo == Ammo::Pea; }

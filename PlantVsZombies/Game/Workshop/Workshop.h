@@ -424,7 +424,6 @@ private:
     int Neighbor(int index, int direction) const;
     void TransportStep();
     bool Accepts(const Cell& cell, Ammo type) const;
-    int ReceivingRoom(const Cell& cell, Ammo type) const;
     bool CanCountSource(int source, CounterMode mode) const;
     int SelectedPlan(const Cell& cell) const;
     std::uint64_t CounterSourceTotal(const Cell& counter) const;
