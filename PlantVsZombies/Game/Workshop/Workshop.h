@@ -14,7 +14,7 @@
 namespace Workshop {
 inline constexpr int Level = -100; // 独立 Board 身份，不占用冒险、生存或小游戏编号
 inline constexpr int Rows = 5; // 前线行数，与独立工厂的行数无关
-inline constexpr int BaseMaxHealth = 3; // 基地初始及修复后的生命上限，单位：点
+inline constexpr int BaseMaxHealth = 3; // 新基地初始生命，单位：点；越线损失随基地进度保留
 inline constexpr int MaxColumns = 20; // 工厂最大列数；同时作为稳定格位索引的行跨度
 inline constexpr int MaxRows = 20; // 工厂最大行数
 inline constexpr int CellCount = MaxRows * MaxColumns;
@@ -25,7 +25,6 @@ inline constexpr int ColdUnlockWave = 3; // 守住此波后开放寒冰生产线
 inline constexpr float CoolingEnergy = 2.0f; // 每颗普通豌豆加工为寒冰弹额外消耗的阳光
 inline constexpr int FrontColumns = 6; // 前线可种植的列数，每格一株主植物
 inline constexpr int MaxShootersPerLane = FrontColumns; // 旧增援入口也服从同时占格上限
-inline constexpr int RepairCost = 100; // 修复一点基地生命的阳光费用
 inline constexpr int ExpansionCost = 250; // 工厂宽、高各扩建两格的阳光费用，分别不超过 20 格
 inline constexpr float GrowPeriod = 2.5f; // 基础育豆机制造一颗豌豆的间隔，单位：秒
 inline constexpr float GrowEnergy = 1.0f; // 每颗豌豆消耗的阳光能源
@@ -305,7 +304,6 @@ public:
     int WaveScrap() const { return mWaveScrap; }
     bool AddShooter(int row, bool ice = false);
     bool Expand();
-    bool Repair();
     bool StartAssault();
     /** 败局恢复开战前基地；不清空解锁、不重播已经结算的奖励。 */
     bool Retry();

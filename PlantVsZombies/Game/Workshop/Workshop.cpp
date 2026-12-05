@@ -397,10 +397,6 @@ bool World::Expand() {
     if (mPhase == Phase::Dead || (mColumns >= MaxColumns && mRows >= MaxRows) || mCompletedWaves < 3 || mEnergy < ExpansionCost) return false;
     mEnergy -= ExpansionCost; mColumns = std::min(MaxColumns, mColumns + 2); mRows = std::min(MaxRows, mRows + 2); return true;
 }
-bool World::Repair() {
-    if (mPhase == Phase::Dead || mHealth >= BaseMaxHealth || mEnergy < RepairCost) return false;
-    mEnergy -= RepairCost; ++mHealth; return true;
-}
 bool World::StartAssault() {
     if (mPhase != Phase::Planning || BlockedReactorStart() >= 0) return false;
     const int startCost = ReactorStartTotal();

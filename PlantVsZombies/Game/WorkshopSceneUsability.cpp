@@ -134,7 +134,7 @@ void WorkshopScene::DrawToolbarIcons(Graphics* g) {
         DrawUtilityIcon(g, icon, bounds.x + bounds.w * skinLeftMargin + iconInset,
             bounds.y + (bounds.h - iconSize) / 2, iconSize);
     };
-    const char* const controls[]{"pause", "start", "expand", "repair", "help", "reset", "back", "view",
+    const char* const controls[]{"pause", "start", "expand", "help", "reset", "back", "view",
         "inspect", "remove_tool", "rotate_tool", "wire_a_tool", "wire_b_tool", "disconnect_tool", "configure_tool", "fit"};
     for (const auto* action : controls) drawButtonIcon(GetControlButton(action), action);
     if (mFrontView) {

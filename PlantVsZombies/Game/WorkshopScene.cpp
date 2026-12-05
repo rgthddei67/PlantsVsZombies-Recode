@@ -337,7 +337,6 @@ void WorkshopScene::CreateControls() {
     mPauseButton = MakeButton("　暂停", 20, 52, 115, [this] { Act("pause"); });
     mStartButton = MakeButton("　开波", 142, 52, 115, [this] { SubmitAction("start"); });
     MakeButton("　扩建 " + std::to_string(Workshop::ExpansionCost), 264, 52, 115, [this] { SubmitAction("expand"); });
-    MakeButton("　修复 " + std::to_string(Workshop::RepairCost), 386, 52, 115, [this] { SubmitAction("repair"); });
     MakeButton("　图解", 508, 52, 115, [this] { ShowHelp(); });
     MakeButton("　重开", 630, 52, 115, [this] { ConfirmReset(); });
     MakeButton("　保存返回", 752, 52, 150, [this] { if (SaveBase(true)) mPending = Pending::Back; });
@@ -405,11 +404,11 @@ void WorkshopScene::SetFrontView(bool front) {
 /** 仅在本波有核电费用时为开波按钮右侧留出提示位，两种视图共用按钮命中范围。 */
 void WorkshopScene::LayoutWaveToolbar() {
     struct Slot { float x, width; };
-    constexpr std::array<Slot, 9> normal{{
-        {20, 86}, {114, 86}, {208, 106}, {322, 106}, {436, 86}, {530, 86}, {748, 148}, {906, 174}, {624, 114}
+    constexpr std::array<Slot, 8> normal{{
+        {20, 86}, {114, 86}, {208, 152}, {368, 152}, {530, 86}, {748, 148}, {906, 174}, {624, 114}
     }};
-    constexpr std::array<Slot, 9> withFee{{
-        {20, 86}, {114, 86}, {334, 100}, {438, 100}, {542, 76}, {622, 76}, {804, 138}, {946, 134}, {702, 98}
+    constexpr std::array<Slot, 8> withFee{{
+        {20, 86}, {114, 86}, {334, 136}, {478, 136}, {622, 76}, {804, 138}, {946, 134}, {702, 98}
     }};
     mDisplayedReactorFee = World().State() == Workshop::Phase::Planning ? World().ReactorStartTotal() : 0;
     const auto& slots = mDisplayedReactorFee > 0 ? withFee : normal;
@@ -491,7 +490,7 @@ std::shared_ptr<Button> WorkshopScene::GetControlButton(const std::string& actio
         if (!mFrontView) return GetControlButton("cfg_upgrade");
         return mFrontUpgradeButton;
     }
-    constexpr std::array<const char*, 8> actions{"pause", "start", "expand", "repair", "help", "reset", "back", "view"};
+    constexpr std::array<const char*, 7> actions{"pause", "start", "expand", "help", "reset", "back", "view"};
     for (size_t i = 0; i < actions.size(); ++i) if (action == actions[i]) return mUIManager.GetButton(i);
     return nullptr;
 }
@@ -568,9 +567,6 @@ void WorkshopScene::UpdateUpgradeControls() {
     expand->SetEnabled(World().State() != Workshop::Phase::Dead && World().CompletedWaves() >= 3
         && (World().Columns() < Workshop::MaxColumns || World().FactoryRows() < Workshop::MaxRows) && World().Energy() >= Workshop::ExpansionCost);
     expand->SetSkipDraw(!expand->IsEnabled());
-    auto repair = GetControlButton("repair");
-    repair->SetEnabled(World().State() != Workshop::Phase::Dead && World().Health() < Workshop::BaseMaxHealth && World().Energy() >= Workshop::RepairCost);
-    repair->SetSkipDraw(!repair->IsEnabled());
     for (size_t row = 0; row < mQuotaButtons.size(); ++row) {
         mQuotaButtons[row]->SetText(std::format("　{}路弹仓 {}/80 · 调整配额", row + 1, World().Lanes()[row].TotalStock()), ResourceKeys::Fonts::FONT_FZCQ, 14);
     }
@@ -687,10 +683,6 @@ bool WorkshopScene::Act(const std::string& action, int index, const std::string&
     else if (action == "expand") { result = World().Expand(); if (result) FitFactory(); }
     else if (action == "fit") { FitFactory(); return true; }
     else if (action == "zoom") { ZoomFactory(static_cast<float>(value) / 100, Vector(kGridX + kViewW / 2, kGridY + kViewH / 2)); return true; }
-    else if (action == "repair") {
-        result = World().Repair();
-        if (result) { mLastBaseHealth = World().Health(); mBreachNoticeUntil = 0; }
-    }
     else if (action == "start") { result = mBoard->BeginWorkshopAssault(); if (result) SetFrontView(true); }
     else if (action == "view_front") { SetFrontView(true); return true; }
     else if (action == "view_factory") { SetFrontView(false); return true; }
@@ -764,8 +756,6 @@ bool WorkshopScene::SubmitAction(const std::string& action, int index, const std
     else if (action == "expand")
         ShowError(std::format("守住第 3 波后可花费 {} 阳光扩建，工厂最大为 {}×{} 格。",
             Workshop::ExpansionCost, Workshop::MaxColumns, Workshop::MaxRows), "无法扩建");
-    else if (action == "repair")
-        ShowError(std::format("基地受损时可花费 {} 阳光修复。", Workshop::RepairCost), "无法修复");
     else if (action == "buy_power" || action == "fill_power")
         ShowError("请在准备阶段购电，并确认有可用阳光和空余储电容量。", "无法购电");
     else if (action.starts_with("commission_"))
@@ -1573,7 +1563,7 @@ nlohmann::json WorkshopScene::Inspect() const {
     j["materialWarnings"] = mMaterialWarnings; j["materialNoticeCount"] = mMaterialNoticeCount;
     j["solarProduction"] = World().SolarProduction();
     j["visibleControls"] = nlohmann::json::array();
-    for (const auto* key : {"start", "repair", "expand", "rotate_tool", "configure_tool", "disconnect_tool", "sidebar_config", "front_ability", "front_auto"})
+    for (const auto* key : {"start", "expand", "rotate_tool", "configure_tool", "disconnect_tool", "sidebar_config", "front_ability", "front_auto"})
         if (auto button = GetControlButton(key); button && !button->IsSkipDraw()) j["visibleControls"].push_back(key);
     j["configControls"] = nlohmann::json::array();
     for (const auto& [key, button] : mConfigControls) if (button->IsEnabled()) j["configControls"].push_back(key);

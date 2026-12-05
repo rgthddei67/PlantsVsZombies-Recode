@@ -32,10 +32,11 @@ for name, left, width in (("station", 580, 100), ("power tool", 688, 102)):
     assert all(reset(x, y) == toolbar(x, y) for x, y in pixels), f"opening the dialog changed the {name} button"
 # The quota dialog covers the lower edge of the Guide button, leaving the upper book icon visible.
 _, _, dialog = read_png(out / "01b_large_quota_hit.png")
-book = [(x, y) for y in range(60, 74) for x in range(446, 467) if toolbar(x, y)[0] - toolbar(x, y)[2] > 55]
+book_columns = range(384, 405)  # Guide icon in the eight-button toolbar
+book = [(x, y) for y in range(60, 74) for x in book_columns if toolbar(x, y)[0] - toolbar(x, y)[2] > 55]
 assert len(book) >= 40, "expected visible gold book strokes before opening the dialog"
 assert all(dialog(x, y) == toolbar(x, y) for x, y in book), "opening the dialog erased the exposed Guide icon"
-assert all(dialog(x, y) == dialog(470, y) for y in range(76, 80) for x in range(446, 467)), "icon drawn over the dialog"
+assert all(dialog(x, y) == dialog(470, y) for y in range(76, 80) for x in book_columns), "icon drawn over the dialog"
 first = read("warning_first")["workshop"]
 held = read("warning_held")["workshop"]
 assert first["materialNoticeCount"] == held["materialNoticeCount"], "persistent mismatch repeatedly notified"

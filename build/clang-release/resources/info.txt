@@ -2084,9 +2084,9 @@ A 口接入机器时检测该机器库存；A 口未接时检测所选路线的�
 [WORKSHOP.base.breach]
 僵尸进家！基地生命 {}/{}
 [WORKSHOP.base.rule]
-每只僵尸进家扣 1 点，生命归零时失守。
+每只僵尸进家扣 1 点，损失的生命无法恢复。
 [WORKSHOP.base.critical]
-再进一只就会失守，可点「修复」补血。
+只剩最后 1 点生命，再进一只就会失守！
 [WORKSHOP.base.defeated]
 基地生命归零，防线失守
 
