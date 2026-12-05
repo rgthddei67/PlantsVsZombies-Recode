@@ -240,6 +240,21 @@ int main() {
     Check(!transport.Rotate(0), "non-directional machines do not pretend to rotate");
     Check(transport.Rotate(2) && transport.Rotate(2), "restore grower direction");
 
+    // 3 号带先出货，23 号带后选路；下一拍 2 和 23 同时争用 3 的唯一空位。
+    World& merge = TestWorld();
+    for (int i : {2, 3, 4}) Check(Build(merge, i, Machine::Belt, 0), "build merging belt line");
+    const int sideBelt = MaxColumns + 3;
+    Check(Build(merge, sideBelt, Machine::Belt, 3), "build side belt");
+    auto mergeSave = merge.Save();
+    for (int i : {2, 3, sideBelt}) mergeSave["state"]["cells"][i]["stock"] = 1;
+    Check(merge.Load(mergeSave, error) && merge.StartAssault(), "start with a full receiving belt");
+    Step(merge, TransportPeriod);
+    Check(merge.Cells()[2].stock == 1 && merge.Cells()[3].stock == 0 && merge.Cells()[4].stock == 1
+        && merge.Cells()[sideBelt].stock == 1, "space freed this tick is unavailable to either input");
+    Step(merge, TransportPeriod);
+    Check(merge.Cells()[2].stock == 0 && merge.Cells()[3].stock == 1 && merge.Cells()[4].stock == 1
+        && merge.Cells()[sideBelt].stock == 1, "only the first input reserves the free slot next tick");
+
     World& circuits = TestWorld();
     auto circuitFixture = circuits.Save(); circuitFixture["state"]["completedWaves"] = 2;
     circuitFixture["state"]["energy"] = 1000;
@@ -254,7 +269,10 @@ int main() {
         && !circuits.CanConnect(2, 0, 1) && !circuits.CanConnect(2, 19, 0)
         && circuits.Save() == wiredSave, "wire preview shares port validation without mutation");
     Check(circuits.StartAssault(), "run circuits");
-    Step(circuits, 1); Check(circuits.Cells()[4].signal && circuits.Cells()[5].signal, "both high");
+    Step(circuits, TransportPeriod);
+    Check(circuits.Cells()[2].signal && !circuits.Cells()[4].signal && !circuits.Cells()[5].signal,
+        "switch output propagates to gates on the following tick");
+    Step(circuits, TransportPeriod); Check(circuits.Cells()[4].signal && circuits.Cells()[5].signal, "both high");
     Check(circuits.Configure(2), "lower A"); Step(circuits, 1);
     Check(!circuits.Cells()[4].signal && circuits.Cells()[5].signal, "AND and OR differ for mixed inputs");
     Check(Build(circuits, 6, Machine::Timer, 0), "timer"); Step(circuits, 2.5f);

@@ -466,20 +466,21 @@ OutputInfo World::InspectOutput(int i, bool side) const {
     return result;
 }
 
-/** 同拍库存快照与目标预留共同保证混装弹药每拍只走一格，堵塞不复制、不丢货。 */
+/** 电路读取上一拍信号；物流按拍初库存预留目标容量，选路结束后统一搬运。 */
 void World::TransportStep() {
-    const auto before = mCells;
+    std::array<bool, CellCount> previousSignals;
+    std::ranges::transform(mCells, previousSignals.begin(), &Cell::signal);
     for (int i = 0; i < CellCount; ++i) {
         auto& c = mCells[i];
-        const bool a = c.inputs[0] >= 0 && before[c.inputs[0]].signal;
-        const bool b = c.inputs[1] >= 0 && before[c.inputs[1]].signal;
+        const bool a = c.inputs[0] >= 0 && previousSignals[c.inputs[0]];
+        const bool b = c.inputs[1] >= 0 && previousSignals[c.inputs[1]];
         switch (c.type) {
         case Machine::Switch: c.signal = c.manual; break;
         case Machine::Reactor: c.signal = ReactorAt(i).temperature >= 82; break;
         case Machine::EnemySensor:
             c.signal = mEnemyCounts[c.route] >= c.setting; break;
         case Machine::StockSensor: case Machine::StockRegulator: {
-            const auto& source = c.inputs[0] >= 0 ? before[c.inputs[0]] : c;
+            const auto& source = c.inputs[0] >= 0 ? mCells[c.inputs[0]] : c;
             const auto& lane = mLanes[c.route];
             const int count = c.inputs[0] >= 0 ? (c.filter < 0 ? source.TotalStock() : source.Inventory(static_cast<Ammo>(c.filter)))
                 : c.filter < 0 ? lane.TotalStock() : c.filter < AmmoCount ? lane.Inventory(static_cast<Ammo>(c.filter)) : 0;
@@ -527,20 +528,25 @@ void World::TransportStep() {
         default: c.signal = false; break;
         }
     }
-    std::array<std::array<int, ItemCount>, CellCount> incoming{};
+    // 每格每拍至多出一份货。延后修改格内库存，同拍腾出的空间要等下一拍才能接货。
+    struct Transfer { int source, target; Ammo ammo; };
+    std::array<Transfer, CellCount> transfers;
+    int transferCount = 0;
+    std::array<int, CellCount> reserved{};
     for (int i = 0; i < CellCount; ++i) {
         auto& c = mCells[i];
-        if (!Valid(i) || before[i].TotalStock() <= 0 || (!Enabled(i) && RatedPower(c.type) == 0)) continue;
+        if (!Valid(i) || c.TotalStock() <= 0 || (!Enabled(i) && RatedPower(c.type) == 0)) continue;
         bool moved = false;
         for (int choice = 0; choice < ItemCount && !moved; ++choice) {
             const auto ammo = static_cast<Ammo>((c.nextItem + choice) % ItemCount);
-            if (before[i].Inventory(ammo) <= 0 || !CanOutputItem(c, ammo)) continue;
+            if (c.Inventory(ammo) <= 0 || !CanOutputItem(c, ammo)) continue;
             if (c.type == Machine::Feeder) {
                 const int filter = ActiveFilter(i);
                 if (ammo == Ammo::Scrap || (filter >= 0 && filter != static_cast<int>(ammo))) continue;
                 auto& lane = mLanes[ActiveRoute(i)];
                 if (lane.TotalStock() < MagazineCapacity && lane.Inventory(ammo) < lane.Quota(ammo)) {
-                    --c.Inventory(ammo); ++lane.Inventory(ammo); ++mDelivered; moved = true;
+                    transfers[transferCount++] = {i, -1, ammo}; // 前线弹仓立即占用配额，后续装填口可见。
+                    ++lane.Inventory(ammo); ++mDelivered; moved = true;
                     mCommissions.Record(CommissionGoal::Deliver);
                 }
             } else {
@@ -553,17 +559,19 @@ void World::TransportStep() {
                     const int direction = (c.direction + (split && (sideFirst != (attempt != 0)) ? 1 : 0)) % 4;
                     const int next = Neighbor(i, direction);
                     if (next < 0) continue;
-                    const auto& target = before[next];
-                    const int reserved = std::accumulate(incoming[next].begin(), incoming[next].end(), 0);
-                    if (ReceivingRoom(target, ammo) <= reserved) continue;
-                    --c.Inventory(ammo); ++incoming[next][static_cast<int>(ammo)]; c.alternate = !c.alternate; moved = true; break;
+                    if (ReceivingRoom(mCells[next], ammo) <= reserved[next]) continue;
+                    transfers[transferCount++] = {i, next, ammo};
+                    ++reserved[next]; c.alternate = !c.alternate; moved = true; break;
                 }
             }
             if (moved) { ++c.transferredItems[static_cast<int>(ammo)]; c.nextItem = (static_cast<int>(ammo) + 1) % ItemCount; c.iceNext = ammo == Ammo::Pea; }
         }
     }
-    for (int i = 0; i < CellCount; ++i)
-        for (int a = 0; a < ItemCount; ++a) mCells[i].Inventory(static_cast<Ammo>(a)) += incoming[i][a];
+    for (int i = 0; i < transferCount; ++i) {
+        const auto& [source, target, ammo] = transfers[i];
+        --mCells[source].Inventory(ammo);
+        if (target >= 0) ++mCells[target].Inventory(ammo);
+    }
 }
 
 void World::Tick(float seconds) {
