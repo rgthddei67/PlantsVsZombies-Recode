@@ -3,6 +3,8 @@ import json
 import sys
 from pathlib import Path
 
+from verify_preview_opacity import read_png
+
 out = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("build/clang-release/autotest/out/smoke_workshop_usability")
 
 
@@ -21,6 +23,13 @@ def read(name):
 
 
 assert read("status")["status"] == "passed"
+# The quota dialog covers the lower edge of the Guide button, leaving the upper book icon visible.
+_, _, toolbar = read_png(out / "01_toolbar_and_quota.png")
+_, _, dialog = read_png(out / "01b_large_quota_hit.png")
+book = [(x, y) for y in range(60, 74) for x in range(446, 467) if toolbar(x, y)[0] - toolbar(x, y)[2] > 55]
+assert len(book) >= 40, "expected visible gold book strokes before opening the dialog"
+assert all(dialog(x, y) == toolbar(x, y) for x, y in book), "opening the dialog erased the exposed Guide icon"
+assert all(dialog(x, y) == dialog(470, y) for y in range(76, 80) for x in range(446, 467)), "icon drawn over the dialog"
 first = read("warning_first")["workshop"]
 held = read("warning_held")["workshop"]
 assert first["materialNoticeCount"] == held["materialNoticeCount"], "persistent mismatch repeatedly notified"

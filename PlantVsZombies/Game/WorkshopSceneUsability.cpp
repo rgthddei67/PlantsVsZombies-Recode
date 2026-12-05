@@ -125,7 +125,6 @@ void WorkshopScene::DrawUtilityIcon(Graphics* g, const std::string& action, floa
 }
 
 void WorkshopScene::DrawToolbarIcons(Graphics* g) {
-    if (mUIManager.GetTopActiveMessageBox()) return;
     constexpr float iconSize = 20.0f; // 工具栏图标边长，逻辑像素
     constexpr float skinLeftMargin = 0.07f; // BUTTONSMALL 左侧透明边占贴图宽度的比例
     constexpr float iconInset = 5.0f; // 图标距按钮可见左边缘的留白，逻辑像素
@@ -145,6 +144,8 @@ void WorkshopScene::DrawToolbarIcons(Graphics* g) {
         drawButtonIcon(mAutomaticButton, "rotate_tool");
     }
     else for (const auto& button : mQuotaButtons) drawButtonIcon(button, "magazine");
+    // 图标随按钮底图一起绘制，由弹窗自然遮挡；物料警告仅在操作工坊时显示。
+    if (mUIManager.GetTopActiveMessageBox()) return;
     if (!mFrontView) {
         // 在机器、接线和操作高亮之后绘制，放到上沿中央，避开两侧 A/B 端口。
         g->PushClipRect(16, 168, 780, 410);
