@@ -177,16 +177,8 @@ void AdaptiveHelmetZombie::SaveExtraData(nlohmann::json& j) const
 
 void AdaptiveHelmetZombie::LoadExtraData(const nlohmann::json& j)
 {
-	PlantDamageOrigin loaded;
-	loaded.kind = static_cast<PlantDamageOriginKind>(std::clamp(
-		j.value("adaptedOriginKind", 0),
-		static_cast<int>(PlantDamageOriginKind::NONE),
-		static_cast<int>(PlantDamageOriginKind::ASH)));
-	loaded.lineage = static_cast<PlantType>(std::clamp(
-		j.value("adaptedOriginLineage", static_cast<int>(PlantType::NUM_PLANT_TYPES)),
-		static_cast<int>(PlantType::PLANT_PEASHOOTER),
-		static_cast<int>(PlantType::NUM_PLANT_TYPES)));
-	ApplyAdaptedOriginState(loaded);
+	ApplyAdaptedOriginState(PlantDamageOrigin::FromSaved(
+		j.value("adaptedOriginKind", 0), j.value("adaptedOriginLineage", -1)));
 	ConfigureFollowers();
 	SyncFollowerPresentation();
 }

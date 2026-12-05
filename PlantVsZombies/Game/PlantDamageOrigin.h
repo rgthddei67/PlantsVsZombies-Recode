@@ -50,6 +50,18 @@ struct PlantDamageOrigin {
 		return { PlantDamageOriginKind::ASH, PlantType::NUM_PLANT_TYPES };
 	}
 
+	/** 旧档的灰烬谱系占位值随植物枚举扩展而变化，只有植物来源才解码谱系。 */
+	static constexpr PlantDamageOrigin FromSaved(int savedKind, int savedLineage)
+	{
+		if (savedKind == static_cast<int>(PlantDamageOriginKind::ASH)) return Ash();
+		if (savedKind == static_cast<int>(PlantDamageOriginKind::PLANT_LINEAGE)
+			&& savedLineage >= static_cast<int>(PlantType::PLANT_PEASHOOTER)
+			&& savedLineage < static_cast<int>(PlantType::NUM_PLANT_TYPES)) {
+			return { PlantDamageOriginKind::PLANT_LINEAGE, static_cast<PlantType>(savedLineage) };
+		}
+		return {};
+	}
+
 	constexpr bool IsValid() const
 	{
 		return kind == PlantDamageOriginKind::ASH
@@ -60,6 +72,6 @@ struct PlantDamageOrigin {
 
 	constexpr bool operator==(const PlantDamageOrigin& other) const
 	{
-		return kind == other.kind && lineage == other.lineage;
+		return kind == other.kind && (kind != PlantDamageOriginKind::PLANT_LINEAGE || lineage == other.lineage);
 	}
 };

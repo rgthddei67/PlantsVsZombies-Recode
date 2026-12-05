@@ -10,6 +10,7 @@
 #include "GameInfoSaver.h"
 #include "DeltaTime.h"
 #include "ResourceKeys.h"
+#include <cstdint>
 #include <limits>
 #include <stdexcept>
 #include <format>
@@ -18,6 +19,13 @@
 namespace {
 constexpr float kWorkshopSpawnX = 1060.0f; // 复用草坪右侧正常出生区域，单位：世界像素
 constexpr int kWorkshopFirstShooterColumn = 2; // 第一株站第三列，增援依次补到房屋方向
+
+/** 把存活植株的剩余生命换算到新上限，整数四舍五入，同上限时逐点继承。 */
+int RescaleLivingPlantHealth(int health, int oldMaximum, int newMaximum) {
+    oldMaximum = std::max(1, oldMaximum);
+    const auto scaled = static_cast<std::int64_t>(std::clamp(health, 1, oldMaximum)) * newMaximum;
+    return std::max(1, static_cast<int>((scaled + oldMaximum / 2) / oldMaximum));
+}
 }
 
 /** 准备期锁定开波天气；查看预报、重进场景或读档均不重新抽取。 */
@@ -86,11 +94,13 @@ std::string Board::WorkshopPlantPlacementReason(PlantType type, int row, int col
 bool Board::PlaceWorkshopPlant(PlantType type, int row, int column) {
     if (!WorkshopPlantPlacementReason(type, row, column).empty()) return false;
     const auto& info = *Workshop::FindPlant(type);
-    int inheritedLevel = 1; float healthRatio = 1;
-    if (IsUpgradePlantType(type)) {
+    const bool isUpgrade = IsUpgradePlantType(type);
+    int inheritedLevel = 1, oldHealth = 1, oldMaximum = 1;
+    if (isUpgrade) {
         const auto* base = GetNormalPlantAt(row, column);
         inheritedLevel = base->GetWorkshopUpgradeLevel();
-        healthRatio = static_cast<float>(base->mPlantHealth) / std::max(1, base->mPlantMaxHealth);
+        oldHealth = base->mPlantHealth;
+        oldMaximum = base->mPlantMaxHealth;
     }
     const int cost = Workshop::PlantCost(*mWorkshop, info);
     if (cost > 0 && !mWorkshop->SpendEnergy(static_cast<float>(cost))) return false;
@@ -99,13 +109,10 @@ bool Board::PlaceWorkshopPlant(PlantType type, int row, int column) {
     if (cost == 0) mWorkshop->Tasks().ConsumeFreeUse(info.blueprint);
     if (type == PlantType::PLANT_GATLINGPEA) {
         static_cast<GatlingPea*>(plant)->InheritWorkshopLevel(inheritedLevel);
-        plant->mPlantHealth = std::max(1, static_cast<int>(plant->mPlantMaxHealth * healthRatio));
+    } else if (type == PlantType::PLANT_WINTERMELON || type == PlantType::PLANT_DEEPWINTERMELON) {
+        static_cast<MelonPult*>(plant)->InheritWorkshopLevel(inheritedLevel);
     }
-    if (type == PlantType::PLANT_WINTERMELON || type == PlantType::PLANT_DEEPWINTERMELON) {
-        auto* melon = static_cast<MelonPult*>(plant);
-        melon->InheritWorkshopLevel(inheritedLevel);
-        melon->mPlantHealth = std::max(1, static_cast<int>(melon->mPlantMaxHealth * healthRatio));
-    }
+    if (isUpgrade) plant->mPlantHealth = RescaleLivingPlantHealth(oldHealth, oldMaximum, plant->mPlantMaxHealth);
     if (info.ammo != Workshop::Ammo::Count) mWorkshop->EnsureAmmoQuota(row, info.ammo);
     if (type == PlantType::PLANT_ICESTORAGENUT) mWorkshop->EnsureAmmoQuota(row, Workshop::Ammo::RepairKit);
     mWorkshop->StartPlantCooldown(info.key, GameDataManager::GetInstance().GetPlantCooldown(type));
@@ -119,9 +126,9 @@ float Board::GetWorkshopZombieHealthMultiplier() const { return mWorkshop ? mWor
 
 void Board::ScaleWorkshopPlantHealth(Plant* plant, float multiplier) {
     if (!plant || !plant->IsActive() || plant->mPlantHealth <= 0 || multiplier == 1) return;
-    const float ratio = static_cast<float>(plant->mPlantHealth) / std::max(1, plant->mPlantMaxHealth);
+    const int oldMaximum = plant->mPlantMaxHealth;
     plant->mPlantMaxHealth = std::max(1, static_cast<int>(std::lround(plant->mPlantMaxHealth * multiplier)));
-    plant->mPlantHealth = std::clamp(static_cast<int>(std::lround(plant->mPlantMaxHealth * ratio)), 1, plant->mPlantMaxHealth);
+    plant->mPlantHealth = RescaleLivingPlantHealth(plant->mPlantHealth, oldMaximum, plant->mPlantMaxHealth);
 }
 
 bool Board::ClaimWorkshopCommission(int index) {

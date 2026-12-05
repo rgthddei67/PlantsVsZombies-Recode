@@ -357,6 +357,8 @@ void Squash::ApplySquashDamage()
 
 			if (zombie->mBodyHealth <= kSquashDamage && zombie->CanBeSquashedInstantly())
 			{
+				// 直接压死也要提交本体死亡，工坊据此区分实战击杀和活体清场。
+				zombie->mBodyHealth = 0;
 				zombie->Die();
 			}
 			else 

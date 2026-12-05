@@ -155,12 +155,12 @@ def generate():
         snap("clean_" + tag)
         load("clean_" + tag, [("/state/completedWaves", 14), ("/state/energy", 6000), ("/guideSeenWave", 14),
             ("/state/commissions/blueprints", [True] * 3 + [False] * 5), ("/state/commissions/freeUses", [1] * 3 + [0] * 5),
-            ("/battle/plants/0/extraData/workshopUpgradeLevel", 3), ("/battle/plants/0/health", 150)])
+            ("/battle/plants/0/extraData/workshopUpgradeLevel", 3), ("/battle/plants/0/health", 49)])
         clear_guides()
         act("plant", 0, "heavy_gatling", 2)
         wait()
         check("nativePlantsByCell.0_2.level", 3)
-        check("nativePlantsByCell.0_2.hp", 150)
+        check("nativePlantsByCell.0_2.hp", 49)
         for row in range(1, 5):
             act("remove_plant", row, value=2)
         if flame:

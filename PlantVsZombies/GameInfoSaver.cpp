@@ -1727,16 +1727,8 @@ void GameInfoSaver::RestoreRemainingDocument(Board* board, CardSlotManager* mana
 		}
 
 		if (bullet) {
-			PlantDamageOrigin savedOrigin;
-			savedOrigin.kind = static_cast<PlantDamageOriginKind>(std::clamp(
-				b.value("plantOriginKind", 0),
-				static_cast<int>(PlantDamageOriginKind::NONE),
-				static_cast<int>(PlantDamageOriginKind::ASH)));
-			savedOrigin.lineage = static_cast<PlantType>(std::clamp(
-				b.value("plantOriginLineage", static_cast<int>(PlantType::NUM_PLANT_TYPES)),
-				static_cast<int>(PlantType::PLANT_PEASHOOTER),
-				static_cast<int>(PlantType::NUM_PLANT_TYPES)));
-			bullet->SetPlantDamageOrigin(savedOrigin.IsValid() ? savedOrigin : PlantDamageOrigin{});
+			bullet->SetPlantDamageOrigin(PlantDamageOrigin::FromSaved(
+				b.value("plantOriginKind", 0), b.value("plantOriginLineage", -1)));
 			bullet->RestoreSavedPresentationState(
 				type, b.value("hitTorchwoodColumn", -1),
 				b.value("hitAuroraTorchwoodColumn", -1));

@@ -23,6 +23,7 @@ namespace {
 		case PlantType::PLANT_KERNELPULT:
 		case PlantType::PLANT_MELONPULT:
 		case PlantType::PLANT_WINTERMELON:
+		case PlantType::PLANT_DEEPWINTERMELON:
 			return true;
 		default:
 			return false;

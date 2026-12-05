@@ -79,11 +79,14 @@ def generate():
     act("select_shooter", index=3, value=2)
     act("upgrade")
     save("upgraded_base")
-    # Isolate one plant when patching the old base's remaining health.
-    load("upgraded_base", [("/battle/plants/0/health", 135)])
+    # Only the winter melon remains. Cover both a changed maximum and the old 49 -> 48 truncation.
+    load("upgraded_base", [("/battle/plants/0/health", 49), ("/battle/plants/0/maxHealth", 250)])
+    plant("deep_wintermelon", 3, 2)
+    expect("nativePlantsByCell.3_2.hp", 59)
+    load("upgraded_base", [("/battle/plants/0/health", 49)])
     plant("deep_wintermelon", 3, 2)
     expect("nativePlantsByCell.3_2.level", 2)
-    expect("nativePlantsByCell.3_2.hp", 135)
+    expect("nativePlantsByCell.3_2.hp", 49)
     plant("spring_squash", 2, 4)
     expect("nativePlantsByCell.2_4.springExtended", True)
     plant("umbrella", 3, 1)
@@ -109,11 +112,19 @@ def generate():
     enemy("GARGANTUAR", 4, 875)
     enemy("NORMAL", 2, 646)
     save("targets")
-    load("targets", [("/state/remainingSpawns", 0), ("/state/assaultTypes", [])])
+    # Older bases can still carry defeat commissions. A squash kill should advance one exactly once.
+    load("targets", [("/state/remainingSpawns", 0), ("/state/assaultTypes", []),
+                     ("/state/commissions/offers/0/goal", 3), ("/state/commissions/offers/0/legacy", True)])
+    act("commission_accept", index=0)
+    expect("commissions.active.0.progress", 0)
     expect("nativePlantsByCell.2_4.springState", "RISING", True)
     op("wait_seconds", value=0.2)
     op("screenshot", name="spring_jump.png")
     expect("nativePlantsByCell.2_4.springState", "WAITING_FOR_KIT", True)
+    expect("rewardedZombies", [3])
+    expect("waveScrap", 1)
+    expect("pendingScrap", 1)
+    expect("commissions.active.0.progress", 1)
     expect("nativePlantsByCell.3_2.deepMelonCharge", 3, True)
     expect("nativePlantsByCell.3_2.crystalPayload", True)
     expect("nativePlantsByCell.2_4.springCompressed", True)
@@ -131,6 +142,9 @@ def generate():
     expect("nativeBullets.0.deepFreeze", True)
     save("fourth_in_flight")
     load("fourth_in_flight")
+    expect("rewardedZombies", [3])
+    expect("waveScrap", 1)
+    expect("commissions.active.0.progress", 1)
     expect("nativeBullets.0.deepFreeze", True)
     expect("nativePlantsByCell.2_4.springState", "REARMING")
     expect("nativePlantsByCell.2_4.springCompressed", True)
@@ -152,11 +166,38 @@ def generate():
     op("wait_frames", value=60)
     save("planning_wait")
     act("start")
+    # Test the remaining rearm time without a random wave killing the squash before it can jump.
+    save("rearm_assault")
+    load("rearm_assault", [("/state/remainingSpawns", 0), ("/state/assaultTypes", []),
+                          ("/battle/zombies", [])])
+    enemy("GARGANTUAR", 0, 995)
     op("wait_value", path="workshop.nativePlantsByCell.2_4.springState", equals="IDLE", timeout=25)
     enemy("NORMAL", 2, 646)
     expect("nativePlantsByCell.2_4.springState", "LOOKING", True)
     expect("nativePlantsByCell.2_4.springState", "WAITING_FOR_KIT", True)
     expect("fired", 4)
+
+    # Compare the two winter melons against the same five-second ladder scan.
+    load("before_lineup")
+    plant("melon", 4, 2)
+    plant("wintermelon", 4, 2)
+    act("start")
+    enemy("ELITE_LADDER", 3, 995)
+    enemy("ELITE_LADDER", 4, 995)
+    for identity in (1, 2):
+        expect(f"nativeZombiesByID.{identity}.maxHp", 1150, True)
+
+    # Isolate one helmet and restore the ash lineage placeholder written before deep winter melon.
+    load("assault", [("/state/assaultTypes", [0]), ("/state/remainingSpawns", 1), ("/state/spawnClock", 5)])
+    enemy("ADAPTIVE_HELMET", 0, 995)
+    op("ash_damage_zombie", row=0, damage=200)
+    expect("nativeZombiesByID.1.helmetHp", 0)
+    save("ash_adapted")
+    load("ash_adapted", [("/battle/zombies/0/extraData/adaptedOriginLineage", 83)])
+    op("ash_damage_zombie", row=0, damage=200)
+    expect("nativeZombiesByID.1.hp", 800)
+    op("damage_zombie", row=0, damage=200, source="PLANT", plantType="PLANT_PEASHOOTER")
+    expect("nativeZombiesByID.1.hp", 600)
     op("quit")
     path = ROOT / "generated" / (NAME + ".json")
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -178,7 +219,7 @@ def verify():
     assert 0 < squash_timer("between_waves") == squash_timer("planning_wait") < 20
     for name in ("catalog", "frontline", "blueprint_lineup", "spring_preview", "spring_jump", "spring_compressed", "charged_flight", "freeze"):
         assert (out / (name + ".png")).stat().st_size > 0
-    print("Passed unlock, free purchases, second jump, fourth-shot reload and two-row freeze.")
+    print("Passed unlocks, upgrade health, squash kill credit, charged shots, ladder scans and legacy ash immunity.")
 
 
 if __name__ == "__main__":
