@@ -4,7 +4,6 @@
 namespace Workshop {
 enum class Trait { Firepower, Vitality, Production, Power, Sunshine, Overload, Industry, Miracle, EternalDay, Count };
 inline constexpr int TraitCount = static_cast<int>(Trait::Count);
-inline constexpr std::array<int, 3> TraitChances{25, 4, 1}; // 每条困难挑战的绝对百分比，其余70%不出词条，无保底
 inline constexpr int CommonTraitLimit = 5; // 普通同类累计层数上限，史诗和传奇每种只领一次
 inline constexpr float CommonTraitBonus = .1f; // 普通每层增加10个百分点，各普通加成先相加
 inline constexpr float OverloadDamageBonus = .5f; // 史诗火力超载增加50个百分点伤害

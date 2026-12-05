@@ -2,6 +2,7 @@
 #include "Workshop.h"
 #include <algorithm>
 #include <cmath>
+#include <numeric>
 #include <stdexcept>
 #include <unordered_set>
 
@@ -12,9 +13,26 @@ constexpr int kMediumBattleSun = 300; // 中等单机制战斗基础阳光
 constexpr std::array<int, 3> kHardBattleSun{1800, 2700, 3600}; // 困难单/双/三机制基础阳光，已包含确认的三倍奖励
 constexpr int kRewardStageWaves = 5, kRewardStageLimit = 10; // 每守住五波加一档，最多十档增长
 constexpr int kLateQuotaStart = 30, kLateQuotaLimit = 5; // 第35波刷新起额外提高生产/配送目标，每五波一档，至55波封顶
+constexpr std::array<int, 3> kBlueprintBase{0, 5, 25}; // 简单、中等、困难委托的基础蓝图概率，百分比
+constexpr std::array<int, 3> kTraitBase{25, 4, 1}; // 普通、史诗、传奇的基础绝对百分比，也决定新增概率的分配比例
+constexpr int kTraitTotal = std::accumulate(kTraitBase.begin(), kTraitBase.end(), 0); // 困难词条基础总概率，百分比
+constexpr int kFirstBonusWave = 36, kBonusInterval = 5; // 首次提高掉率的目标波及之后的波次间隔
+constexpr int kBonusStep = 2, kBonusCap = 10; // 每档新增及最大额外掉率，单位为百分点
 constexpr std::array<std::array<int, 2>, 3> kTargets{{
     {60, 180}, {45, 140}, {8, 20}
 }}; // 经营目标为接取后的生产件数、配送件数和回收份数；困难不再使用累计目标
+
+int RewardBonus(int wave) {
+    if (wave < kFirstBonusWave) return 0;
+    return std::min(kBonusCap, (1 + (wave - kFirstBonusWave) / kBonusInterval) * kBonusStep);
+}
+
+/** 每个百分点细分为 kTraitTotal 份，使每一档新增概率都能按原比例精确分配。 */
+std::array<int, 3> TraitTickets(int wave) {
+    auto tickets = kTraitBase;
+    for (int& count : tickets) count *= kTraitTotal + RewardBonus(wave);
+    return tickets;
+}
 
 void Require(bool value, const char* message) {
     if (!value) throw std::runtime_error(message);
@@ -93,6 +111,21 @@ const char* CommissionDifficultyName(int difficulty) {
     constexpr std::array<const char*, 3> names{"简单", "中等", "困难"};
     return names.at(difficulty);
 }
+int BlueprintDropPercent(int difficulty, int wave) {
+    return kBlueprintBase.at(difficulty) + (difficulty == 0 ? 0 : RewardBonus(wave));
+}
+
+std::array<double, 3> Commissions::TraitDropPercents(int targetWave) const {
+    const auto tickets = TraitTickets(targetWave);
+    std::array<double, 3> chances{};
+    for (int i = 0; i < TraitCount; ++i) {
+        const auto trait = static_cast<Trait>(i);
+        if (mTraits[i] >= TraitLimit(trait)) continue;
+        const int rarity = DescribeTrait(trait).rarity;
+        chances[rarity] = static_cast<double>(tickets[rarity]) / kTraitTotal;
+    }
+    return chances;
+}
 std::uint32_t Commissions::Random() {
     mRandom ^= mRandom << 13; mRandom ^= mRandom >> 17; mRandom ^= mRandom << 5;
     return mRandom;
@@ -135,7 +168,7 @@ void Commissions::Refresh(int waves) {
             if (i == 2 && waves >= ReactorUnlockWave) c.reactorKits = 2;
             c.remaining = c.timeLimit = CommissionDeadlines[c.difficulty];
         }
-        if (Random() % 100 < static_cast<unsigned>(BlueprintChances[c.difficulty]) && !candidates.empty()) {
+        if (Random() % 100 < static_cast<unsigned>(BlueprintDropPercent(c.difficulty, waves + 1)) && !candidates.empty()) {
             const auto at = Random() % candidates.size();
             c.blueprint = candidates[at]; candidates.erase(candidates.begin() + at);
         }
@@ -156,9 +189,12 @@ void Commissions::OnWaveCompleted(int completedWaves) {
 void Commissions::Complete(Commission& c) {
     c.progress = c.target; c.status = CommissionStatus::Ready;
     if (!c.IsBattle() || c.difficulty != 2) return;
-    int roll = Random() % 100;
+    const auto tickets = TraitTickets(c.targetWave);
+    const auto draw = Random();
+    // 保留原百分骰所在区间，再用同一随机数细分区间；早期旧存档的确定性结果与随机序列均延续。
+    int roll = (draw % 100) * kTraitTotal + (draw / 100) % kTraitTotal;
     for (int rarity = 0; rarity < 3; ++rarity) {
-        if (roll >= TraitChances[rarity]) { roll -= TraitChances[rarity]; continue; }
+        if (roll >= tickets[rarity]) { roll -= tickets[rarity]; continue; }
         std::vector<Trait> candidates;
         for (int i = 0; i < TraitCount; ++i) {
             const auto trait = static_cast<Trait>(i);

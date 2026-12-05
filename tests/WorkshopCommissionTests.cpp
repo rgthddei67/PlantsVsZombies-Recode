@@ -17,10 +17,53 @@ void BattleOffer(nlohmann::json& document, Challenge challenge) {
     c["challenge"] = static_cast<int>(challenge); c["target"] = 1; c["remaining"] = 0; c["timeLimit"] = 0;
     c["blueprint"] = BlueprintCount;
 }
+
+/** 逐档核对显示值，再以正式刷新、接单和完成入口抽样验证封顶后的奖励分布。 */
+void CheckLateRewardOdds() {
+    Commissions tasks;
+    for (const int wave : {1, 35, 36, 40, 41, 45, 46, 50, 51, 55, 56, 57, 100}) {
+        const int bonus = wave < 36 ? 0 : wave < 41 ? 2 : wave < 46 ? 4 : wave < 51 ? 6 : wave < 56 ? 8 : 10;
+        Check(BlueprintDropPercent(0, wave) == 0 && BlueprintDropPercent(1, wave) == 5 + bonus
+            && BlueprintDropPercent(2, wave) == 25 + bonus, "blueprint grade boundaries");
+        const auto rates = tasks.TraitDropPercents(wave);
+        for (int i = 0; i < 3; ++i)
+            Check(std::abs(rates[i] - (30 + bonus) * std::array{25, 4, 1}[i] / 30.0) < 1e-9, "exact rarity split");
+    }
+    std::array<int, 3> offers{}, blueprints{}, traits{};
+    int completed = 0;
+    for (unsigned seed = 1; seed <= 20000; ++seed) {
+        tasks.Reset(seed, 55);
+        int hard = -1;
+        for (int i = 0; i < CommissionOfferCount; ++i) {
+            const auto& c = tasks.Offers()[i];
+            ++offers[c.difficulty];
+            if (c.blueprint != Blueprint::Count) ++blueprints[c.difficulty];
+            if (c.difficulty == 2) hard = i;
+        }
+        if (hard < 0) continue;
+        Check(tasks.Accept(hard, 56), "accept capped reward offer");
+        tasks.OnWaveCompleted(56);
+        const auto trait = tasks.Active()[0].trait;
+        if (trait != Trait::Count) ++traits[DescribeTrait(trait).rarity];
+        ++completed;
+    }
+    Check(blueprints[0] == 0 && std::abs(blueprints[1] / double(offers[1]) - .15) < .01
+        && std::abs(blueprints[2] / double(offers[2]) - .35) < .015, "cap applies when generating new offers");
+    for (int i = 0; i < 3; ++i)
+        Check(std::abs(traits[i] / double(completed) - std::array{25, 4, 1}[i] * .4 / 30) < (i == 2 ? .003 : .012),
+            "cap applies at completion with the same advertised rarity weights");
+    tasks.Reset(1, 55);
+    auto full = tasks.Save();
+    full["traits"][static_cast<int>(Trait::Miracle)] = full["traits"][static_cast<int>(Trait::EternalDay)] = 1;
+    tasks.Load(full, 55);
+    const auto rates = tasks.TraitDropPercents(56);
+    Check(rates[2] == 0 && rates[0] + rates[1] < 39, "full legendary pool removes its chance without redistribution");
+}
 }
 
 void TestWorkshopCommissions() {
     using namespace Workshop;
+    CheckLateRewardOdds();
     {
         auto oldWorld = std::make_unique<World>(); auto old = oldWorld->Save(); std::string error;
         old["schemaVersion"] = 9; old["state"]["completedWaves"] = 14;

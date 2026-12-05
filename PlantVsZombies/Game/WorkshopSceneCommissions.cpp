@@ -35,12 +35,9 @@ std::string BattleSummary(const Workshop::World& world, const Workshop::Commissi
     if (rules.movement > 1) text += std::format(" · 移速×{:g}", rules.movement);
     return text;
 }
-bool LegendaryAvailable(const Workshop::Commissions& tasks) {
-    for (int i = 0; i < Workshop::TraitCount; ++i) {
-        const auto trait = static_cast<Workshop::Trait>(i);
-        if (Workshop::DescribeTrait(trait).rarity == 2 && tasks.Traits()[i] < Workshop::TraitLimit(trait)) return true;
-    }
-    return false;
+// 保留至多两位小数；实际抽取始终使用完整权重。
+double DisplayPercent(double value) {
+    return std::round(value * 100) / 100;
 }
 }
 
@@ -139,7 +136,10 @@ void WorkshopScene::DrawCommissions(Graphics* g) {
         TaskText(c.IsBattle() ? BattleSummary(World(), c)
             : std::format("目标 {} · 限时 {}", c.target, TimeLabel(c.remaining)), x + 10, y + 36, 13);
         TaskText(TaskReward(c), x + 10, y + 59, 12);
-        if (c.IsBattle() && c.difficulty == 2) TaskText(LegendaryAvailable(tasks) ? "可出传奇 · 1%" : "传奇已集齐", x + 10, y + 87, 12, glm::vec4(144, 80, 20, 255));
+        if (c.IsBattle() && c.difficulty == 2 && c.status == Workshop::CommissionStatus::Offered) {
+            const double legendary = tasks.TraitDropPercents(c.targetWave)[2];
+            TaskText(legendary > 0 ? std::format("传奇 · {}%", DisplayPercent(legendary)) : "传奇已集齐", x + 10, y + 87, 12, glm::vec4(144, 80, 20, 255));
+        }
         mCommissionsDialog->GetButton(1 + i)->Draw(g);
         mCommissionsDialog->GetButton(11 + i)->Draw(g);
     }
@@ -159,12 +159,19 @@ void WorkshopScene::DrawCommissions(Graphics* g) {
             TaskText(std::string(Workshop::TraitRarityName(trait.rarity)) + "词条：" + trait.name, 728, y + 105, 12,
                 trait.rarity == 2 ? glm::vec4(153, 83, 16, 255) : trait.rarity == 1 ? glm::vec4(115, 58, 133, 255) : kTaskGreen);
         }
-        else if (c.IsBattle() && c.difficulty == 2) TaskText(c.status == Workshop::CommissionStatus::Ready ? "本次未抽中词条" : "普通25% · 史诗4% · 传奇1%", 728, y + 105, 12);
+        else if (c.IsBattle() && c.difficulty == 2 && c.status == Workshop::CommissionStatus::Ready)
+            TaskText("本次未抽中词条", 728, y + 105, 12);
+        else if (c.IsBattle() && c.difficulty == 2 && c.status == Workshop::CommissionStatus::Running) {
+            const auto chances = tasks.TraitDropPercents(c.targetWave);
+            TaskText(std::format("词条掉率 {}%", DisplayPercent(chances[0] + chances[1] + chances[2])), 728, y + 105, 12);
+        }
         mCommissionsDialog->GetButton(7 + i * 2)->Draw(g);
         mCommissionsDialog->GetButton(8 + i * 2)->Draw(g);
         mCommissionsDialog->GetButton(17 + i)->Draw(g);
     }
-    TaskText(Workshop::Text("commission.odds"), 65, 520, 13);
+    const int nextBatch = World().CompletedWaves() + tasks.RefreshWavesRemaining(World().CompletedWaves()) + 1;
+    TaskText(Workshop::FormatText("commission.odds", Workshop::HardCommissionChance, nextBatch,
+        Workshop::BlueprintDropPercent(0, nextBatch), Workshop::BlueprintDropPercent(1, nextBatch), Workshop::BlueprintDropPercent(2, nextBatch)), 65, 520, 13);
     TaskText(mCommissionNotice.empty() ? Workshop::Text("commission.blueprint_hint") : mCommissionNotice, 65, 545, 13, kTaskGreen);
     mCommissionsDialog->GetButton(0)->Draw(g);
     mCommissionsDialog->GetButton(19)->Draw(g);
@@ -212,8 +219,13 @@ void WorkshopScene::OpenCommissionDetails(int index, bool active) {
         }
         float y = 94;
         for (const auto& line : lines) { TaskText(line, 68, y, 14); y += 29; }
-        TaskText(Workshop::Text("commission.pool"), 560, 92, 17, kTaskGreen);
-        TaskText(Workshop::Text("commission.trait_odds"), 560, 119, 14);
+        const int rewardWave = commission.IsBattle() && commission.difficulty == 2 && commission.targetWave > 0
+            ? commission.targetWave : World().NextCommissionWave();
+        const auto chances = World().Tasks().TraitDropPercents(rewardWave);
+        const double total = chances[0] + chances[1] + chances[2];
+        TaskText(Workshop::FormatText("commission.pool", rewardWave, DisplayPercent(total)), 560, 92, 17, kTaskGreen);
+        TaskText(Workshop::FormatText("commission.trait_odds", DisplayPercent(chances[0]), DisplayPercent(chances[1]),
+            DisplayPercent(chances[2]), DisplayPercent(100 - total)), 560, 119, 14);
         for (int i = 0; i < Workshop::TraitCount; ++i) {
             const auto trait = static_cast<Workshop::Trait>(i); const auto& d = Workshop::DescribeTrait(trait);
             const float top = 151 + i * 40.0f;

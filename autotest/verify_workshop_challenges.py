@@ -14,10 +14,10 @@ def next_random(value):
     return (value ^ (value << 5)) & 0xffffffff
 
 
-def prize_seed(trait):
+def prize_seed(trait, legendary_roll=29):
     for seed in range(1, 100000):
         first = next_random(seed)
-        if trait == 7 and first % 100 == 29 and next_random(first) % 2 == 0:
+        if trait == 7 and first % 100 == legendary_roll and next_random(first) % 2 == 0:
             return seed
         if trait == 1 and first % 100 < 25 and next_random(first) % 5 == 1:
             return seed
@@ -236,6 +236,26 @@ def generate():
             op("wait_seconds", value=4)
             act("pause")
             dump("legendary_native_damage")
+
+    # A roll of 39 used to miss. At wave 56 it hits the capped legendary interval.
+    base("capped_reward", offer(8) + [("/state/completedWaves", 55), ("/guideSeenWave", 55),
+        ("/state/commissions/random", prize_seed(7, legendary_roll=39))])
+    click("commissions")
+    op("screenshot", name="capped_reward_board.png")
+    click("commission_details_4")
+    op("screenshot", name="capped_reward_details.png")
+    op("key", name="escape")
+    wait()
+    click("commission_accept_4")
+    click("commission_close")
+    act("start")
+    act("pause")
+    finish("capped_reward_clear")
+    check("commissions.active.0.trait", 7)
+    act("save")
+    act("reload")
+    wait()
+    check("commissions.active.0.trait", 7)
 
     # Fifth-wave refresh and reward capacity use formal world and UI paths.
     base("refresh_base", [("/state/completedWaves", 4), ("/guideSeenWave", 4)])
