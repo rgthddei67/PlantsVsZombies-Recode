@@ -16,7 +16,8 @@ inline std::string GuideKey(int topic) {
     if (topic == DispatchGuide) return "dispatch";
     if (topic == FocusGuide) return "focus";
     if (topic == CommissionGuide) return "commissions";
-    if (topic == ReactorServiceGuide) return "reactor_service";
+    // v12 的 reactor_service 可能由旧波次误标，且当时未讲解检修后的冷却开波。
+    if (topic == ReactorServiceGuide) return "reactor_service_restart";
     if (topic > 0 && topic < static_cast<int>(Machine::Count)) return std::string("machine:") + Describe(static_cast<Machine>(topic)).key;
     if (topic >= PlantGuideBase && topic < PlantGuideBase + static_cast<int>(Plants.size())) return std::string("plant:") + Plants[topic - PlantGuideBase].key;
     return {};

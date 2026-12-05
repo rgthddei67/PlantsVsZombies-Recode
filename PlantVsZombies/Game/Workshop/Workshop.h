@@ -61,7 +61,7 @@ inline constexpr float RepairKitEnergy = 10; // 每份维修包加工消耗的�
 inline constexpr std::array<float, 3> RepairKitPeriods{4, 3.2f, 2.5f}; // 维修机各级生产周期，游戏秒/包
 inline constexpr int MainPowerSource = -2; // 固定总站身份，不占工厂格；-1 表示未接电
 inline constexpr int StarterPowerBox = 2 * MaxColumns; // 开局配电箱格位，位于两台集光器下方
-inline constexpr int SaveVersion = 12; // v12 保存核电热工、水路、随机序列与基地抢修库存
+inline constexpr int SaveVersion = 13; // v13 按事故格保存震停余时，拆除机组后仍可恢复
 inline constexpr double BaseStorage = 1.0, BatteryStorage = 1.5; // 总站和每组接入电池的容量，kWh
 inline constexpr float FactoryStep = 1.0f / 60; // 工厂模拟子步上限，亦用于单步供电预估，单位：游戏秒
 inline constexpr int ReactorStartCost = 180; // 单台核电每波开机费用，阳光
@@ -72,9 +72,11 @@ struct ReactorState {
     std::array<int, 2> pumps{-1, -1};
     std::array<bool, 2> loose{};
     float water = 100, temperature = 42, power = 0, elapsed = 0, load = 0;
-    float faultBudget = 1, baseFaultIn = -1, grace = 0, repairLeft = 0, shockLeft = 0;
+    float faultBudget = 1, baseFaultIn = -1, grace = 0, repairLeft = 0;
     int repairing = -1, waveFault = -1;
     bool boost = false, stopped = false, wreck = false, legacyCooling = false; // 旧档已开始的波次及其重试沿用原机组
+    /** 检修保留事故温度，机组须在停机的袭击中冷却后才能再次许可启动。 */
+    bool NeedsCooldownBeforeStart() const;
 };
 void to_json(nlohmann::json& j, const ReactorState& r);
 inline constexpr float TailDuration = 20; // 最后一只计划僵尸进场后至携敌收波的秒数
@@ -243,6 +245,10 @@ public:
     float UnitGeneration(Machine type) const;
     int ReactorStartTotal() const;
     const ReactorState& ReactorAt(int index) const { return mReactors.at(index); }
+    /** 返回仍被许可但无法启动的机组格，供开波事务与提示共用；-1 表示可开波。 */
+    int BlockedReactorStart() const;
+    bool ReactorHeldAtNormal(int index) const;
+    float ReactorShockRemaining(int origin) const;
     int ReactorKits() const { return mReactorKits; }
     /** 准备期选择井泵，其中 -1 表示拆管；接回脱落接头用 ServicePipe。 */
     bool ConnectPipe(int index, int pipe, int pump);
@@ -385,6 +391,7 @@ private:
     std::array<int, Rows> mEnemyCounts{};
     std::map<std::string, float> mPlantCooldowns;
     std::map<int, ReactorState> mReactors;
+    std::map<int, float> mReactorShocks; // 事故左格及剩余游戏秒，独立于地块上当前的设备
     int mReactorKits = StartingReactorKits;
     std::uint32_t mReactorRandom = 1;
     std::array<unsigned, 2> mReactorAlarms{}; // 本地演出边沿：高温预警、炸炉；读档不重放

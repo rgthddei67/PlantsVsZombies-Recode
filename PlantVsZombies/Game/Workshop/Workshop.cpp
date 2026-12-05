@@ -152,7 +152,7 @@ void World::Reset() {
     mRewardedZombieIDs.clear();
     mCells = {}; mLanes = {}; mEnemyCounts = {};
     mPlantCooldowns.clear();
-    mReactors.clear(); mReactorKits = StartingReactorKits; mReactorRandom = 1;
+    mReactors.clear(); mReactorShocks.clear(); mReactorKits = StartingReactorKits; mReactorRandom = 1;
     mPhase = Phase::Planning; mColumns = 10; mRows = 10; mHealth = 3; mCompletedWaves = 0;
     mEnergy = kInitialEnergy; mTransportClock = 0; mSpawnClock = 0;
     mRemainingSpawns = 0; mSpawned = 0;
@@ -193,7 +193,7 @@ bool World::ClaimCommission(int active) {
     RefundEnergy(static_cast<float>(reward)); return true;
 }
 bool World::Enabled(int i) const {
-    if (!mReactors.empty() && RatedPower(mCells[i].type) > 0 && Shocked(i)) return false;
+    if (!mReactorShocks.empty() && RatedPower(mCells[i].type) > 0 && Shocked(i)) return false;
     const int source = mCells[i].inputs[0];
     if (RatedPower(mCells[i].type, mCells[i].level) > 0) return mCells[i].manual;
     return (mCells[i].type != Machine::PowerBox || mCells[i].manual) && (source < 0 || mCells[source].signal);
@@ -385,7 +385,7 @@ bool World::Repair() {
     mEnergy -= RepairCost; ++mHealth; return true;
 }
 bool World::StartAssault() {
-    if (mPhase != Phase::Planning) return false;
+    if (mPhase != Phase::Planning || BlockedReactorStart() >= 0) return false;
     const int startCost = ReactorStartTotal();
     if (mEnergy < startCost) return false;
     mCheckpoint = SaveState();
@@ -575,7 +575,7 @@ void World::Tick(float seconds) {
         mCommissions.Tick(dt);
         const int producedBefore = mProduced + mProcessed, recycledBefore = mRecycled;
         const auto network = Distribution(dt);
-        if (!mReactors.empty()) TickReactors(dt, network);
+        if (!mReactors.empty() || !mReactorShocks.empty()) TickReactors(dt, network);
         if (!mLegacyAssault) {
             const double hours = static_cast<double>(dt) / 3600.0;
             const double generated = network.total.generation * hours;
@@ -721,8 +721,19 @@ std::string World::Status(int i) const {
     if (!Valid(i)) return "完成第 3 波后可扩建";
     const auto& c = mCells[i];
     if (c.type == Machine::Empty) return "空地";
-    if (c.type == Machine::WellPump) return MachinePower(i) > 0 ? "井泵已通电" : "井泵等待供电或接管";
+    if (c.type == Machine::WellPump) {
+        if (!c.manual) return "井泵已手动关闭";
+        if (c.powerSource < 0) return "井泵未接配电箱";
+        if (Shocked(i)) return "井泵受震停机";
+        if (!CanProcess(i)) return "待机 · 请接通冷却水管";
+        if (mPhase != Phase::Assault) return "井泵停机 · 袭击中供水";
+        const float speed = MachineSpeed(i);
+        if (speed <= 0) return "井泵断电 · 无法供水";
+        return speed < 1 ? "井泵供电不足 · 正在供水" : "井泵正在供水";
+    }
     if (c.type == Machine::Reactor && ReactorAt(i).wreck) return "机组损毁 · 准备期检修";
+    if (c.type == Machine::Reactor && mPhase == Phase::Planning && ReactorAt(i).NeedsCooldownBeforeStart())
+        return "危险高温 · 本波停机，接通井泵后开波冷却";
     if (c.type == Machine::Reactor && ReactorAt(i).stopped) return "已紧急停机";
     if (IsPowerFacility(c.type)) {
         if (c.powerSource != MainPowerSource) return "请用电缆接入总站";
@@ -1055,6 +1066,15 @@ bool World::Load(const nlohmann::json& document, std::string& error) {
                     c["reactor"] = r;
                 }
             }
+        }
+        if (document["schemaVersion"] == 12) {
+            // 旧档把事故余时挂在机组上；基地与波前检查点分别保留当时的震区。
+            for (const char* key : {"state", "checkpoint"}) if (auto& state = upgraded[key]; state.is_object())
+                for (auto& cell : state.at("cells")) if (cell.at("type") == "reactor") {
+                    auto& reactor = cell.at("reactor");
+                    cell["reactorShockLeft"] = reactor.at("shockLeft");
+                    reactor.erase("shockLeft");
+                }
         }
         World candidate; candidate.ReadState(upgraded.at("state"));
         candidate.mCheckpoint = upgraded.at("checkpoint");

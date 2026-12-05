@@ -74,9 +74,9 @@ Lesson Explain(int topic, bool circuits) {
         Chain(lesson, {Topic(M::WellPump), topic}); lesson.edges[0].label = "冷却水"; return lesson;
     }
     if (topic == Workshop::ReactorServiceGuide) {
-        lesson.purpose = "战中争时间，准备期省抢修包。备件全基地共用。";
+        lesson.purpose = "全基地共用抢修包。初始4包，之后从标有核电包的委托领取。";
         lesson.steps = {"1. 战中点坏管抢修，耗1个核电包。开关接 A 可自动抢修。", "2. 收波后点脱落接头免费接回，也可留到下波。", "3. 准备期水量、机组温度停在原值，开波后才继续变化。"};
-        lesson.tip = "新基地获赠4包，跨波保留。后续从标有核电包的戴夫委托领取。";
+        lesson.tip = "炸炉检修后保留水温。接通井泵，让机组停机一波补水冷却，再许可启动。";
         lesson.example = "例如收波时水量38%、温度76°C，免费接好水管，下波仍从38%、76°C起步。";
         Chain(lesson, {Topic(M::Switch), Topic(M::Reactor)}, true); lesson.edges[0].label = "A 抢修许可"; return lesson;
     }
@@ -415,7 +415,7 @@ void WorkshopScene::ImportLegacyTutorials() {
     if (!GameAPP::GetInstance().mWorkshopTutorialsSeen.empty()) return;
     std::vector<std::string> keys{"practice:intro"};
     for (const int topic : Workshop::GuideTopics(mGuideSeenWave)) {
-        if (topic == Workshop::CommissionGuide || topic == static_cast<int>(M::PressureGrower)
+        if (topic == Workshop::CommissionGuide || topic == Workshop::ReactorServiceGuide || topic == static_cast<int>(M::PressureGrower)
             || (topic >= static_cast<int>(M::DelayRelay) && topic < static_cast<int>(M::Count))
             || topic >= Workshop::PlantGuideBase + 8) continue;
         if (topic != Workshop::PowerGuide || mPowerGuideSeen) keys.push_back(Workshop::GuideKey(topic));
@@ -424,10 +424,10 @@ void WorkshopScene::ImportLegacyTutorials() {
 }
 
 /** 新解锁在准备阶段合并提示；显示即记入玩家档，手动教程书始终保留全部已解锁目录。 */
-void WorkshopScene::OpenGuide(int topic, bool newUnlocks) {
+void WorkshopScene::OpenGuide(int topic, std::vector<int> unlocks) {
     if (mLoadFailed || (mGuide && mGuide->IsActive())) return;
-    auto topics = Workshop::AvailableGuideTopics(World(), newUnlocks ? mGuideSeenWave : -1);
-    if (newUnlocks) std::erase_if(topics, [this](int id) { return TutorialSeen(Workshop::GuideKey(id)); });
+    const bool newUnlocks = !unlocks.empty();
+    auto topics = newUnlocks ? std::move(unlocks) : Workshop::AvailableGuideTopics(World());
     if (topics.empty()) return;
     if (!newUnlocks && std::find(topics.begin(), topics.end(), topic) == topics.end()) return;
     mGuideTopics = std::move(topics);
@@ -520,12 +520,20 @@ void WorkshopScene::CheckGuideUnlocks() {
     if (!mLoadFailed && !mPowerGuideSeen && !TutorialSeen(Workshop::GuideKey(Workshop::PowerGuide)) && !World().LegacyAssault() && World().State() == Workshop::Phase::Planning && !mUIManager.GetTopActiveMessageBox()) {
         OpenGuide(Workshop::PowerGuide); return;
     }
-    if (mLoadFailed || World().State() != Workshop::Phase::Planning || mUIManager.GetTopActiveMessageBox()
-        || World().CompletedWaves() <= mGuideSeenWave) return;
-    const auto topics = Workshop::AvailableGuideTopics(World(), mGuideSeenWave);
-    if (std::all_of(topics.begin(), topics.end(), [this](int id) { return TutorialSeen(Workshop::GuideKey(id)); })) {
+    if (mLoadFailed || World().State() != Workshop::Phase::Planning || mUIManager.GetTopActiveMessageBox()) return;
+    std::vector<int> topics;
+    if (World().CompletedWaves() > mGuideSeenWave)
+        topics = Workshop::AvailableGuideTopics(World(), mGuideSeenWave);
+    // 已经过第17波的基地也要在准备期看到新增水路和检修规则。两页合并提示一次。
+    if (mGuideSeenWave >= Workshop::ReactorUnlockWave) {
+        for (int id : {static_cast<int>(M::WellPump), Workshop::ReactorServiceGuide})
+            if (!TutorialSeen(Workshop::GuideKey(id))) topics.push_back(id);
+    }
+    std::erase_if(topics, [this](int id) { return TutorialSeen(Workshop::GuideKey(id)); });
+    if (!topics.empty()) OpenGuide(0, std::move(topics));
+    else if (World().CompletedWaves() > mGuideSeenWave) {
         mGuideSeenWave = World().CompletedWaves(); SaveBase();
-    } else OpenGuide(0, true);
+    }
 }
 
 void WorkshopScene::DrawGuide(Graphics* g) {
@@ -533,7 +541,8 @@ void WorkshopScene::DrawGuide(Graphics* g) {
     g->FillRect(44, 24, 1012, 552, glm::vec4(93, 68, 40, 255));
     g->FillRect(52, 32, 996, 536, kPaper);
     g->FillRect(65, 89, 185, 467, glm::vec4(215, 210, 169, 255));
-    Label(mGuideUnlockWave >= 0 ? "守住第 " + std::to_string(mGuideUnlockWave) + " 波 · 新内容已解锁" : "戴夫的图解指南", 76, 49, 24, kGreen);
+    Label(mGuideUnlockWave < 0 ? "戴夫的图解指南" : mGuideUnlockWave <= mGuideSeenWave ? "已解锁设备 · 补充图解"
+        : "守住第 " + std::to_string(mGuideUnlockWave) + " 波 · 新内容已解锁", 76, 49, 24, kGreen);
     Label(mGuideUnlockWave >= 0 ? "这次解锁" : "已解锁目录", 88, 101, 17, kGreen);
     const int topic = mGuideTopics[mGuidePage]; const auto lesson = Explain(topic, World().Unlocked(M::Switch));
     auto picture = [this, g](int id, float x, float y, float size) {

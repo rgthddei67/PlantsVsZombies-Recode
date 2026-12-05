@@ -182,8 +182,11 @@ void WorkshopScene::RefreshMachineConfig() {
             set("cfg_pipe" + std::to_string(p), prefix + text, prep ? r.loose[p] || r.pumps[p] != mConfigPump
                 : r.loose[p] && !r.wreck && r.repairing < 0 && World().ReactorKits() > 0);
         }
-        const bool run = !prep && !r.stopped && !r.wreck && c.IsScheduledReactor();
-        set("cfg_normal", "常规档", run && r.boost); set("cfg_boost", r.legacyCooling ? "旧机组常规档" : "超载档", run && !r.boost && !r.legacyCooling);
+        const bool run = World().State() == Workshop::Phase::Assault && !r.stopped && !r.wreck && c.IsScheduledReactor();
+        set("cfg_normal", "常规档", run && r.boost);
+        set("cfg_boost", "超载档", run && !r.boost && !r.legacyCooling && !World().ReactorHeldAtNormal(mConfigMachine));
+        set("cfg_power", c.manual ? "本波核电：启动" : "本波核电：停机",
+            prep && (c.manual || (!r.wreck && !r.NeedsCooldownBeforeStart())));
         set("cfg_stop", "紧急停机", run);
         set("cfg_rebuild", std::format("检修 {} 阳光", Workshop::Describe(c.type).cost / 4), prep && r.wreck && World().Energy() >= Workshop::Describe(c.type).cost / 4);
     }
@@ -204,8 +207,7 @@ void WorkshopScene::RefreshMachineConfig() {
     set("cfg_counter_mode", std::string("计数：") + std::array<const char*, 3>{"信号从关到开", "来源机器产出", "来源机器出库 / 发射"}[static_cast<int>(c.counterMode)]);
     set("cfg_counter_output", c.counterOutput == Workshop::CounterOutput::Hold ? "输出：达标后保持开启" : "输出：每批完成翻转开 / 关");
     set("cfg_manual", (c.type == M::Switch || c.type == M::PowerBox) ? (c.manual ? "开关：开" : "开关：关") : (c.manual ? "自动：开" : "自动：待机"));
-    set("cfg_power", c.type == M::Reactor ? (c.manual ? "本波核电：启动" : "本波核电：停机")
-        : c.manual ? "加工电源：开" : "加工电源：关", c.type != M::Reactor || (World().State() == Workshop::Phase::Planning && !World().ReactorAt(mConfigMachine).wreck));
+    if (c.type != M::Reactor) set("cfg_power", c.manual ? "加工电源：开" : "加工电源：关");
     set("cfg_fire", "手动齐射", c.type == M::Cannon && World().State() == Workshop::Phase::Assault && c.volleyRemaining == 0 && c.clock >= Workshop::CannonChargeSeconds
         && c.Inventory(static_cast<Workshop::Ammo>(World().ActiveFilter(mConfigMachine))) >= Workshop::CannonVolleySize);
     for (int i = 0; i < 4; ++i) if (auto it = mConfigControls.find("cfg_setting" + std::to_string(i)); it != mConfigControls.end()) {
@@ -261,6 +263,8 @@ void WorkshopScene::DrawMachineConfig(Graphics* g) {
     } else if (type == M::Reactor) {
         const auto& r = World().ReactorAt(mConfigMachine);
         Label(std::format("{} · 核电抢修包 × {}", World().Status(mConfigMachine), World().ReactorKits()), 340, 183, 17);
+        if (World().State() == Workshop::Phase::Assault && World().ReactorHeldAtNormal(mConfigMachine))
+            Label("B 口锁定常规档", 490, 464, 15, kConfigGreen);
         auto& resources = ResourceManager::GetInstance();
         g->DrawTexture(resources.GetTexture("IMAGE_WORKSHOP_REACTOR_DIAL", false), 140, 218, 330, 145);
         // 表盘绘制坐标为 330×145，轴心 (165,99)，96 kW 对齐两色弧带的交界。
@@ -317,10 +321,11 @@ void WorkshopScene::DrawMachineConfig(Graphics* g) {
             Label("等级最高的 6 台按全速计算，其余运行中的集光器只计 25% 产能。", 140, 355, 15);
             Label(std::format("第 1～{} 波采光增加 {}%，第 {} 波起按基础产量。",
                 Workshop::EarlySolarWaves, Workshop::EarlySolarBonusPercent, Workshop::EarlySolarWaves + 1), 140, 390, 15);
-        } else Label(circuits ? "需要接法示例时可点右上角图解；A / B 的作用以本页端口说明为准。" : "需要使用示例时可点右上角图解；也可以进入动手练习。", 140, 390, 15);
+        } else if (type == M::WellPump) Label(World().Status(mConfigMachine), 140, 390, 17, kConfigGreen);
+        else Label(circuits ? "需要接法示例时可点右上角图解；A / B 的作用以本页端口说明为准。" : "需要使用示例时可点右上角图解；也可以进入动手练习。", 140, 390, 15);
     }
     if (Workshop::RatedPower(type, c.level) > 0) {
-        Label(std::format("用电 {:.1f} / 额定 {:.1f} · 待机 {:.0f}% · 加工速度 {:.0f}%", World().MachinePower(mConfigMachine),
+        Label(std::format("需求 {:.1f} / 额定 {:.1f} kW · 待机 {:.0f}% · 加工速度 {:.0f}%", World().MachinePower(mConfigMachine),
             Workshop::RatedPower(type, c.level), Workshop::StandbyPowerRatio * 100, World().MachineSpeed(mConfigMachine) * 100), 350, 464, 14, kConfigGreen);
         Label("自动调度请接配电箱；本机手动关闭后为0用电，保留进度和库存。", 140, 495, 13);
     }

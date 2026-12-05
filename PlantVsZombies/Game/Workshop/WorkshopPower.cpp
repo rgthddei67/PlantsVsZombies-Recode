@@ -76,7 +76,12 @@ int World::ReactorStartTotal() const {
 }
 
 bool World::SetMachineRunning(int index, bool running) {
-    if (Valid(index) && mCells[index].type == Machine::Reactor && mPhase == Phase::Planning && !ReactorAt(index).wreck) { mCells[index].manual = running; return true; }
+    if (Valid(index) && mCells[index].type == Machine::Reactor) {
+        const auto& r = ReactorAt(index);
+        if (mPhase != Phase::Planning || (running && (r.wreck || r.NeedsCooldownBeforeStart()))) return false;
+        mCells[index].manual = running;
+        return true;
+    }
     if (!Valid(index) || mPhase == Phase::Dead || (RatedPower(mCells[index].type, mCells[index].level) == 0 && mCells[index].type != Machine::PowerBox)) return false;
     mCells[index].manual = running; return true;
 }

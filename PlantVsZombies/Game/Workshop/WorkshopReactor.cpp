@@ -20,6 +20,21 @@ float Follow(float value, float target, float dt, float seconds) {
 }
 }
 
+bool ReactorState::NeedsCooldownBeforeStart() const {
+    return temperature >= kDanger;
+}
+
+int World::BlockedReactorStart() const {
+    for (const auto& [i, r] : mReactors)
+        if (mCells[i].IsScheduledReactor() && (r.wreck || r.NeedsCooldownBeforeStart())) return i;
+    return -1;
+}
+
+bool World::ReactorHeldAtNormal(int i) const {
+    const int source = mCells[i].inputs[1];
+    return source >= 0 && mCells[source].signal;
+}
+
 float World::ReactorRandom() {
     mReactorRandom ^= mReactorRandom << 13; mReactorRandom ^= mReactorRandom >> 17; mReactorRandom ^= mReactorRandom << 5;
     return ((mReactorRandom >> 9) + .5f) / 8388608.f;
@@ -65,7 +80,7 @@ bool World::ServicePipe(int i, int p) {
 bool World::SetReactorMode(int i, int mode) {
     if (!mReactors.contains(i) || mPhase != Phase::Assault || mode < 0 || mode > 2 || !mCells[i].IsScheduledReactor()) return false;
     auto& r = mReactors.at(i);
-    if (r.stopped || r.wreck || (r.legacyCooling && mode == 1)) return false;
+    if (r.stopped || r.wreck || (mode == 1 && (r.legacyCooling || ReactorHeldAtNormal(i)))) return false;
     r.boost = mode == 1; r.stopped = mode == 2;
     if (r.stopped) r.power = 0;
     return true;
@@ -74,12 +89,17 @@ bool World::SetReactorMode(int i, int mode) {
 bool World::RestoreReactor(int i) {
     if (!mReactors.contains(i) || mPhase != Phase::Planning || !mReactors.at(i).wreck ||
         !SpendEnergy(static_cast<float>(Describe(Machine::Reactor).cost / 4))) return false;
-    auto& r = mReactors.at(i); r.wreck = false; r.stopped = false; r.shockLeft = 0;
+    auto& r = mReactors.at(i); r.wreck = false; r.stopped = false;
     return true; // 检修只恢复机体，原水位和温度仍由开波后的冷却决定。
 }
 
+float World::ReactorShockRemaining(int origin) const {
+    const auto it = mReactorShocks.find(origin);
+    return it == mReactorShocks.end() ? 0.f : it->second;
+}
+
 bool World::Shocked(int i) const {
-    for (const auto& [owner, r] : mReactors) if (r.shockLeft > 0 &&
+    for (const auto& [owner, remaining] : mReactorShocks) if (
         std::abs(owner / MaxColumns - i / MaxColumns) <= 1 &&
         i % MaxColumns >= owner % MaxColumns - 1 && i % MaxColumns <= owner % MaxColumns + 2) return true;
     return false;
@@ -98,17 +118,22 @@ std::string World::ReactorAlert() const {
 }
 
 void World::TickReactors(float dt, const PowerNetwork& network) {
+    for (auto it = mReactorShocks.begin(); it != mReactorShocks.end();) {
+        it->second -= dt;
+        if (it->second <= 0) it = mReactorShocks.erase(it);
+        else ++it;
+    }
+    if (mReactors.empty()) return;
     // 同一台井泵先分流再限流；多台机组、双管不会复制井泵流量。
     std::array<int, CellCount> outlets{};
     for (const auto& [i, r] : mReactors) if (!r.wreck)
         for (int p = 0; p < 2; ++p) if (!r.loose[p] && r.pumps[p] >= 0) ++outlets[r.pumps[p]];
     for (auto& [i, r] : mReactors) {
-        r.shockLeft = std::max(0.f, r.shockLeft - dt);
         if (r.wreck) continue;
         const auto& cell = mCells[i];
         const bool running = cell.IsScheduledReactor() && !r.stopped;
         if (r.legacyCooling) { r.power = running ? kRated : 0; continue; }
-        if (cell.inputs[1] >= 0 && mCells[cell.inputs[1]].signal) r.boost = false;
+        if (ReactorHeldAtNormal(i)) r.boost = false;
         r.power = running ? Follow(r.power, r.boost ? kBoost : kRated, dt, 2.6f) : 0;
         const float extra = std::clamp((r.power - kRated) / (kBoost - kRated), 0.f, 1.f);
         r.load = Follow(r.load, extra, dt, kLoadTime);
@@ -151,7 +176,7 @@ void World::TickReactors(float dt, const PowerNetwork& network) {
         if (cool && r.temperature >= kWarning) ++mReactorAlarms[0];
         if (running && r.temperature >= kFailure) {
             ++mReactorAlarms[1];
-            r.wreck = true; r.power = 0; r.boost = false; r.shockLeft = kShockTime;
+            r.wreck = true; r.power = 0; r.boost = false; mReactorShocks[i] = kShockTime;
             r.repairing = -1; r.repairLeft = 0; mCells[i].manual = false;
         }
     }
@@ -160,17 +185,23 @@ void World::TickReactors(float dt, const PowerNetwork& network) {
 void to_json(nlohmann::json& j, const ReactorState& r) {
     j = {{"pumps",r.pumps},{"loose",r.loose},{"water",r.water},{"temperature",r.temperature},{"power",r.power},
         {"elapsed",r.elapsed},{"load",r.load},{"faultBudget",r.faultBudget},{"baseFaultIn",r.baseFaultIn},{"grace",r.grace},
-        {"repairLeft",r.repairLeft},{"shockLeft",r.shockLeft},{"repairing",r.repairing},{"waveFault",r.waveFault},
+        {"repairLeft",r.repairLeft},{"repairing",r.repairing},{"waveFault",r.waveFault},
         {"boost",r.boost},{"stopped",r.stopped},{"wreck",r.wreck},{"legacyCooling",r.legacyCooling}};
 }
 void World::SaveReactors(nlohmann::json& cells) const {
     for (const auto& [i, r] : mReactors) cells.at(i)["reactor"] = r;
+    for (const auto& [origin, remaining] : mReactorShocks) cells.at(origin)["reactorShockLeft"] = remaining;
 }
 void World::ReadReactors(const nlohmann::json& cells) {
     mReactors.clear();
+    mReactorShocks.clear();
     auto check = [](bool valid) { if (!valid) throw std::runtime_error("核电机组状态或供水接线错误"); };
     for (int i = 0; i < CellCount; ++i) {
         const auto& c = cells.at(i);
+        if (const auto shock = c.find("reactorShockLeft"); shock != c.end()) {
+            check(Valid(i) && i % MaxColumns + 1 < mColumns && shock->is_number() && *shock >= 0 && *shock <= kShockTime);
+            if (const float remaining = shock->get<float>(); remaining > 0) mReactorShocks.emplace(i, remaining);
+        }
         if (mCells[i].type != Machine::Reactor) { check(!c.contains("reactor")); continue; }
         auto& r = mReactors[i]; const auto& j = c.at("reactor");
         auto number = [&](const char* key, float lo, float hi) {
@@ -185,7 +216,7 @@ void World::ReadReactors(const nlohmann::json& cells) {
         r.water = number("water",0,100); r.temperature = number("temperature",37,kFailure); r.power = number("power",0,kBoost);
         r.elapsed = number("elapsed",0,100000); r.load = number("load",0,1); r.faultBudget = number("faultBudget",0,32);
         r.baseFaultIn = number("baseFaultIn",-1,30); r.grace = number("grace",0,kRepairGrace);
-        r.repairLeft = number("repairLeft",0,ReactorRepairSeconds); r.shockLeft = number("shockLeft",0,kShockTime);
+        r.repairLeft = number("repairLeft",0,ReactorRepairSeconds);
         check(j.at("repairing").is_number_integer() && j.at("waveFault").is_number_integer());
         r.repairing = static_cast<int>(number("repairing",-1,1)); r.waveFault = static_cast<int>(number("waveFault",-1,1));
         check((r.repairing >= 0) == (r.repairLeft > 0) && (r.repairing < 0 || r.loose[r.repairing]));

@@ -84,6 +84,59 @@ void CheckReactorHandoff() {
     Check(w->ReactorAt(5).water==100 && w->ReactorAt(5).power==96 && !w->SetReactorMode(5,1),
         "legacy paid assault retains rated power until a chance to install plumbing");
 }
+/** 覆盖事故源拆除、旧档中的震区与已许可热机，以及停机冷却后的完整重启。 */
+void CheckReactorRecovery() {
+    auto w = Fixture(17);
+    constexpr int reactor = 5, well = 3, grower = 25;
+    Check(w->Build(reactor, Machine::Reactor, 0) && w->Build(well, Machine::WellPump, 0)
+        && w->Build(grower, Machine::Grower, 0), "build cooling and nearby production");
+    Check(w->ConnectPower(MainPowerSource, reactor) && w->ConnectPower(StarterPowerBox, well)
+        && w->ConnectPower(StarterPowerBox, grower) && w->ConnectPipe(reactor, 0, well), "connect cooling");
+    Check(w->SetMachineRunning(well, false) && w->SetMachineRunning(reactor, true) && w->StartAssault(), "dry startup");
+    // 从满水冷机自然运行到事故发生的第一拍。
+    for (int step = 0; step < 3000 && !w->ReactorAt(reactor).wreck; ++step) w->Tick(FactoryStep);
+    Check(w->ReactorAt(reactor).wreck && w->ReactorShockRemaining(reactor) > 3.9f && !w->Enabled(grower), "blast stops nearby processing");
+    auto accident = w->Save();
+    accident["state"]["spawned"] = accident["state"]["assaultTypes"].size();
+    accident["state"]["remainingSpawns"] = 0;
+    auto legacy = accident;
+    legacy["schemaVersion"] = 12;
+    for (const char* key : {"state", "checkpoint"}) {
+        auto& origin = legacy[key]["cells"][reactor];
+        origin["reactor"]["shockLeft"] = origin.value("reactorShockLeft", 0.f);
+        origin.erase("reactorShockLeft");
+    }
+    Load(*w, legacy);
+    Check(w->Save() == accident, "v12 migrates active and checkpoint shock timers");
+    Check(w->Remove(reactor + 1) && !w->Enabled(grower), "removing wreck by its right tile keeps stun");
+    w->Tick(2);
+    const auto cleared = w->Save(); Load(*w, cleared);
+    Check(!w->Enabled(grower) && w->ReactorShockRemaining(reactor) > 1.9f, "shock survives save with no reactor");
+    w->Tick(2.1f);
+    Check(w->Enabled(grower) && w->ReactorShockRemaining(reactor) == 0, "shock expires without its source");
+
+    Load(*w, accident);
+    w->CompleteAssault();
+    Check(w->RestoreReactor(reactor) && !w->SetMachineRunning(reactor, true)
+        && !w->Enabled(grower), "repair preserves heat and remaining shock");
+    if (w->ReactorAt(reactor).loose[0]) Check(w->ServicePipe(reactor, 0), "reconnect cooling during planning");
+    Check(w->SetMachineRunning(well, true), "restore well power");
+    auto hot = w->Save();
+    hot["state"]["cells"][reactor]["manual"] = true; // 旧版允许过热机组预先勾选开机
+    Load(*w, hot);
+    Check(w->BlockedReactorStart() == reactor && !w->StartAssault() && w->Save() == hot, "blocked start charges nothing and creates no checkpoint");
+    Check(w->SetMachineRunning(reactor, false) && w->ReactorStartTotal() == 0 && w->StartAssault(), "offline cooling wave has no fee");
+    w->Tick(30);
+    Check(w->ReactorAt(reactor).water == 100 && !w->ReactorAt(reactor).NeedsCooldownBeforeStart(), "powered well refills cooling reactor");
+    auto finish = w->Save();
+    finish["state"]["spawned"] = finish["state"]["assaultTypes"].size(); finish["state"]["remainingSpawns"] = 0;
+    Load(*w, finish); w->CompleteAssault();
+    Check(w->SetMachineRunning(reactor, true), "cooled reactor accepts permission");
+    const auto energy = w->Energy();
+    Check(w->StartAssault() && w->Energy() == energy - ReactorStartCost, "safe restart charges once");
+    w->Tick(5);
+    Check(!w->ReactorAt(reactor).wreck && w->ReactorAt(reactor).power == 96, "reactor runs after repair and cooling");
+}
 /** 同预算、同布局、满库存连续十波的供需压力代理；不把供弹成功率冒充原生战斗胜率。 */
 SupplyResult CompareDispatch(int mode, int grid = 5, float focusDemand = 1.35f) {
     auto w = Fixture(22, grid);
@@ -266,6 +319,7 @@ void TestWorkshopPower() {
     auto corrupt = beforeNuclear; corrupt["state"]["storedKwh"] = 100000; Check(!plant->Load(corrupt, error) && plant->Save() == beforeNuclear, "invalid battery load atomic");
     const auto brute = CompareDispatch(0), basic = CompareDispatch(1), smart = CompareDispatch(2);
     CheckReactorHandoff();
+    CheckReactorRecovery();
     std::cout << "Power supply comparison (10 full-stock-start continuous waves): requested=" << brute.requested
         << " supplied(all/basic/smart)=" << brute.supplied << '/' << basic.supplied << '/' << smart.supplied
         << " focusMissed=" << brute.focusMissed << '/' << basic.focusMissed << '/' << smart.focusMissed << '\n';

@@ -198,7 +198,7 @@ private:
     void UpdateMaterialWarnings();
     void DrawToolbarIcons(Graphics* g);
     void DrawUtilityIcon(Graphics* g, const std::string& action, float x, float y, float size);
-    void OpenGuide(int topic = 0, bool newUnlocks = false);
+    void OpenGuide(int topic = 0, std::vector<int> unlocks = {});
     void OpenCommissions();
     void OpenCommissionDetails(int index, bool active = false);
     void CloseCommissions();

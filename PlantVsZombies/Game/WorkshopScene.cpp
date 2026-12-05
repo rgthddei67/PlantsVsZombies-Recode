@@ -726,7 +726,10 @@ bool WorkshopScene::SubmitAction(const std::string& action, int index, const std
     if (Act(action, index, type, value)) return true;
     if (mLoadFailed) return false; // 读档及备份错误由带恢复选项的专用窗口接管。
     const auto machine = index >= 0 && index < Workshop::CellCount ? World().Cells()[index].type : Workshop::Machine::Empty;
-    if (action == "start" && World().Energy() < World().ReactorStartTotal()) {
+    if (const int blocked = action == "start" ? World().BlockedReactorStart() : -1; blocked >= 0) {
+        ShowError(std::format("请关闭核电站（{}行{}列）的启动许可，接通井泵，再开波停机冷却。本次未扣启动费。",
+            blocked / Workshop::MaxColumns + 1, blocked % Workshop::MaxColumns + 1), "核电站无法启动");
+    } else if (action == "start" && World().Energy() < World().ReactorStartTotal()) {
         const int cost = World().ReactorStartTotal(), available = static_cast<int>(World().Energy());
         mErrorDialog = GameMessageBox::Builder(Vector(550, 290)).Title("核电站启动资金不足")
             .Message(std::format("本波启动需要 {} 阳光，现有 {}，还差 {}。\n可在核电站配置中关闭部分机组，再次开波。", cost, available, cost - available))
@@ -1139,8 +1142,8 @@ void WorkshopScene::DrawMachine(Graphics* g, int index, float x, float y) {
     if (r.wreck) {
         g->DrawTexture(ResourceManager::GetInstance().GetTexture(ResourceKeys::Particles::PARTICLE_BLASTMARK, false),
             x+6, y+9, 91, 46, 0, glm::vec4(76,69,59,230));
-        if (r.shockLeft > 2.5f) {
-            const float t = (4.f-r.shockLeft)/1.5f, size = 40.f+75.f*t;
+        if (const float remaining = World().ReactorShockRemaining(index); remaining > 2.5f) {
+            const float t = (4.f-remaining)/1.5f, size = 40.f+75.f*t;
             g->DrawTexture(ResourceManager::GetInstance().GetTexture(ResourceKeys::Particles::PARTICLE_EXPLOSIONCLOUD, false),
                 x+50-size/2, y+18-size*.65f, size, size, 0, glm::vec4(255,215-56*t,145,255*(1-t)));
         }
