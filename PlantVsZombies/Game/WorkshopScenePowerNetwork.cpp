@@ -129,6 +129,16 @@ void WorkshopScene::DrawPowerNetwork(Graphics* g) {
         g->DrawRect(p.x - 9, p.y - 8, 18, 16, kCable);
         DrawUtilityIcon(g, "power", p.x - 6, p.y - 6, 12);
     }
+    if (mTool == Tool::Inspect && !mTracedWire && mSelected >= 0 && World().Cells()[mSelected].type == Workshop::Machine::Reactor) {
+        const auto& pumps = World().ReactorAt(mSelected).pumps;
+        const float size = kCellW * mMapZoom;
+        for (int p = 0; p < 2; ++p) {
+            const int well = pumps[p];
+            if (well < 0 || (p == 1 && well == pumps[0])) continue;
+            const auto center = CellScreenCenter(well / Workshop::MaxColumns, well % Workshop::MaxColumns);
+            DrawWellMarker(g, center - Vector(size / 2, size / 2), size, well == pumps[0], well == pumps[1]);
+        }
+    }
     g->PopClipRect();
 }
 

@@ -68,6 +68,7 @@ inline constexpr float DeepMelonFreeze = 1.5f; // 强化冰瓜命中可冻结目
 inline constexpr double BaseStorage = 1.0, BatteryStorage = 1.5; // 总站和每组接入电池的容量，kWh
 inline constexpr float FactoryStep = 1.0f / 60; // 工厂模拟子步上限，亦用于单步供电预估，单位：游戏秒
 inline constexpr int ReactorStartCost = 180; // 单台核电每波开机费用，阳光
+inline constexpr int ReactorPipeCost = 100; // 新铺或改接一根软管的阳光费用，接回原接头免费
 inline constexpr int StartingReactorKits = 4; // 每个基地一次性获赠的核电专用抢修包
 inline constexpr int ReactorUnlockWave = 17; // 守住该波后开放井泵、核电和相关委托补给
 inline constexpr float ReactorRepairSeconds = 4; // 战中单个接头的抢修时长，游戏秒

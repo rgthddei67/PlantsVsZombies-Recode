@@ -16,6 +16,8 @@ void Label(const std::string& text, float x, float y, int size = 16, glm::vec4 c
 }
 
 void WorkshopScene::CloseMachineConfig() {
+    if (mPipeMap) mPipeMap->Close();
+    mPipeMap.reset();
     if (mCleanupDialog) mCleanupDialog->Close();
     mCleanupDialog.reset();
     if (mMachineConfig) mMachineConfig->Close();
@@ -28,9 +30,6 @@ void WorkshopScene::OpenMachineConfig(int index) {
         || mUIManager.GetTopActiveMessageBox()) return;
     mConfigMachine = index; mConfigNotice.clear(); CancelMapGesture(); ClearFrontPreview(); mTooltipLines.clear(); mHoverKey = -1;
     const auto type = World().Cells()[index].type;
-    mConfigPump = -1;
-    if (type == M::Reactor) for (int i = 0; i < Workshop::CellCount; ++i)
-        if (World().Cells()[i].type == M::WellPump) { mConfigPump = i; break; }
     auto builder = GameMessageBox::Builder(Vector(550, 300)).Panel(900, 540);
     std::vector<std::string> keys;
     auto add = [&](const std::string& key, const std::string& text, float x, float y, float width, std::function<void()> callback) {
@@ -116,15 +115,11 @@ void WorkshopScene::OpenMachineConfig(int index) {
         add("cfg_power", "加工电源", 140, 458, 190, [this, action] { action("machine_running", !World().Cells()[mConfigMachine].manual); });
     if (type == M::Cannon) add("cfg_fire", "手动齐射", 798, 458, 150, [action] { action("fire_cannon"); });
     if (type == M::Reactor) {
-        add("cfg_well", "选择水源", 140, 397, 190, [this] {
-            for (int i = mConfigPump + 1; i < Workshop::CellCount; ++i)
-                if (World().Cells()[i].type == M::WellPump) { mConfigPump = i; RefreshMachineConfig(); return; }
-            mConfigPump = -1; RefreshMachineConfig();
-        });
-        for (int p = 0; p < 2; ++p) add("cfg_pipe" + std::to_string(p), "水管", 350 + 282.f * p, 397, 272, [this, action, p] {
-            if (World().ReactorAt(mConfigMachine).loose[p]) action("reactor_service", p);
-            else action(p ? "reactor_pipe2" : "reactor_pipe1", mConfigPump);
-        });
+        for (int p = 0; p < 2; ++p) {
+            const float x = 140 + 420.f * p;
+            add("cfg_map" + std::to_string(p), "水源地图", x, 397, 205, [this, p] { OpenPipeMap(p); });
+            add("cfg_pipe" + std::to_string(p), "接回水管", x + 218, 397, 160, [action, p] { action("reactor_service", p); });
+        }
         add("cfg_normal", "常规档", 345, 458, 135, [action] { action("reactor_mode", 0); });
         add("cfg_boost", "超载档", 490, 458, 135, [action] { action("reactor_mode", 1); });
         add("cfg_stop", "紧急停机", 635, 458, 135, [action] { action("reactor_mode", 2); });
@@ -174,14 +169,10 @@ void WorkshopScene::RefreshMachineConfig() {
     if (c.type == M::Reactor) {
         const auto& r = World().ReactorAt(mConfigMachine);
         const bool prep = World().State() == Workshop::Phase::Planning;
-        auto where = [](int i) { return std::format("井({},{})", i / Workshop::MaxColumns + 1, i % Workshop::MaxColumns + 1); };
-        set("cfg_well", mConfigPump >= 0 ? "水源 " + where(mConfigPump) : "水源：无", prep);
         for (int p = 0; p < 2; ++p) {
-            const std::string prefix = std::to_string(p + 1) + "号管 · ";
-            const auto text = r.loose[p] ? (prep ? "免费接回" : r.repairing == p ? "抢修中" : "抢修 1 包")
-                : prep && r.pumps[p] != mConfigPump ? (mConfigPump < 0 ? "拆管" : "铺管 100 阳光") : r.pumps[p] < 0 ? "未铺设" : "已接通";
-            set("cfg_pipe" + std::to_string(p), prefix + text, prep ? r.loose[p] || r.pumps[p] != mConfigPump
-                : r.loose[p] && !r.wreck && r.repairing < 0 && World().ReactorKits() > 0);
+            set("cfg_map" + std::to_string(p), prep ? "地图选井" : "查看水源地图");
+            set("cfg_pipe" + std::to_string(p), prep ? "免费接回" : "抢修 1 包",
+                r.loose[p] && (prep || (!r.wreck && r.repairing < 0 && World().ReactorKits() > 0)));
         }
         const bool run = World().State() == Workshop::Phase::Assault && !r.stopped && !r.wreck && c.IsScheduledReactor();
         set("cfg_normal", "常规档", run && r.boost);
@@ -285,11 +276,13 @@ void WorkshopScene::DrawMachineConfig(Graphics* g) {
             r.temperature >= 82 ? glm::vec4(194,67,37,255) : glm::vec4(190,139,67,255));
         g->FillRect(500 + 423 * 62.f/92, 306, 2, 19, kConfigInk);
         for (int p = 0; p < 2; ++p) {
-            const int i = r.pumps[p]; const auto x = 350 + p * 282.f;
-            Label(std::format("{}号管  {}", p+1, i < 0 ? "未接" : std::format("井({},{})", i / Workshop::MaxColumns + 1, i % Workshop::MaxColumns + 1)), x, 369, 14);
-            g->FillRect(x+137, 378, 106, 6, i < 0 ? kConfigInk : glm::vec4(57,145,155,255));
-            if (r.loose[p]) g->FillRect(x+173, 375, 23, 12, glm::vec4(213,111,55,255));
-            if (r.repairing == p) g->FillRect(x+173, 375, 23*(1-r.repairLeft/Workshop::ReactorRepairSeconds), 12, kConfigGreen);
+            const int i = r.pumps[p];
+            const float x = 140 + p * 420.f;
+            const auto status = r.repairing == p ? " · 抢修中" : r.loose[p] ? " · 脱管" : "";
+            Label(std::format("{}号管  {}{}", p + 1, i < 0 ? "未接水源" : std::format("井({},{})", i / Workshop::MaxColumns + 1, i % Workshop::MaxColumns + 1), status), x, 369, 16);
+            g->FillRect(x+220, 378, 150, 6, i < 0 ? kConfigInk : glm::vec4(57,145,155,255));
+            if (r.loose[p]) g->FillRect(x+275, 375, 23, 12, glm::vec4(213,111,55,255));
+            if (r.repairing == p) g->FillRect(x+275, 375, 23*(1-r.repairLeft/Workshop::ReactorRepairSeconds), 12, kConfigGreen);
         }
     } else if (Workshop::IsPowerFacility(type)) {
         Label(c.powerSource == Workshop::MainPowerSource ? "已接入总站" : "未接电 · 点总站再点本机接线", 140, 259, 20, kConfigGreen);

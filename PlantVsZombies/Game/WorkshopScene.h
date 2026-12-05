@@ -108,7 +108,8 @@ private:
     std::shared_ptr<GameMessageBox> mMachineConfig;
     std::unordered_map<std::string, std::shared_ptr<Button>> mConfigControls;
     int mConfigMachine = -1;
-    int mConfigPump = -1; // 当前配置页预选的水源，确认铺管才扣阳光
+    std::shared_ptr<GameMessageBox> mPipeMap;
+    int mPipeMapPump = -1; // 水管图上的待选井，确认后才更改当前管路
     std::string mConfigNotice;
     std::shared_ptr<Button> mFitButton, mZoomInButton, mZoomOutButton, mSidebarConfigButton, mAllQuotasButton;
     std::shared_ptr<GameMessageBox> mCleanupDialog;
@@ -196,6 +197,10 @@ private:
     void CloseMachineConfig();
     void RefreshMachineConfig();
     void DrawMachineConfig(Graphics* g);
+    void OpenPipeMap(int pipe);
+    void DrawPipeMap(Graphics* g, int pipe);
+    /** 在实际井格的左上角标注管号；工厂视图和选井地图共用。 */
+    static void DrawWellMarker(Graphics* g, Vector pos, float size, bool firstPipe, bool secondPipe);
     void DrawProfileCards(Graphics* g);
     void UpdateMaterialWarnings();
     void DrawToolbarIcons(Graphics* g);

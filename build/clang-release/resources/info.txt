@@ -1599,7 +1599,7 @@ A 口未接线时不会触发；准备期与暂停时会冻结计时，读档会
 [WORKSHOP.guide.well_pump.step1]
 1. 建造井泵，并由配电箱为其供电。
 [WORKSHOP.guide.well_pump.step2]
-2. 双击核电站选择水源，再点击管口铺设冷却软管。
+2. 双击核电站，在对应管口点「地图选井」，点选井泵后确认铺管。
 [WORKSHOP.guide.well_pump.step3]
 3. 井泵满供电时，1 根软管可维持常规档，2 根可支撑超载档。
 [WORKSHOP.guide.well_pump.tip]

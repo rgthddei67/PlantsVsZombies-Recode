@@ -17,6 +17,11 @@ def reactor(state):
 
 
 assert read("status")["status"] == "passed"
+before = read("two_wells")["state"]
+assert read("cancelled_preview")["state"] == before
+split = read("split_wells")["state"]
+assert reactor(before)["pumps"] == [63, 63] and reactor(split)["pumps"] == [63, 43]
+assert before["energy"] - split["energy"] == 100
 prep = read("reconnected")["state"]
 assert (reactor(prep)["water"], reactor(prep)["temperature"]) == (38.5, 76.125)
 assert prep["reactorKits"] == 4 and reactor(prep)["loose"] == [False, False]

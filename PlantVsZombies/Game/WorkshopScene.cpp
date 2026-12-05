@@ -908,6 +908,7 @@ void WorkshopScene::Update() {
         else if (inputDialog == mPracticeDialog) ClosePractice();
         else if (inputDialog == mGuide) CloseGuide();
         else if (inputDialog == mCleanupDialog) mCleanupDialog->Close();
+        else if (inputDialog == mPipeMap) mPipeMap->Close();
         else if (inputDialog == mMachineConfig) CloseMachineConfig();
         else if (inputDialog == mCatalog) CloseCatalog();
         else if (inputDialog == mPlantCatalog) ClosePlantCatalog();
@@ -1568,6 +1569,7 @@ nlohmann::json WorkshopScene::Inspect() const {
     j["configControls"] = nlohmann::json::array();
     for (const auto& [key, button] : mConfigControls) if (button->IsEnabled()) j["configControls"].push_back(key);
     j["configOpen"] = mMachineConfig && mMachineConfig->IsActive(); j["configMachine"] = mConfigMachine;
+    if (mPipeMap && mPipeMap->IsActive()) j["pipeMapPump"] = mPipeMapPump;
     j["wireToolsVisible"] = mWireAButton && !mWireAButton->IsSkipDraw();
     j["frontColumns"] = Workshop::FrontColumns;
     j["threats"] = nlohmann::json::array();

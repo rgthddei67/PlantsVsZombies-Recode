@@ -13,7 +13,6 @@ constexpr float kRepairGrace = 16, kLoadTime = 24; // 修复保护与超载风�
 constexpr float kMaxFaultRate = .038f, kNormalChance = .35f; // 超载的额外每秒风险强度和每波基础故障概率
 constexpr float kWarning = 82, kDanger = 99, kFailure = 112; // 游戏机组预警、危险与损毁温度，摄氏度
 constexpr float kShockTime = 4; // 炸炉时周边加工设备震停的游戏秒数
-constexpr int kPipePrice = 100; // 每次铺设新软管的阳光费用，准备期接回原接头免费
 bool Port(int pipe) { return pipe == 0 || pipe == 1; }
 float Follow(float value, float target, float dt, float seconds) {
     return value + (target - value) * -std::expm1(-dt / seconds);
@@ -55,7 +54,7 @@ bool World::ConnectPipe(int i, int p, int pump) {
     if (!mReactors.contains(i) || !Port(p) || mPhase != Phase::Planning ||
         (pump != -1 && (!Valid(pump) || mCells[pump].type != Machine::WellPump))) return false;
     auto& r = mReactors.at(i);
-    if (r.pumps[p] == pump || (pump != -1 && !SpendEnergy(kPipePrice))) return false;
+    if (r.pumps[p] == pump || (pump != -1 && !SpendEnergy(ReactorPipeCost))) return false;
     r.pumps[p] = pump; r.loose[p] = false;
     if (r.waveFault == p) r.waveFault = -1;
     if (r.repairing == p) { r.repairing = -1; r.repairLeft = 0; }
