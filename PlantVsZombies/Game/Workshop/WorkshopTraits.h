@@ -10,7 +10,7 @@ inline constexpr float CommonTraitBonus = .1f; // 普通每层增加10个百分�
 inline constexpr float OverloadDamageBonus = .5f; // 史诗火力超载增加50个百分点伤害
 inline constexpr float IndustryProductionBonus = .6f, IndustryPowerBonus = .3f; // 史诗工业革命的加工、电容加成
 inline constexpr float LegendaryMultiplier = 2; // 传奇在普通与史诗相加后乘算
-struct TraitDefinition { const char* name; const char* description; int rarity; };
+struct TraitDefinition { const char* name; const char* descriptionKey; int rarity; };
 struct TraitBonuses { float damage = 1, health = 1, production = 1, power = 1, sunshine = 1; };
 const TraitDefinition& DescribeTrait(Trait trait);
 int TraitLimit(Trait trait);

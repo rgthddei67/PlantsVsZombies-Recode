@@ -7,7 +7,7 @@
 #include "ClickableComponent.h"
 #include "./Plant/GameDataManager.h"
 #include "GameObjectManager.h"
-#include <sstream>
+#include "../InfoText.h"
 #include <algorithm>
 #include "../FileManager.h"
 
@@ -275,43 +275,7 @@ void PlantAlmanacScene::OnExit()
 
 void PlantAlmanacScene::LoadInfoFile()
 {
-	mInfoMap.clear();
-	std::string content = FileManager::LoadFileAsString("./resources/info.txt");
-	if (content.empty()) return;
-	std::istringstream file(content);
-
-	std::string currentKey;
-	std::string currentValue;
-
-	auto trimRight = [](std::string& s) {
-		while (!s.empty() && (s.back() == ' ' || s.back() == '\t' ||
-			s.back() == '\r' || s.back() == '\n'))
-			s.pop_back();
-		};
-
-	std::string line;
-	while (std::getline(file, line)) {
-		if (!line.empty() && line.back() == '\r')
-			line.pop_back();
-
-		if (line.size() >= 2 && line.front() == '[' && line.back() == ']') {
-			if (!currentKey.empty()) {
-				trimRight(currentValue);
-				mInfoMap[currentKey] = currentValue;
-			}
-			currentKey = line.substr(1, line.size() - 2);
-			currentValue.clear();
-		}
-		else if (!currentKey.empty()) {
-			if (!currentValue.empty())
-				currentValue += '\n';
-			currentValue += line;
-		}
-	}
-	if (!currentKey.empty()) {
-		trimRight(currentValue);
-		mInfoMap[currentKey] = currentValue;
-	}
+	mInfoMap = ParseInfoText(FileManager::LoadFileAsString("./resources/info.txt"));
 }
 
 void PlantAlmanacScene::UpdatePlantInfo(PlantType type)

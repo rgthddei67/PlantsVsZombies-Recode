@@ -1,4 +1,5 @@
 #include "WorkshopScene.h"
+#include "Workshop/WorkshopText.h"
 #include "Board/Board.h"
 #include "Plant/Plant.h"
 #include "Plant/GameDataManager.h"
@@ -181,7 +182,7 @@ void WorkshopScene::DrawPlantCatalog(Graphics* g) {
     g->FillRect(44, 24, 1012, 552, glm::vec4(232, 220, 168, 255));
     g->DrawRect(44, 24, 1012, 552, kFrontGreen);
     FrontText("前线植物图册", 72, 49, 28, kFrontGreen);
-    FrontText("选植物，再点左侧六列种植 · 点图解查看供弹与摆法", 72, 101, 17);
+    FrontText(Workshop::Text("frontline.planting"), 72, 101, 17);
     mPlantCatalog->GetButton(0)->Draw(g);
     mPlantCatalog->GetButton(1)->Draw(g);
     for (size_t i : {2 + 2 * Workshop::Plants.size(), 3 + 2 * Workshop::Plants.size()})
@@ -202,7 +203,7 @@ void WorkshopScene::DrawPlantCatalog(Graphics* g) {
         FrontText(info.name, pos.x + 12, pos.y + 10, 17, unlocked ? kFrontGreen : kFrontInk);
         FrontText((Workshop::PlantCost(World(), info) == 0 ? "免费" : std::to_string(info.cost)), pos.x + 139, pos.y + 14, 12, World().Energy() >= Workshop::PlantCost(World(), info) ? kFrontInk : kFrontRed);
         DrawPlantPicture(g, info.type, pos.x + 32, pos.y + 38, 120, 78);
-        FrontText(info.role, pos.x + 9, pos.y + 120, 10);
+        FrontText(info.Role(), pos.x + 9, pos.y + 120, 10);
         const float remaining = World().PlantCooldown(info.key);
         if (remaining > 0) {
             g->FillRect(pos.x + 8, pos.y + 111, 168 * std::clamp(remaining / GameDataManager::GetInstance().GetPlantCooldown(info.type), 0.0f, 1.0f), 5, kFrontRed);
@@ -210,7 +211,7 @@ void WorkshopScene::DrawPlantCatalog(Graphics* g) {
         } else FrontText(World().State() == Workshop::Phase::Planning ? "准备期可种植" : "点击种植", pos.x + 10, pos.y + 151, 12, kFrontGreen);
         mPlantGuideButtons[i]->Draw(g);
     }
-    FrontText(mPlantCatalogNotice.empty() ? "战斗中同种植物共享补种冷却；准备期无冷却。已有植物、血量和成长跨波保留。" : mPlantCatalogNotice, 72, 541, 15);
+    FrontText(mPlantCatalogNotice.empty() ? Workshop::Text("frontline.replant") : mPlantCatalogNotice, 72, 541, 15);
 }
 
 /** row=-1 为五路批量编辑；每路从自己的配额出发增减，保留各自差异与已有库存。 */
@@ -271,8 +272,8 @@ void WorkshopScene::DrawAmmoQuotas(Graphics* g, int row) {
             if (enabled) button->Draw(g);
         }
     }
-    FrontText(all ? "每路独立调配，不复制其他路配置；增加时从该路最大其他配额拨出。" : "增加时从最大其他配额拨出；减少时补给普通弹（普通弹则补寒冰）。", 230, 490, 13);
-    FrontText("每路总配额始终80；已有库存保留，超配额时暂停接收该弹种。", 230, 509, 12);
+    FrontText(all ? Workshop::Text("frontline.quota.all") : Workshop::Text("frontline.quota.one"), 230, 490, 13);
+    FrontText(Workshop::Text("frontline.quota.capacity"), 230, 509, 12);
 }
 
 void WorkshopScene::DrawFrontOverlay(Graphics* g) {

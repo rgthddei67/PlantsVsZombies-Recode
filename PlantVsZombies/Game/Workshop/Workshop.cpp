@@ -1,4 +1,5 @@
 #include "Workshop.h"
+#include "WorkshopText.h"
 #include "WorkshopRoster.h"
 #include <algorithm>
 #include <cmath>
@@ -11,39 +12,39 @@ namespace {
 constexpr int kFrontlineBoardColumns = 9; // 阵风可将植物吹出六列种植区，读档统计覆盖整行棋盘
 constexpr float kInitialEnergy = 600.0f; // 新基地启动能源，足以建立五行基础供弹与补充集光器
 constexpr std::array<Definition, static_cast<size_t>(Machine::Count)> kDefinitions{{
-    {"empty", "拆除", "拆除返还建造和升级能源；内部弹药丢弃。", 0, 0, 0},
-    {"solar", "集光器", "持续采集阳光，存入全基地能源池。", 50, 0, 0},
-    {"grower", "育豆机", "消耗阳光生产豌豆，沿箭头输出。", 75, 0, 5},
-    {"belt", "运输带", "沿箭头运输；R 旋转，新弹药每步只走一格。", 5, 0, 1},
-    {"splitter", "分流器", "物料分给前方和右侧，可轮流分流、按弹种筛选或严格选路。", 30, 1, 4},
-    {"store", "弹药仓", "储存豌豆并沿箭头出库，缓冲供需波动。", 40, 1, 60},
-    {"feeder", "装填口", "把指定弹种送到目标路线的公共弹仓，可设置两套配送方案。", 20, 0, 5},
-    {"switch", "开关", "配置切换开关；输出到机器 A 口可控制启停。", 5, 2, 0},
-    {"enemy", "敌情器", "选定路线敌人数达到门槛时输出开启信号。", 10, 2, 0},
-    {"stock", "库存器", "检测指定弹种库存；A 口未连接时检测选定路线的弹仓。", 10, 2, 0},
-    {"and", "与门", "A、B 两个条件都成立，才输出开（高）信号。", 5, 2, 0},
-    {"or", "或门", "A、B 至少一个条件成立，就输出开（高）信号。", 5, 2, 0},
-    {"not", "非门", "把 A 口信号反转；每个逻辑步传播一级。", 5, 2, 0},
-    {"timer", "定时器", "每周期先关后开，各占一半时间；A 口可控制计时。", 10, 2, 0},
-    {"latch", "记忆器", "A 置位、B 复位，复位优先；断开后保留状态。", 10, 2, 0},
-    {"cooler", "冷凝机", "由配电箱供电，B切换配方；做完当前一份再切，保留原料和成品。", 100, ColdUnlockWave, 20},
-    {"spore_grower", "孢子培养机", "消耗阳光培养孢子，供精英胆小菇持续射击。", 100, 4, 10},
-    {"melon_grower", "瓜果培育机", "消耗阳光生产西瓜，可直接供弹或送去冷凝。", 150, 5, 5},
-    {"salvage_port", "回收入口", "从全基地共享的击杀残骸队列取料，沿箭头交给物流。", 30, 1, 5},
-    {"recycler", "回收机", "接收残骸，每份加工为5阳光；准备阶段停止回收。", 100, 1, 10},
-    {"counter", "计数器", "可数信号、产出或出库；B清零，支持累计达标或每批翻转。", 15, 4, 0},
-    {"cannon", "瓜弹炮台", "独立供弹，A许可开火，B选择路线与弹种方案；充能后连射三发。", 350, 6, CannonBufferPerAmmo * 2},
-    {"power_box", "配电箱", "从总站接电，给一组机器供电；可统一开关和切换供电优先级。", 25, 0, 0},
-    {"repair_assembler", "维修包生产机", "1残骸加10阳光制成维修包，装填到前线供冰仓坚果修复。", 125, 10, 10},
-    {"pressure_grower", "高压育豆机", "委托蓝图：更高育豆产能与耗电，每颗阳光成本不变。", 200, BlueprintUnlockWaves[static_cast<int>(Blueprint::PressureGrower)], 5},
-    {"delay_relay", "延时继电器", "A持续开启指定秒数后输出开；A关闭立即复位。", 15, 6, 0},
-    {"pulse", "单脉冲器", "A从关变开时输出一次定长信号；脉冲期间不重复触发。", 15, 8, 0},
-    {"stock_regulator", "库存调节器", "库存低于下限开工，达到上限停工，中间保持原信号。", 20, 10, 0},
-    {"battery", "铜桥电池组", "接入总站后增加1.50 kWh容量；新电池为空。", 600, 1, 0},
-    {"photovoltaic", "折翼光伏板", "接入总站发电；晴天24 kW，大雨4 kW。", 1500, 3, 0},
-    {"windmill", "庭院风机", "接入总站发电；风越强出力越高。", 2200, 5, 0},
-    {"reactor", "戴夫微型核电站", "横占两格，接总站与井泵。常规96 kW，超载160 kW；开波许可每台180阳光。", 6500, ReactorUnlockWave, 0},
-    {"well_pump", "庭院井泵", "接配电箱抽取地下水，在核电站配置中选择井泵。多条软管共享出水量。", 350, ReactorUnlockWave, 0}
+    {"empty", "拆除", 0, 0, 0},
+    {"solar", "集光器", 50, 0, 0},
+    {"grower", "育豆机", 75, 0, 5},
+    {"belt", "运输带", 5, 0, 1},
+    {"splitter", "分流器", 30, 1, 4},
+    {"store", "弹药仓", 40, 1, 60},
+    {"feeder", "装填口", 20, 0, 5},
+    {"switch", "开关", 5, 2, 0},
+    {"enemy", "敌情器", 10, 2, 0},
+    {"stock", "库存器", 10, 2, 0},
+    {"and", "与门", 5, 2, 0},
+    {"or", "或门", 5, 2, 0},
+    {"not", "非门", 5, 2, 0},
+    {"timer", "定时器", 10, 2, 0},
+    {"latch", "记忆器", 10, 2, 0},
+    {"cooler", "冷凝机", 100, ColdUnlockWave, 20},
+    {"spore_grower", "孢子培养机", 100, 4, 10},
+    {"melon_grower", "瓜果培育机", 150, 5, 5},
+    {"salvage_port", "回收入口", 30, 1, 5},
+    {"recycler", "回收机", 100, 1, 10},
+    {"counter", "计数器", 15, 4, 0},
+    {"cannon", "瓜弹炮台", 350, 6, CannonBufferPerAmmo * 2},
+    {"power_box", "配电箱", 25, 0, 0},
+    {"repair_assembler", "维修包生产机", 125, 10, 10},
+    {"pressure_grower", "高压育豆机", 200, BlueprintUnlockWaves[static_cast<int>(Blueprint::PressureGrower)], 5},
+    {"delay_relay", "延时继电器", 15, 6, 0},
+    {"pulse", "单脉冲器", 15, 8, 0},
+    {"stock_regulator", "库存调节器", 20, 10, 0},
+    {"battery", "铜桥电池组", 600, 1, 0},
+    {"photovoltaic", "折翼光伏板", 1500, 3, 0},
+    {"windmill", "庭院风机", 2200, 5, 0},
+    {"reactor", "戴夫微型核电站", 6500, ReactorUnlockWave, 0},
+    {"well_pump", "庭院井泵", 350, ReactorUnlockWave, 0}
 }};
 
 void Require(bool condition, const char* reason) {
@@ -84,6 +85,8 @@ bool ReadBool(const nlohmann::json& j, const char* key) {
 }
 }
 
+const std::string& PlantDefinition::Role() const { return Text(std::string("plant.") + key + ".role"); }
+const std::string& Definition::Description() const { return Text(std::string("machine.") + key + ".description"); }
 const Definition& Describe(Machine type) { return kDefinitions.at(static_cast<size_t>(type)); }
 Machine FindMachine(const std::string& key) {
     for (int i = 0; i < static_cast<int>(Machine::Count); ++i)

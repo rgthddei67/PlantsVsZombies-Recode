@@ -1,19 +1,20 @@
 #include "WorkshopPractice.h"
+#include "WorkshopText.h"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
 
 namespace Workshop {
 namespace {
+constexpr std::array<const char*, Practice::LessonCount> kLessonKeys{"practice.supply", "practice.priority", "practice.enemy", "practice.stock", "practice.challenge"};
 constexpr int kPracticeRoute = 2; // 练习统一监视第 3 路，避免把工厂格行号误当战场路线
 constexpr int kPracticeStockGoal = 5; // 库存练习的停止补货门槛，单位：颗普通豌豆
 constexpr float kStopVerificationSeconds = 4, kResumeVerificationSeconds = 6; // 两种库存情形的运行时长，练习秒
 constexpr float kPracticeStepSeconds = 1.0f / 60; // 独立模拟步长，单位：练习秒
 }
 Practice::Practice() { Reset(0); }
-const char* Practice::Name(int lesson) {
-    constexpr std::array<const char*, LessonCount> names{"接电并给第3路补弹", "优先供电与断电", "有敌时优先供电", "够用停机，缺弹再开", "独立分组验收"};
-    return names.at(lesson);
+const std::string& Practice::Name(int lesson) {
+    return Text(std::string(kLessonKeys.at(lesson)) + ".title");
 }
 int Practice::StepCount() const { return std::array<int, LessonCount>{6, 5, 4, 7, 2}[mLesson]; }
 int Practice::UnlockWave(int lesson) {
@@ -73,21 +74,21 @@ bool Practice::ClickCell(int index) {
             if (mSource == MainPowerSource && !mWorld.ConnectPower(mSource, index)) return false;
             mSource = mSelected = index; return true;
         }
-        if (mSource < 0 || !mWorld.ConnectPower(mSource, index)) { mNotice = "先从总站接配电箱，再由配电箱接生产机。"; return false; }
+        if (mSource < 0 || !mWorld.ConnectPower(mSource, index)) { mNotice = Text("practice.notice.connect_power"); return false; }
         mSelected = index; return true;
     }
     if (mTool == Tool::WireA || mTool == Tool::WireB) {
-        if (type == Machine::Empty) { mNotice = "接线先点来源机器，再点目标机器；空格不是端口。"; return false; }
-        if (mSource < 0) { mSource = index; mNotice = "来源已选好，现在点接收信号的目标机器。"; return true; }
+        if (type == Machine::Empty) { mNotice = Text("practice.notice.wire_empty"); return false; }
+        if (mSource < 0) { mSource = index; mNotice = Text("practice.notice.wire_target"); return true; }
         const int port = mTool == Tool::WireB ? 1 : 0;
-        if (!mWorld.Connect(mSource, index, port)) { mNotice = "这个目标不支持所选端口，或来源不能输出控制信号。"; return false; }
+        if (!mWorld.Connect(mSource, index, port)) { mNotice = Text("practice.notice.wire_invalid"); return false; }
         mSource = -1; mSelected = index; mTool = Tool::Inspect; return true;
     }
     if (type != Machine::Empty) { mSelected = index; mTool = Tool::Inspect; return true; }
     const auto build = mTool == Tool::Belt ? Machine::Belt : mTool == Tool::Feeder ? Machine::Feeder : Machine::Empty;
-    if (mLesson != 0 || build == Machine::Empty) { mNotice = IsChallenge() ? "本课使用现有机器，请调整分组、配置与接线。" : "先选上方的机器卡片，再点发亮的空格。"; return false; }
+    if (mLesson != 0 || build == Machine::Empty) { mNotice = IsChallenge() ? Text("practice.notice.challenge_existing") : Text("practice.notice.build_select"); return false; }
     if ((build == Machine::Belt && index != Conveyor) || (build == Machine::Feeder && index != Feeder)) {
-        mNotice = "这一课先把机器放在发亮格里，让物料线连续相邻。"; return false;
+        mNotice = Text("practice.notice.build_highlight"); return false;
     }
     if (!mWorld.Build(index, build, 0)) return false;
     mSelected = index; mTool = Tool::Inspect; return true;
@@ -106,7 +107,7 @@ bool Practice::SetStock(int amount) {
 bool Practice::Act(const std::string& action, int value) {
     mNotice.clear(); bool ok = false;
     if (mVerifying && action != "run" && action != "tick" && action != "inspect" && action != "cell") {
-        mNotice = "正在检验真实运行结果；先等检验结束，或重做本课再修改。"; return false;
+        mNotice = Text("practice.notice.verification_busy"); return false;
     }
     if (action == "verify") return StartVerification();
     if (action == "station") { mTool = Tool::Power; mSource = MainPowerSource; return true; }
@@ -135,7 +136,7 @@ bool Practice::Act(const std::string& action, int value) {
         else if (action == "disconnect") { ok = mWorld.Connect(-1, mSelected, 0); mWorld.Connect(-1, mSelected, 1); }
     }
     if (ok) CheckStep();
-    else if (mNotice.empty()) mNotice = "先点选需要配置的机器，再使用对应按钮。";
+    else if (mNotice.empty()) mNotice = Text("practice.notice.select_machine");
     return ok;
 }
 
@@ -172,7 +173,7 @@ void Practice::CheckStep(bool simulated) {
     }
     const bool verification = (mLesson == 0 && mStep == 5) || (mLesson == 1 && mStep % 2 == 0)
         || (mLesson == 2 && mStep >= 2) || (mLesson == 3 && mStep >= 5);
-    if (done && (!verification || simulated)) { ++mStep; mRunning = false; mSource = -1; mTool = Tool::Inspect; mNotice = Complete() ? "练习完成！可以改条件继续试，也可以重玩。" : "这一步完成，练习已暂停。按下一步提示继续。"; }
+    if (done && (!verification || simulated)) { ++mStep; mRunning = false; mSource = -1; mTool = Tool::Inspect; mNotice = Complete() ? Text("practice.notice.completed") : Text("practice.notice.step_completed"); }
 }
 
 bool Practice::StartVerification() {
@@ -185,12 +186,12 @@ bool Practice::StartVerification() {
     state["lanes"][kPracticeRoute]["ammo"] = kPracticeStockGoal;
     state["lanes"][1]["ammo"] = 0; state["energy"] = EnergyLimit;
     std::string error;
-    if (!mWorld.Load(setup, error)) { mNotice = "无法准备本次练习检验，请重做本课。"; return false; }
+    if (!mWorld.Load(setup, error)) { mNotice = Text("practice.notice.verification_unavailable"); return false; }
     mStep = 0; mVerificationTime = 0; mVerifying = mRunning = true;
     mSelected = mSource = -1; mTool = Tool::Inspect;
     mVerificationTargetProduced = mWorld.Cells()[Grower].producedItems[0];
     mVerificationBackgroundProduced = mWorld.Cells()[BackgroundGrower].producedItems[0];
-    mNotice = "检验中会依次设置5颗、4颗；只改变练习库存，不影响正式基地。";
+    mNotice = Text("practice.notice.verification_start");
     return true;
 }
 
@@ -202,22 +203,22 @@ void Practice::CheckVerification(float dt) {
     const bool backgroundRuns = mWorld.MachinePower(BackgroundGrower) > 0
         && background.producedItems[0] > mVerificationBackgroundProduced && mWorld.Lanes()[1].ammo > 0;
     std::string failure;
-    if (!backgroundRuns) failure = "第2路没有继续生产供货，不能为了停第3路而一起断供。";
+    if (!backgroundRuns) failure = Text("practice.notice.background_stopped");
     else if (mStep == 0 && (target.producedItems[0] > mVerificationTargetProduced || target.powerSource < 0 || !target.manual || mWorld.Enabled(target.powerSource)
-        || mWorld.MachinePower(Grower) > 0)) failure = "第3路已够5颗，但没有通过支路自动停机。";
+        || mWorld.MachinePower(Grower) > 0)) failure = Text("practice.notice.did_not_stop");
     else if (mStep == 1 && (target.producedItems[0] <= mVerificationTargetProduced
-        || mWorld.Lanes()[kPracticeRoute].ammo < kPracticeStockGoal)) failure = "第3路降至4颗后，没有重新生产并补到前线。";
+        || mWorld.Lanes()[kPracticeRoute].ammo < kPracticeStockGoal)) failure = Text("practice.notice.did_not_resume");
     if (!failure.empty()) {
-        mNotice = "未通过：" + failure; mVerifying = mRunning = false; mStep = 0; return;
+        mNotice = FormatText("practice.notice.failed", failure); mVerifying = mRunning = false; mStep = 0; return;
     }
     if (mStep == 0) {
         mVerificationTargetProduced = target.producedItems[0];
         mVerificationBackgroundProduced = background.producedItems[0];
         SetStock(kPracticeStockGoal - 1);
-        mStep = 1; mVerificationTime = 0; mNotice = "够弹停机已通过；现在检验低于门槛后的自动恢复。";
+        mStep = 1; mVerificationTime = 0; mNotice = Text("practice.notice.verification_continue");
     } else {
         mStep = StepCount(); mVerifying = mRunning = false;
-        mNotice = "独立验收通过：够弹停机、缺弹重启，而且没有拖停另一条产线。";
+        mNotice = Text("practice.notice.passed");
     }
 }
 
@@ -235,28 +236,22 @@ void Practice::Advance(float seconds) {
 }
 
 std::string Practice::Instruction() const {
-    if (IsChallenge()) return Complete() ? "验收通过：目标产线能停能开，另一条产线始终正常供货。"
-        : "第3路普通弹够5颗就停、少于5颗再补；第2路必须持续供货。";
-    if (Complete()) return mLesson == 0 ? "本路已送通！正式开波前，也要给其余四路安排供弹。"
-        : mLesson == 1 ? "已完成。试着开关配电箱，观察各支路加工速度。"
-        : "已完成。试着改变条件，观察电力、信号和弹药去向。";
-    static const std::array<std::vector<const char*>, 4> text{{
-        {"点总站，再点左下亮框里的配电箱。", "点接电，再点配电箱和育豆机。", "点运输带卡片，再点育豆机右边的亮格。", "点装填口卡片，再点运输带右边的亮格。", "点选装填口，把目标路线改成第3路。", "点运行练习，看豌豆走进第3路弹仓。"},
-        {"点运行练习，看同级支路缺电时同比减速。", "点左下配电箱，把它改成优先供电。", "推进1秒，确认这条支路全速，其他支路减速。", "点旁边的配电箱，关闭这组背景负载。", "再推进1秒，确认剩余产线恢复全速。"},
-        {"点选敌情器，把监视路线改成第3路。", "选接 B口，先点敌情器，再点左下配电箱。", "增加第3路僵尸，再运行，观察本支路优先拿电。", "把僵尸减到0，再运行，看本支路恢复普通供电。"},
-        {"点选库存器，把检测路线改成第3路。", "把库存器的物料改成普通豌豆。", "把库存器门槛减到5颗。", "选接 A口，先点库存器，再点非门。", "再选接 A口，先点非门，再点左下配电箱。", "把第3路库存设成5颗，再运行，看整条支路断电。", "把库存设成0颗，再运行，看支路重新开机生产。"}
-    }};
-    return text[mLesson][mStep];
+    if (IsChallenge()) return Complete() ? Text("practice.challenge.completed")
+        : Text("practice.challenge.goal");
+    if (Complete()) return mLesson == 0 ? Text("practice.supply.completed")
+        : mLesson == 1 ? Text("practice.priority.completed")
+        : Text("practice.circuit.completed");
+    return Text(std::string(kLessonKeys.at(mLesson)) + ".step" + std::to_string(mStep + 1));
 }
 std::string Practice::Hint() const {
-    if (IsChallenge()) return mVerifying ? (mStep == 0 ? "检验1：第3路已放5颗。观察目标是否停产，第2路是否仍出货。"
-        : "检验2：第3路降至4颗。观察目标是否重新生产，第2路是否仍出货。")
-        : "自行分组、配置与接线，无操作高亮。点开始检验，系统只改变练习库存并运行检查；可回前课重看。";
-    if (mLesson == 0) return "黄色是供电线，运输带搬物料。配电箱必须接总站，机器必须接箱；装填口不耗电。正式基地准备期停机，开波后才产弹。";
-    if (mLesson == 1) return "左箱只供育豆主线，右箱供6台背景机器。优先箱先拿电；同级同比分配，产速为供电比的平方。";
-    if (mLesson == 2 && mWorld.Cells()[PowerBox].inputs[0] >= 0) return "您接到了配电箱A通断口；断开输入，改接B优先级口。";
-    if (mLesson == 2) return "B开（高）选优先，B关（低）选普通；A控制整组通断。信号线不会搬运电力或弹药。";
-    return "库存器够5颗就开，非门反转后让配电箱A关闭。缺弹时重新供电，机器不用再接A线。";
+    if (IsChallenge()) return mVerifying ? (mStep == 0 ? Text("practice.challenge.check_stop")
+        : Text("practice.challenge.check_resume"))
+        : Text("practice.challenge.hint");
+    if (mLesson == 0) return Text("practice.supply.hint");
+    if (mLesson == 1) return Text("practice.priority.hint");
+    if (mLesson == 2 && mWorld.Cells()[PowerBox].inputs[0] >= 0) return Text("practice.enemy.wrong_port");
+    if (mLesson == 2) return Text("practice.enemy.hint");
+    return Text("practice.stock.hint");
 }
 int Practice::HighlightCell() const {
     if (Complete() || IsChallenge()) return -1;

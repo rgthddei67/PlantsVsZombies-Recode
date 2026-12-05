@@ -1,10 +1,13 @@
 #include "WorkshopScene.h"
+#include "Workshop/WorkshopText.h"
 #include "../GameApp.h"
 #include <algorithm>
 #include <cmath>
 #include <format>
 
 namespace {
+using Workshop::Text;
+using Workshop::FormatText;
 constexpr int kRecentLimit = 6; // 侧栏最近选择的机器种类上限，不限制建造数量
 constexpr int kMachinesPerPage = 9; // 每类图册每页三列三行，增加电路不挤小图卡
 constexpr float kCardGap = 14; // 图册卡片间距，逻辑像素
@@ -32,40 +35,16 @@ void Label(const std::string& value, float x, float y, int size = 16, glm::vec4 
 }
 std::array<std::string, 2> Summary(Workshop::Machine type, int completedWaves) {
     using M = Workshop::Machine;
+    const std::string card = std::string("catalog.") + Workshop::Describe(type).key;
+    const auto first = card + ".line1", second = card + ".line2";
     switch (type) {
-    case M::Battery: return {"总站储电 +1.50 kWh", "购电与自发余电均可跨波保留"};
-    case M::Photovoltaic: return {"晴天24 kW，大雨4 kW", "用电缆接总站"};
-    case M::Windmill: return {"晴天6 kW，台风30～48 kW", "用电缆接总站"};
-    case M::Reactor: return {"常规96 / 超载160 kW", "双击看功率、水量和温度"};
-    case M::WellPump: return {"地下水 · 两路软管共享流量", "配电箱供电，核电站配置中铺管"};
-    case M::Solar: return {"前6台全速，其余25%", std::format("本波额定 {:g} 阳光/s", Workshop::SolarCollectorRate(1, completedWaves))};
-    case M::PressureGrower: return {"三倍产能 · 两倍耗电", "委托蓝图 · 每颗耗1阳光"};
-    case M::Grower: return {std::format("{:g} 阳光 → 1 普通弹", Workshop::GrowEnergy), std::format("每 {:.1f} 秒生产一颗", Workshop::GrowPeriod)};
-    case M::Cooler: return {completedWaves >= 8 ? "选择冰豌豆 / 冰瓜配方" : "普通豌豆加工成寒冰弹", "原料 + 阳光 → 冷凝成品"};
-    case M::SporeGrower: return {"培养精英菇需要的孢子", std::format("每 {:.1f} 秒一份", Workshop::SporePeriods[0])};
-    case M::MelonGrower: return {"培育可投掷的西瓜", std::format("每 {:.1f} 秒一颗", Workshop::MelonPeriods[0])};
-    case M::SalvagePort: return {"提取击杀掉落的残骸", "连接运输带送往回收机"};
-    case M::Recycler: return {"1 份残骸 → 5 阳光", "准备阶段停止加工"};
-    case M::Counter: return {"计信号 / 产出 / 出库", "每批完成可翻转方案"};
-    case M::PowerBox: return {"总站接箱，箱再接机器", "整组通断与优先分电"};
-    case M::RepairAssembler: return {"1残骸＋10阳光→1维修包", "送到前线供坚果修复"};
-    case M::Cannon: return {"充能12秒，连射3发瓜弹", "A许可开火，B切换方案"};
-    case M::Belt: return {"沿箭头逐格输送弹药", "连接相邻机器"};
-    case M::Splitter: return {"一条输入分成两路", "可轮流、筛选或严格选路"};
-    case M::Store: return {"缓存运输中的弹药", "平衡供需波动"};
-    case M::Feeder: return {"给前线弹仓补货", completedWaves >= Workshop::Describe(M::Switch).unlockWave ? "B切换两套路线与弹种" : "选择配送路线和弹种"};
-    case M::Switch: return {"手动切换开关", "控制所连机器"};
-    case M::EnemySensor: return {"检测指定路线敌人数", "有敌人才开工"};
-    case M::StockSensor: return {"检测指定库存", "够货时发出开启信号"};
-    case M::And: return {"两个条件都满足", "才允许下游开工"};
-    case M::Or: return {"任一个条件满足", "就允许下游开工"};
-    case M::Not: return {"把开与关反过来", "搭配库存器：够货停产"};
-    case M::Timer: return {"开一会，关一会", "周期自动重复"};
-    case M::Latch: return {"A 触发一次就记住", "B 清除开启状态"};
-    case M::DelayRelay: return {"条件持续成立后开启", "断开条件立即复位"};
-    case M::Pulse: return {"从关变开触发一次", "输出指定秒数后关闭"};
-    case M::StockRegulator: return {"低于下限开，够上限停", "中间库存保持原状态"};
-    default: return {};
+    case M::Solar: return {Text(first), FormatText(second, Workshop::SolarCollectorRate(1, completedWaves))};
+    case M::Grower: return {FormatText(first, Workshop::GrowEnergy), FormatText(second, Workshop::GrowPeriod)};
+    case M::SporeGrower: return {Text(first), FormatText(second, Workshop::SporePeriods[0])};
+    case M::MelonGrower: return {Text(first), FormatText(second, Workshop::MelonPeriods[0])};
+    case M::Cooler: return {Text(completedWaves >= 8 ? first + "_ice_melon" : first), Text(second)};
+    case M::Feeder: return {Text(first), Text(completedWaves >= Workshop::Describe(M::Switch).unlockWave ? second + "_circuits" : second)};
+    default: return {Text(first), Text(second)};
     }
 }
 }
@@ -219,9 +198,9 @@ void WorkshopScene::DrawCatalog(Graphics* g) {
         g->FillRect(x + 9, y + h - 29, w - 18, 23, unlocked && affordable ? glm::vec4(221, 232, 190, 255) : glm::vec4(209, 201, 179, 255));
         Label(status, x + 16, y + h - 25, 13, unlocked && affordable ? kCatalogGreen : kCatalogRed);
         mMachineGuideButtons[i]->Draw(g);
-        if (hover && mCatalogNotice.empty()) detail = info.description;
+        if (hover && mCatalogNotice.empty()) detail = info.Description();
     }
-    Label(detail.empty() ? "选好机器后，连续点空地建造。点「查看」结束建造。" : detail, 75, 532, 15,
+    Label(detail.empty() ? Text("catalog.build_hint") : detail, 75, 532, 15,
         mCatalogNotice.empty() ? kCatalogInk : kCatalogRed);
     DrawTooltip(g);
 }

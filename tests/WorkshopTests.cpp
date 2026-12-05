@@ -1,9 +1,12 @@
 #include "Game/Workshop/Workshop.h"
+#include "Game/Workshop/WorkshopText.h"
 #include "Game/Workshop/WorkshopRoster.h"
 #include "Game/Workshop/WorkshopGuide.h"
 #include <cstdlib>
 #include <cmath>
 #include <iostream>
+#include <fstream>
+#include <iterator>
 #include <memory>
 
 using namespace Workshop;
@@ -88,6 +91,25 @@ void ClearWave(World& world) {
 }
 }
 int main() {
+    LoadText("\xef\xbb\xbf[WORKSHOP.sample]\r\n第一行\r\n\r\n第二行\r\n[PLANT_SAMPLE]\r\n其他\r\n");
+    Check(Text("sample") == "第一行\n\n第二行", "read UTF-8 multiline workshop copy through the next section");
+    LoadText("[WORKSHOP.sample]\n已改为 {}\n[WORKSHOP.invalid]\n{");
+    Check(FormatText("sample", 42) == "已改为 42", "reload changed copy and substitute the gameplay value");
+    Check(FormatText("invalid", 42) == "[WORKSHOP.invalid]" && Text("absent") == "[WORKSHOP.absent]",
+        "identify malformed or missing resource keys without closing the game");
+    std::ifstream info("./resources/info.txt", std::ios::binary);
+    Check(info.good(), "open workshop text resource");
+    LoadText(std::string(std::istreambuf_iterator<char>(info), {}));
+    Check(Text("sample") == "[WORKSHOP.sample]", "reloading drops entries removed from the resource");
+    for (int i = 0; i < static_cast<int>(Machine::Count); ++i) {
+        const auto& machine = Describe(static_cast<Machine>(i));
+        Check(!machine.Description().starts_with("[WORKSHOP."), "machine description exists");
+        if (i == static_cast<int>(Machine::Empty)) continue;
+        const auto card = std::string("catalog.") + machine.key;
+        Check(!Text(card + ".line1").starts_with("[WORKSHOP.") && !Text(card + ".line2").starts_with("[WORKSHOP."),
+            "both lines of the machine card exist");
+    }
+    for (const auto& plant : Plants) Check(!plant.Role().starts_with("[WORKSHOP."), "frontline role exists");
     {
         World& world = TestWorld();
         World& restored = TestWorld();

@@ -1,4 +1,5 @@
 #include "WorkshopScene.h"
+#include "Workshop/WorkshopText.h"
 #include "../GameApp.h"
 #include <algorithm>
 #include <cmath>
@@ -16,8 +17,8 @@ void Text(const std::string& text, float x, float y, int size = 16, glm::vec4 co
 /** 暂停不重算电路；所有正式界面明确这些灯是上次运行的结果。 */
 std::string WorkshopScene::PausedSignalHint() const {
     if (!World().Unlocked(Workshop::Machine::Switch)) return {};
-    if (World().State() == Workshop::Phase::Planning) return "准备期信号停机：灯为上次结果，开波后逐拍刷新。";
-    if (mPaused) return "暂停中：信号灯为上次结果，继续运行后逐拍刷新。";
+    if (World().State() == Workshop::Phase::Planning) return Workshop::Text("signal.planning");
+    if (mPaused) return Workshop::Text("signal.paused");
     return {};
 }
 
@@ -66,9 +67,9 @@ void WorkshopScene::DrawMachineReason(Graphics* g, int index) {
     const bool circuits = World().Unlocked(Workshop::Machine::Switch);
     if (circuits) {
         g->FillRect(120, 106, 395, 31, glm::vec4(42, 50, 43, 255));
-        Text("蓝色实线：A　　橙色虚线：B", 133, 112, 16, glm::vec4(247, 229, 168, 255));
-        Text("上次信号：开=条件成立，关=条件不成立", 535, 113, 15);
-    } else Text("先检查手动电源、出料方向、物料种类和弹仓配额。", 120, 113, 16);
+        Text(Workshop::Text("signal.ports"), 133, 112, 16, glm::vec4(247, 229, 168, 255));
+        Text(Workshop::Text("signal.last_signal"), 535, 113, 15);
+    } else Text(Workshop::Text("signal.inspect"), 120, 113, 16);
     std::vector<std::string> lines;
     for (const auto& explanation : World().Explain(index)) {
         std::string line;

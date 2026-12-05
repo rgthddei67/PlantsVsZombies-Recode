@@ -103,7 +103,7 @@ enum class CounterOutput { Hold, Toggle };
 struct Definition {
     const char* key;
     const char* name;
-    const char* description;
+    const std::string& Description() const;
     int cost;
     int unlockWave;
     int capacity;

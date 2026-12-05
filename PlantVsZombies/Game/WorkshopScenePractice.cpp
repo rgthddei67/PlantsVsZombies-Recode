@@ -1,4 +1,5 @@
 #include "WorkshopScene.h"
+#include "Workshop/WorkshopText.h"
 #include "Workshop/WorkshopGuide.h"
 #include "../GameApp.h"
 #include <algorithm>
@@ -149,17 +150,17 @@ void WorkshopScene::DrawPractice(Graphics* g) {
     if (!mPractice || !mPracticeDialog || !mPracticeDialog->IsActive()) return;
     const auto& model = mPractice->Model(); const int lesson = mPractice->Lesson();
     g->FillRect(40, 20, 1020, 560, glm::vec4(235, 225, 184, 255)); g->DrawRect(40, 20, 1020, 560, kPracticeGreen);
-    Text("戴夫的动手练习", 72, 40, 25, kPracticeGreen);
-    Text("独立样例 · 练习使用独立的物料和时钟", 340, 49, 15);
+    Text(Workshop::Text("practice.panel.title"), 72, 40, 25, kPracticeGreen);
+    Text(Workshop::Text("practice.panel.intro"), 340, 49, 15);
     Text(mPractice->Complete() ? "本课完成" : mPractice->IsChallenge() ? std::format("独立验收 {}/2", mPractice->Step()) : std::format("第 {} / {} 步", mPractice->Step() + 1, mPractice->StepCount()), 72, 136, 18, kPracticeGreen);
     Text(mPractice->Instruction(), 220, 136, 17);
     const bool connecting = mPractice->SelectedTool() == Workshop::Practice::Tool::WireA || mPractice->SelectedTool() == Workshop::Practice::Tool::WireB;
-    if (connecting) Text(std::string(mPractice->Source() < 0 ? "接线：先点信号来源" : "接线：现在点接收信号的机器")
-        + (!mPractice->Running() ? " · 已暂停，信号灯为上次结果；点推进1秒刷新。" : ""), 72, 162, 13, kPracticeGreen);
+    if (connecting) Text((mPractice->Source() < 0 ? Workshop::Text("practice.panel.wire_source") : Workshop::Text("practice.panel.wire_target"))
+        + (!mPractice->Running() ? Workshop::Text("practice.panel.wire_paused") : ""), 72, 162, 13, kPracticeGreen);
     else if (lesson >= 2 && !mPractice->Running())
-        Text("蓝A / 橙B · 已暂停：信号灯为上次结果；改线或改库存后，点“推进1秒”刷新。", 72, 162, 13, kPracticeGreen);
-    else Text(lesson >= 2 ? "蓝色实线 A · 橙色虚线 B · 亮线是开（高），暗线是关（低）"
-        : "练习模拟开波后的生产 · 正式基地准备期停机，点开波后才运行", 72, 162, 13);
+        Text(Workshop::Text("practice.panel.signal_paused"), 72, 162, 13, kPracticeGreen);
+    else Text(lesson >= 2 ? Workshop::Text("practice.panel.signal")
+        : Workshop::Text("practice.panel.production"), 72, 162, 13);
     for (int row = 0; row < 3; ++row) for (int col = 0; col < 8; ++col) {
         const int index = row * Workshop::MaxColumns + col; const auto center = Center(index);
         const auto& cell = model.Cells()[index];

@@ -23,9 +23,10 @@ def read(name):
 assert read("status")["status"] == "passed"
 assert read("starter") == read("after_shortcut"), "selecting a catalog shortcut must not build or charge"
 assert read("before_practice") == read("after_practice"), "practice changed the actual base"
-b = read("supply_and_speed")["workshop"]["practice"]["world"]["cells"][41]["branch"]
-assert b["demand"] == 12 and b["allocated"] == 10
-assert abs(b["speed"] - (10 / 12) ** 2) < .0001
+branch = read("supply_and_speed")["workshop"]["practice"]["world"]["cells"][41]["branch"]
+# Six 12 kW growers share what remains of the 72 kW supply after the priority grower takes its 12 kW.
+assert branch["demand"] == 72 and branch["allocated"] == 60
+assert abs(branch["speed"] - (branch["allocated"] / branch["demand"]) ** 2) < .0001
 p = read("independent_passed")["workshop"]["practice"]
 w = p["world"]
 assert p["complete"] and not p["verifying"] and not p["running"]

@@ -1,4 +1,5 @@
 #include "WorkshopScene.h"
+#include "Workshop/WorkshopText.h"
 #include "AudioSystem.h"
 #include "SceneManager.h"
 #include "AutoTest/TestDriver.h"
@@ -147,6 +148,7 @@ void WorkshopScene::DrawGameObjects(Graphics* g) {
 }
 
 void WorkshopScene::OnEnter() {
+    Workshop::LoadText(FileManager::LoadFileAsString("./resources/info.txt"));
 #if defined(__ANDROID__)
     SDL_AndroidSendMessage(kWorkshopToolbarCommand, 1);
 #endif
@@ -187,7 +189,7 @@ void WorkshopScene::OnEnter() {
     // 默认以建造尺寸进入；全图按钮承担总览，避免一开始把机器和文字压成小点。
     mMapZoom = 1.25f; mMapOffset = Vector(20, 8); ClampFactoryCamera();
     RefreshTouchViewport();
-    mNotice = "准备阶段可施工，开波后恢复生产。";
+    mNotice = Workshop::Text("tooltip.planning");
 }
 
 void WorkshopScene::OnExit() {
@@ -575,7 +577,7 @@ void WorkshopScene::SelectBuild(Workshop::Machine type) {
     mBuildType = type; mTool = Tool::Build; mWireSource = -1; mSelected = -1;
     CancelMapGesture(); mDirection = mBuildDirections[static_cast<size_t>(type)];
     RememberMachine(type);
-    mNotice = Workshop::Describe(type).description;
+    mNotice = Workshop::Describe(type).Description();
 }
 
 bool WorkshopScene::Act(const std::string& action, int index, const std::string& type, int value) {
@@ -828,7 +830,7 @@ void WorkshopScene::HandleGridClick(int index, Vector point) {
         } else ShowError(WireHint(index));
     } else {
         mSelected = index;
-        mNotice = occupied ? Workshop::Describe(World().Cells()[index].type).description : "空地：打开建造图册选择机器。";
+        mNotice = occupied ? Workshop::Describe(World().Cells()[index].type).Description() : "空地：打开建造图册选择机器。";
     }
     UpdateUpgradeControls();
 }
@@ -1014,16 +1016,16 @@ void WorkshopScene::UpdateTooltip() {
     std::vector<std::string> lines;
     if (hoveredShooter) {
         const auto* definition = Workshop::FindPlant(hoveredShooter->mPlantType);
-        lines = {definition ? definition->name : "前线植物", definition ? definition->role : "",
+        lines = {definition ? definition->name : "前线植物", definition ? definition->Role() : "",
             std::format("生命 {}/{} · 格位 {},{}", hoveredShooter->mPlantHealth, hoveredShooter->mPlantMaxHealth, hoveredShooter->mRow + 1, hoveredShooter->mColumn + 1)};
         if (definition && definition->type == PlantType::PLANT_THREEPEATER)
-            lines.push_back("每轮预留3颗普通弹；双倍单弹伤害，边路缺失弹道补到本行。");
+            lines.push_back(Workshop::Text("tooltip.heavy_threepeater"));
         else if (definition && definition->type == PlantType::PLANT_GATLINGPEA)
-            lines.push_back("每轮预留4颗普通弹；不足整轮等待，穿透第二目标承受半伤。");
+            lines.push_back(Workshop::Text("tooltip.heavy_gatling"));
         else if (definition && definition->type == PlantType::PLANT_MENDINGCOTTON)
-            lines.push_back("每次实际治疗消耗1个本路维修包；无伤员不消耗。");
+            lines.push_back(Workshop::Text("tooltip.emergency_cotton"));
         else if (definition && definition->ammo != Workshop::Ammo::Count)
-            lines.push_back(std::string("每次攻击消耗 1 份") + Workshop::AmmoName(static_cast<int>(definition->ammo)) + "；缺弹停火");
+            lines.push_back(Workshop::FormatText("tooltip.ammo_cost", Workshop::AmmoName(static_cast<int>(definition->ammo))));
         if (definition && definition->upgrades) {
             const auto* melon = dynamic_cast<const MelonPult*>(hoveredShooter);
             const float baseInterval = melon ? melon->GetShootInterval() : Workshop::ShooterCooldowns[0];
@@ -1034,21 +1036,21 @@ void WorkshopScene::UpdateTooltip() {
         }
         if (const auto* elite = dynamic_cast<const EliteScaredyShroom*>(hoveredShooter)) {
             lines.push_back(std::format("当前伤害 {} · 间隔 {:.2f} 秒", elite->GetCurrentPuffDamage(), elite->GetShootIntervalMilliseconds() / 1000.0f));
-            lines.push_back("成长跨波保留；缺弹不清零，近身受惊清零。");
+            lines.push_back(Workshop::Text("tooltip.elite_scaredy"));
         }
         if (const auto* nut = dynamic_cast<const IceStorageNut*>(hoveredShooter)) {
-            lines.push_back(nut->GetManualAbilityDescription()); lines.push_back("开波后可手动或自动修复；准备阶段停止计时。");
+            lines.push_back(nut->GetManualAbilityDescription()); lines.push_back(Workshop::Text("tooltip.ice_nut"));
         }
     } else {
         lines = {std::string(info.name) + (Workshop::CanUpgradeMachine(type) ? " · Lv." + std::to_string(level) : "")
-            + " · 建造 " + std::to_string(World().BuildCost(type)) + " 阳光", info.description};
+            + " · 建造 " + std::to_string(World().BuildCost(type)) + " 阳光", info.Description()};
         if (type == Workshop::Machine::Solar)
-            lines.push_back(std::format("高等级优先6台全速，其余25%；全基地 {:.1f} 阳光/秒", World().SolarProduction()));
+            lines.push_back(Workshop::FormatText("tooltip.solar", World().SolarProduction()));
         if (type == Workshop::Machine::Grower)
             lines.push_back("产速：" + MachineEffect(type, level, World().CompletedWaves()) + std::format("；消耗：{:.0f} 阳光/颗", Workshop::GrowEnergy));
         else if (type == Workshop::Machine::Cooler) {
             lines.push_back("加工：" + MachineEffect(type, level, World().CompletedWaves()));
-            lines.push_back(World().CompletedWaves() >= 8 ? "普通弹 + 2阳光 → 寒冰弹；西瓜 + 6阳光 → 冰瓜" : "普通弹 + 2阳光 → 寒冰弹");
+            lines.push_back(World().CompletedWaves() >= 8 ? Workshop::Text("tooltip.cooler.melon") : Workshop::Text("tooltip.cooler.pea"));
         } else if (type == Workshop::Machine::SporeGrower || type == Workshop::Machine::MelonGrower)
             lines.push_back("产速：" + MachineEffect(type, level, World().CompletedWaves()) + std::format("；每份消耗 {:g} 阳光", type == Workshop::Machine::SporeGrower ? Workshop::SporeEnergy : Workshop::MelonEnergy));
         else if (type == Workshop::Machine::Recycler) lines.push_back("加工：" + MachineEffect(type, level, World().CompletedWaves()) + "；每份残骸获得5阳光");
@@ -1067,7 +1069,7 @@ void WorkshopScene::UpdateTooltip() {
                 lines.push_back(std::string("出料方向：") + Workshop::DirectionName(World().Cells()[index].direction));
                 lines.push_back(World().InspectOutput(index).message);
                 if (type == Workshop::Machine::Splitter) lines.push_back("分支：" + World().InspectOutput(index, true).message);
-                lines.push_back("R 直接旋转这台机器，无需退出建造。");
+                lines.push_back(Workshop::Text("tooltip.rotate"));
             }
             const auto& cell = World().Cells()[index];
             const auto warning = World().MaterialWarning(index);
@@ -1090,7 +1092,7 @@ void WorkshopScene::UpdateTooltip() {
                 lines.push_back(std::string(Workshop::IsStockSensor(type) ? "检测弹种：" : type == Workshop::Machine::Counter ? "计量弹种：" : type == Workshop::Machine::Splitter ? "右侧筛选：" : "弹种筛选：") + Workshop::AmmoName(World().ActiveFilter(index)));
             if ((Workshop::IsLogic(type) || Workshop::HasSignalInput(type, 0) || Workshop::HasSignalInput(type, 1)) && !PausedSignalHint().empty()) lines.push_back(PausedSignalHint());
             if (Workshop::HasSelectionInput(type)) lines.push_back((World().Unlocked(Workshop::Machine::Switch) ? Workshop::PortLabel(cell, 1) + "；" : std::string()) + "当前方案 " + std::to_string(World().ActivePlan(index) + 1) + "，双击打开配置。" );
-            if (type == Workshop::Machine::Splitter) lines.push_back(cell.strictSplit ? "严格选路：仅送选中出口，堵塞时等待。" : World().Unlocked(Workshop::Machine::Switch) ? "普通模式：筛选优先；混合时轮流或按B信号优先供货。" : "普通模式：混合时轮流分配；筛选弹种固定送右侧。");
+            if (type == Workshop::Machine::Splitter) lines.push_back(cell.strictSplit ? Workshop::Text("tooltip.splitter.strict") : World().Unlocked(Workshop::Machine::Switch) ? Workshop::Text("tooltip.splitter.circuits") : Workshop::Text("tooltip.splitter.normal"));
             if (type == Workshop::Machine::Counter) lines.push_back(std::format("当前批次 {} / {}；{}", cell.count, cell.setting, cell.counterOutput == Workshop::CounterOutput::Hold ? "达标保持" : "每批翻转"));
             if (type == Workshop::Machine::Cannon) lines.push_back(std::format("充能 {:.1f}/12秒 · 每轮3发 · 不限台数", cell.clock));
         } else if (!World().Unlocked(type)) lines.push_back("解锁：守住第 " + std::to_string(info.unlockWave) + " 波");

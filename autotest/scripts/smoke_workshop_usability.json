@@ -46,7 +46,7 @@
         {
           "op": "add",
           "path": "/guideSeenWave",
-          "value": 8
+          "value": 0
         }
       ]
     },
@@ -54,6 +54,10 @@
       "op": "wait_frames",
       "value": 20
     },
+    { "op": "assert_state", "path": "workshop.guideOpen", "equals": true },
+    { "op": "workshop", "action": "guide_close" },
+    { "op": "wait_frames", "value": 4 },
+    { "op": "assert_state", "path": "workshop.modalOpen", "equals": false },
     {
       "op": "workshop",
       "action": "build",

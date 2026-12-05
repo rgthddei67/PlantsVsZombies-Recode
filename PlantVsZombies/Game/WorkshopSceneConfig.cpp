@@ -1,4 +1,5 @@
 #include "WorkshopScene.h"
+#include "Workshop/WorkshopText.h"
 #include "../GameApp.h"
 #include <algorithm>
 #include <format>
@@ -234,7 +235,7 @@ void WorkshopScene::DrawMachineConfig(Graphics* g) {
         Label(c.level == Workshop::MaxUpgradeLevel ? "已满级" : World().CompletedWaves() < Workshop::UpgradeWaves[c.level]
             ? std::format("守住第 {} 波后可升级", Workshop::UpgradeWaves[c.level]) : std::format("升级需 {} 阳光", cost), 480, 82, 12);
     }
-    Label(type == M::Feeder ? "这是一台配送设备：把弹药送进指定路线的公共弹仓，植物按自身弹种取用。" : "配置保留库存与进度。", 130, 96, 15);
+    Label(type == M::Feeder ? Workshop::Text("config.feeder_intro") : Workshop::Text("config.intro"), 130, 96, 15);
     auto connection = [&](int port) {
         const int source = c.inputs[port];
         const bool measuring = port == 0 && (Workshop::IsStockSensor(c.type) || (c.type == M::Counter && c.counterMode != Workshop::CounterMode::Signal));
@@ -257,9 +258,9 @@ void WorkshopScene::DrawMachineConfig(Graphics* g) {
         Label(std::format("当前：{} · 需求 {:.1f} / 分到 {:.1f} kW", b.priority ? "优先供电" : "普通供电", b.demand, b.allocated), 140, 325, 18, kConfigGreen);
         Label(b.demand > 0 ? std::format("供电率 {:.0f}% → 本支路加工速度 {:.0f}%", b.allocated / b.demand * 100, b.speed * 100)
             : b.connected && !b.enabled ? "支路已关闭 · 不占电力" : "暂无用电需求", 140, 361, 18, kConfigGreen);
-        Label("优先支路先分配，同级按需求比例分配；未用电力交给其他支路。", 140, 400, 15);
-        Label("不足时产速为供电比的平方，断电保留进度，成品仍能运出。", 140, 430, 15);
-        Label(circuits ? "A控制整组通断；B关闭选普通，开启选优先。" : "先练习手动切换方案；电路元件解锁后开放自动控制。", 140, 475, 15);
+        Label(Workshop::Text("config.power_box.allocation"), 140, 400, 15);
+        Label(Workshop::Text("config.power_box.speed"), 140, 430, 15);
+        Label(circuits ? Workshop::Text("config.power_box.circuits") : Workshop::Text("config.power_box.manual"), 140, 475, 15);
     } else if (type == M::Reactor) {
         const auto& r = World().ReactorAt(mConfigMachine);
         Label(std::format("{} · 核电抢修包 × {}", World().Status(mConfigMachine), World().ReactorKits()), 340, 183, 17);
@@ -292,42 +293,42 @@ void WorkshopScene::DrawMachineConfig(Graphics* g) {
         }
     } else if (Workshop::IsPowerFacility(type)) {
         Label(c.powerSource == Workshop::MainPowerSource ? "已接入总站" : "未接电 · 点总站再点本机接线", 140, 259, 20, kConfigGreen);
-        Label(Workshop::Describe(type).description, 140, 312, 17);
+        Label(Workshop::Describe(type).Description(), 140, 312, 17);
         if (type != M::Battery) Label(std::format("当前天气出力 {:.1f} kW · 拆除可退 {} 阳光", World().UnitGeneration(type), World().RemoveRefund(mConfigMachine)), 140, 357, 17);
     } else if (type == M::Splitter) {
-        Label(c.strictSplit ? "严格选路：只送选定出口，堵住时等待，不偷偷换路。" : "普通模式：无筛选时轮流/优先；有筛选时按弹种固定分路。", 140, 330, 17, kConfigGreen);
-        Label(circuits ? "A 口可停止输出；B 口在严格模式下直接选择前方 / 右侧。" : "严格模式下，点击正前方 / 右侧即可选择出料口。", 140, 371, 16);
-        Label("切回普通模式会保留原来的筛选配置，旧基地迁移后仍是普通模式。", 140, 410, 14);
+        Label(c.strictSplit ? Workshop::Text("config.splitter.strict") : Workshop::Text("config.splitter.normal"), 140, 330, 17, kConfigGreen);
+        Label(circuits ? Workshop::Text("config.splitter.circuits") : Workshop::Text("config.splitter.manual"), 140, 371, 16);
+        Label(Workshop::Text("config.splitter.filter"), 140, 410, 14);
     } else if (type == M::Counter || Workshop::IsStockSensor(type) || type == M::EnemySensor || Workshop::IsTimedLogic(type)) {
         Label(std::string(type == M::Timer ? "周期（秒）：" : Workshop::IsTimedLogic(type) ? "时长（秒）：" : type == M::StockRegulator ? "开工下限：" : type == M::Counter ? "每批 / 门槛：" : "触发门槛：") + std::to_string(c.setting), 140, 290, 22, kConfigGreen);
         if (type == M::Counter) {
             Label(std::format("本批 {} · 输出 {}", c.count, c.signal ? "开" : "关"), 140, 383, 20, kConfigGreen);
-            Label("产出统计成品，出库统计交付的物料；炮台出库按实际发出的瓜弹计数。", 140, 421, 14);
-            Label("改变计数方式、来源、物料或门槛会从新批次开始；B 清零优先。", 140, 453, 14);
+            Label(Workshop::Text("config.counter.measure"), 140, 421, 14);
+            Label(Workshop::Text("config.counter.reset"), 140, 453, 14);
         } else if (type == M::StockRegulator) {
             Label(std::format("停工上限：{} · 当前输出{}", c.upperSetting, c.signal ? "开" : "关"), 140, 390, 22, kConfigGreen);
-            Label("低于下限开，达到上限关，中间保持；A接机器库存，未接则看本路弹仓。", 140, 478, 14);
-        } else if (Workshop::IsStockSensor(type)) Label("A 接机器时检测该机器；A 未接时检测选定路线的弹仓。", 140, 400, 16);
-        else if (type == M::EnemySensor) Label("检测该条前线路线的存活僵尸数量，达到门槛输出开启信号。", 140, 400, 16);
+            Label(Workshop::Text("config.stock_regulator.thresholds"), 140, 478, 14);
+        } else if (Workshop::IsStockSensor(type)) Label(Workshop::Text("config.stock_sensor.source"), 140, 400, 16);
+        else if (type == M::EnemySensor) Label(Workshop::Text("config.enemy_sensor.threshold"), 140, 400, 16);
         else if (type == M::DelayRelay || type == M::Pulse) {
-            Label(Workshop::Describe(type).description, 140, 400, 16);
+            Label(Workshop::Describe(type).Description(), 140, 400, 16);
             Label(std::format("计时 {:.2f} 秒 · 输出{} · A 未接时不触发", c.clock, c.signal ? "开" : "关"), 140, 440, 16, kConfigGreen);
         }
-        else Label("前半周期关闭，后半周期开启；A 不接时自动计时。", 140, 400, 16);
+        else Label(Workshop::Text("config.timer.cycle"), 140, 400, 16);
     } else {
-        Label(Workshop::Describe(type).description, 140, 285, 17, kConfigGreen);
+        Label(Workshop::Describe(type).Description(), 140, 285, 17, kConfigGreen);
         if (type == M::Solar) {
             Label(std::format("本波单台额定 {:.2f} 阳光/s · 全基地有效 {:.2f} 阳光/s", Workshop::SolarCollectorRate(c.level, World().CompletedWaves()), World().SolarProduction()), 140, 320, 17);
-            Label("等级最高的 6 台按全速计算，其余运行中的集光器只计 25% 产能。", 140, 355, 15);
-            Label(std::format("第 1～{} 波采光增加 {}%，第 {} 波起按基础产量。",
+            Label(Workshop::Text("config.solar.priority"), 140, 355, 15);
+            Label(Workshop::FormatText("config.solar.early_waves",
                 Workshop::EarlySolarWaves, Workshop::EarlySolarBonusPercent, Workshop::EarlySolarWaves + 1), 140, 390, 15);
         } else if (type == M::WellPump) Label(World().Status(mConfigMachine), 140, 390, 17, kConfigGreen);
-        else Label(circuits ? "需要接法示例时可点右上角图解；A / B 的作用以本页端口说明为准。" : "需要使用示例时可点右上角图解；也可以进入动手练习。", 140, 390, 15);
+        else Label(circuits ? Workshop::Text("config.guide_circuits") : Workshop::Text("config.guide_manual"), 140, 390, 15);
     }
     if (Workshop::RatedPower(type, c.level) > 0) {
         Label(std::format("需求 {:.1f} / 额定 {:.1f} kW · 待机 {:.0f}% · 加工速度 {:.0f}%", World().MachinePower(mConfigMachine),
             Workshop::RatedPower(type, c.level), Workshop::StandbyPowerRatio * 100, World().MachineSpeed(mConfigMachine) * 100), 350, 464, 14, kConfigGreen);
-        Label("自动调度请接配电箱；本机手动关闭后为0用电，保留进度和库存。", 140, 495, 13);
+        Label(Workshop::Text("config.machine_power"), 140, 495, 13);
     }
     g->PushClipRect(125, 509, 846, 46);
     const auto warning = World().MaterialWarning(mConfigMachine);

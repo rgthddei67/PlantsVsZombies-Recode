@@ -76,7 +76,7 @@ std::vector<std::string> World::Explain(int index) const {
     }
     if (IsLogic(c.type)) result.push_back(std::string("当前输出：") + SignalName(c.signal) + "；每拍传播一级，开波后可能需数拍才稳定。");
     if (c.type == Machine::DelayRelay || c.type == Machine::Pulse) {
-        result.push_back(Describe(c.type).description);
+        result.push_back(Describe(c.type).Description());
         result.push_back(std::format("设定{}秒，当前计时{:.2f}秒；准备/暂停冻结，读档续接，不补触发。", c.setting, c.clock));
     }
     if (HasSelectionInput(c.type)) {

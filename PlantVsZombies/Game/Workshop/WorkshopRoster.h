@@ -11,7 +11,7 @@ struct PlantDefinition {
     PlantType type;
     const char* key;
     const char* name;
-    const char* role;
+    const std::string& Role() const;
     int cost;
     int unlockWave;
     Ammo ammo;
@@ -19,19 +19,19 @@ struct PlantDefinition {
     Blueprint blueprint = Blueprint::Count;
 };
 inline constexpr std::array<PlantDefinition, 13> Plants{{
-    {PlantType::PLANT_PEASHOOTER, "pea", "豌豆射手", "普通弹 · 单行直射", ShooterCost, 0, Ammo::Pea, true},
-    {PlantType::PLANT_SNOWPEA, "snowpea", "寒冰射手", "寒冰弹 · 单体减速", IceShooterCost, 3, Ammo::Ice, true},
-    {PlantType::PLANT_WALLNUT, "wallnut", "坚果", "不耗弹药 · 前排阻挡", 50, 2, Ammo::Count, false},
-    {PlantType::PLANT_ELITE_SCAREDYSHROOM, "elite_scaredy", "精英胆小菇", "孢子 · 持续射击成长，受惊清零", 200, 4, Ammo::Spore, false},
-    {PlantType::PLANT_MELONPULT, "melon", "西瓜投手", "西瓜 · 三行范围溅射", 300, 5, Ammo::Melon, true},
-    {PlantType::PLANT_TALLNUT, "tallnut", "高坚果", "不耗弹药 · 高耐久阻挡", 125, 7, Ammo::Count, false},
-    {PlantType::PLANT_WINTERMELON, "wintermelon", "冰瓜", "升级现有西瓜 · 冰瓜范围减速", 350, 8, Ammo::IceMelon, true},
-    {PlantType::PLANT_ICESTORAGENUT, "ice_nut", "冰仓坚果", "抗巨人重击 · 维修包与阳光修复", 300, 10, Ammo::Count, false},
-    {PlantType::PLANT_GATLINGPEA, "heavy_gatling", "重装机枪射手", "四连发 · 双倍伤害 · 一次穿透", HeavyGatlingCost, BlueprintUnlockWaves[static_cast<int>(Blueprint::HeavyGatling)], Ammo::Pea, true, Blueprint::HeavyGatling},
-    {PlantType::PLANT_TORCHWOOD, "blaze_torch", "炽焰树桩", "点燃增伤三倍 · 保留重装穿透", BlazeTorchCost, BlueprintUnlockWaves[static_cast<int>(Blueprint::BlazeTorch)], Ammo::Count, false, Blueprint::BlazeTorch},
-    {PlantType::PLANT_MAGNETSHROOM, "rapid_magnet", "强磁菇", "常醒 · 每5秒吸取一件金属装备", 200, BlueprintUnlockWaves[static_cast<int>(Blueprint::RapidMagnet)], Ammo::Count, false, Blueprint::RapidMagnet},
-    {PlantType::PLANT_THREEPEATER, "heavy_threepeater", "重装三线射手", "三路双倍伤害 · 每轮耗3颗普通弹", 450, BlueprintUnlockWaves[static_cast<int>(Blueprint::HeavyThreepeater)], Ammo::Pea, true, Blueprint::HeavyThreepeater},
-    {PlantType::PLANT_MENDINGCOTTON, "emergency_cotton", "急救棉花", "每2秒恢复180血 · 每次消耗1维修包", 250, BlueprintUnlockWaves[static_cast<int>(Blueprint::EmergencyCotton)], Ammo::RepairKit, false, Blueprint::EmergencyCotton}
+    {PlantType::PLANT_PEASHOOTER, "pea", "豌豆射手", ShooterCost, 0, Ammo::Pea, true},
+    {PlantType::PLANT_SNOWPEA, "snowpea", "寒冰射手", IceShooterCost, 3, Ammo::Ice, true},
+    {PlantType::PLANT_WALLNUT, "wallnut", "坚果", 50, 2, Ammo::Count, false},
+    {PlantType::PLANT_ELITE_SCAREDYSHROOM, "elite_scaredy", "精英胆小菇", 200, 4, Ammo::Spore, false},
+    {PlantType::PLANT_MELONPULT, "melon", "西瓜投手", 300, 5, Ammo::Melon, true},
+    {PlantType::PLANT_TALLNUT, "tallnut", "高坚果", 125, 7, Ammo::Count, false},
+    {PlantType::PLANT_WINTERMELON, "wintermelon", "冰瓜", 350, 8, Ammo::IceMelon, true},
+    {PlantType::PLANT_ICESTORAGENUT, "ice_nut", "冰仓坚果", 300, 10, Ammo::Count, false},
+    {PlantType::PLANT_GATLINGPEA, "heavy_gatling", "重装机枪射手", HeavyGatlingCost, BlueprintUnlockWaves[static_cast<int>(Blueprint::HeavyGatling)], Ammo::Pea, true, Blueprint::HeavyGatling},
+    {PlantType::PLANT_TORCHWOOD, "blaze_torch", "炽焰树桩", BlazeTorchCost, BlueprintUnlockWaves[static_cast<int>(Blueprint::BlazeTorch)], Ammo::Count, false, Blueprint::BlazeTorch},
+    {PlantType::PLANT_MAGNETSHROOM, "rapid_magnet", "强磁菇", 200, BlueprintUnlockWaves[static_cast<int>(Blueprint::RapidMagnet)], Ammo::Count, false, Blueprint::RapidMagnet},
+    {PlantType::PLANT_THREEPEATER, "heavy_threepeater", "重装三线射手", 450, BlueprintUnlockWaves[static_cast<int>(Blueprint::HeavyThreepeater)], Ammo::Pea, true, Blueprint::HeavyThreepeater},
+    {PlantType::PLANT_MENDINGCOTTON, "emergency_cotton", "急救棉花", 250, BlueprintUnlockWaves[static_cast<int>(Blueprint::EmergencyCotton)], Ammo::RepairKit, false, Blueprint::EmergencyCotton}
 }}; // cost 单位阳光，unlockWave 为必须守住的波数；同时部署只受 5×6 格位约束
 inline const PlantDefinition* FindPlant(PlantType type) {
     for (const auto& plant : Plants) if (plant.type == type) return &plant;

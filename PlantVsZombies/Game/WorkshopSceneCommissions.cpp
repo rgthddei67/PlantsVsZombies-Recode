@@ -1,4 +1,5 @@
 #include "WorkshopScene.h"
+#include "Workshop/WorkshopText.h"
 #include "../GameApp.h"
 #include <algorithm>
 #include <cmath>
@@ -126,7 +127,7 @@ void WorkshopScene::DrawCommissions(Graphics* g) {
     g->FillRect(48, 28, 1004, 544, kTaskPaper);
     TaskText("戴夫委托", 65, 42, 25, kTaskGreen);
     TaskText(std::format("距刷新还需守住 {} 波 · 每 {} 波更新", tasks.RefreshWavesRemaining(World().CompletedWaves()), Workshop::CommissionRefreshWaves), 295, 48, 17, kTaskGreen);
-    TaskText(std::format("至多1条战斗委托，绑定下一完整波。阳光剩余容量 {:.0f} / {:.0f}，容量不足可稍后领取。", Workshop::EnergyLimit - World().Energy(), Workshop::EnergyLimit), 65, 83, 14);
+    TaskText(Workshop::FormatText("commission.limits", Workshop::EnergyLimit - World().Energy(), Workshop::EnergyLimit), 65, 83, 14);
     TaskText(std::format("已接取 {}/{}", tasks.ActiveCount(), Workshop::CommissionActiveLimit), 728, 110, 17, kTaskGreen);
     for (int i = 0; i < Workshop::CommissionOfferCount; ++i) {
         const auto c = tasks.Offers()[i].ForTargetWave(World().NextCommissionWave());
@@ -161,8 +162,8 @@ void WorkshopScene::DrawCommissions(Graphics* g) {
         mCommissionsDialog->GetButton(8 + i * 2)->Draw(g);
         mCommissionsDialog->GetButton(17 + i)->Draw(g);
     }
-    TaskText("后两格各50%出现困难，无保底。蓝图：简单0% · 中等5% · 困难25%；词条与蓝图独立抽取。", 65, 520, 13);
-    TaskText(mCommissionNotice.empty() ? "蓝图仅本基地有效；免费机会可在建造/植物图册使用，已接委托不受刷新影响。" : mCommissionNotice, 65, 545, 13, kTaskGreen);
+    TaskText(Workshop::Text("commission.odds"), 65, 520, 13);
+    TaskText(mCommissionNotice.empty() ? Workshop::Text("commission.blueprint_hint") : mCommissionNotice, 65, 545, 13, kTaskGreen);
     mCommissionsDialog->GetButton(0)->Draw(g);
     mCommissionsDialog->GetButton(19)->Draw(g);
 }
@@ -186,17 +187,17 @@ void WorkshopScene::OpenCommissionDetails(int index, bool active) {
         std::vector<std::string> lines;
         if (hasTask) {
             lines.push_back(TaskReward(commission));
-            if (commission.blueprint != Workshop::Blueprint::Count) lines.emplace_back("蓝图仅本基地有效，并附送1次免费使用。");
+            if (commission.blueprint != Workshop::Blueprint::Count) lines.emplace_back(Workshop::Text("commission.blueprint_free_use"));
             if (commission.IsBattle()) {
                 lines.push_back(BattleSummary(World(), commission));
                 const auto effects = Workshop::ChallengeEffects(commission.challenge);
                 lines.insert(lines.end(), effects.begin(), effects.end());
-                lines.emplace_back("只生效一波，守完即达标，不另设分钟限时。");
-                lines.emplace_back("开波后放弃或任务失败，本波强化仍保留。");
-                lines.emplace_back("失败重试保留挑战，可在重开波前放弃。");
+                lines.emplace_back(Workshop::Text("commission.battle_duration"));
+                lines.emplace_back(Workshop::Text("commission.battle_forfeit"));
+                lines.emplace_back(Workshop::Text("commission.battle_retry"));
             } else {
-                lines.push_back(std::format("接取后累计{}份，限时{}袭击时间。", commission.target, TimeLabel(commission.timeLimit)));
-                lines.emplace_back("准备、暂停、离线停表；超时只失去奖励。");
+                lines.push_back(Workshop::FormatText("commission.economy_target", commission.target, TimeLabel(commission.timeLimit)));
+                lines.emplace_back(Workshop::Text("commission.economy_clock"));
             }
             if (commission.trait != Workshop::Trait::Count) lines.push_back(std::string("已抽中：") + Workshop::DescribeTrait(commission.trait).name);
             lines.push_back(std::format("阳光剩余容量：{:.0f} / {:.0f}", Workshop::EnergyLimit - World().Energy(), Workshop::EnergyLimit));
@@ -204,22 +205,22 @@ void WorkshopScene::OpenCommissionDetails(int index, bool active) {
             const auto b = World().Tasks().Bonuses();
             lines = {std::format("当前火力×{:.2f} · 植物生命×{:.2f}", b.damage, b.health),
                 std::format("加工×{:.2f} · 电容×{:.2f} · 产阳×{:.2f}", b.production, b.power, b.sunshine),
-                "普通最多5层，每层增加10个百分点。", "史诗与传奇每种只获得一次。", "普通与史诗先相加，传奇再乘算。",
-                "词条仅当前基地有效，重建重新获得。"};
+                Workshop::Text("commission.common_limit"), Workshop::Text("commission.rare_limit"), Workshop::Text("commission.stacking"),
+                Workshop::Text("commission.base_only")};
         }
         float y = 94;
         for (const auto& line : lines) { TaskText(line, 68, y, 14); y += 29; }
-        TaskText("困难挑战奖池 · 完成时锁定，领奖后生效", 560, 92, 17, kTaskGreen);
-        TaskText("普通25% · 史诗4% · 传奇1% · 无词条70%", 560, 119, 14);
+        TaskText(Workshop::Text("commission.pool"), 560, 92, 17, kTaskGreen);
+        TaskText(Workshop::Text("commission.trait_odds"), 560, 119, 14);
         for (int i = 0; i < Workshop::TraitCount; ++i) {
             const auto trait = static_cast<Workshop::Trait>(i); const auto& d = Workshop::DescribeTrait(trait);
             const float top = 151 + i * 40.0f;
             const auto color = d.rarity == 2 ? glm::vec4(153, 83, 16, 255) : d.rarity == 1 ? glm::vec4(115, 58, 133, 255) : kTaskGreen;
             TaskText(std::format("{} · {}  {}/{}", Workshop::TraitRarityName(d.rarity), d.name, World().Tasks().Traits()[i], Workshop::TraitLimit(trait)), 560, top, 14, color);
-            TaskText(d.description, 560, top + 18, 12);
+            TaskText(Workshop::Text(d.descriptionKey), 560, top + 18, 12);
         }
-        TaskText("无保底；已满词条退出该档奖池，该档全满时不发词条。", 560, 522, 12);
-        TaskText("蓝图与词条独立，可同时获得；各档内从未满词条等概率抽取。", 560, 545, 11);
+        TaskText(Workshop::Text("commission.pool_full"), 560, 522, 12);
+        TaskText(Workshop::Text("commission.pool_roll"), 560, 545, 11);
         if (auto box = weak.lock()) box->GetButton(0)->Draw(g);
     });
 }

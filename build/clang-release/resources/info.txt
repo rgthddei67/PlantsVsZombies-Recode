@@ -713,3 +713,1324 @@
 
 [ZOMBIE_ENGINEERING_SHIP_DESCRIPTION]
 水岸植物园的两栖首领。船壳关闭时抵挡一半普通攻击，水炮预警后冲击前线三格，每轮炮击后派出护卫。半血增援后启用双连炮，每发重新锁格预警，后续护卫也更强。警铃草可打断整轮连射，锚藕只能阻止换行；抓住开舱散热的弱点，击沉船体并清场即可获胜。
+
+[WORKSHOP.machine.and.description]
+A、B 两个条件都成立，才输出开（高）信号。
+
+[WORKSHOP.machine.battery.description]
+接入总站后增加1.50 kWh容量；新电池为空。
+
+[WORKSHOP.machine.belt.description]
+沿箭头运输；R 旋转，新弹药每步只走一格。
+
+[WORKSHOP.machine.cannon.description]
+独立供弹，A许可开火，B选择路线与弹种方案；充能后连射三发。
+
+[WORKSHOP.machine.cooler.description]
+由配电箱供电，B切换配方；做完当前一份再切，保留原料和成品。
+
+[WORKSHOP.machine.counter.description]
+可数信号、产出或出库；B清零，支持累计达标或每批翻转。
+
+[WORKSHOP.machine.delay_relay.description]
+A持续开启指定秒数后输出开；A关闭立即复位。
+
+[WORKSHOP.machine.empty.description]
+拆除返还建造和升级能源；内部弹药丢弃。
+
+[WORKSHOP.machine.enemy.description]
+选定路线敌人数达到门槛时输出开启信号。
+
+[WORKSHOP.machine.feeder.description]
+把指定弹种送到目标路线的公共弹仓，可设置两套配送方案。
+
+[WORKSHOP.machine.grower.description]
+消耗阳光生产豌豆，沿箭头输出。
+
+[WORKSHOP.machine.latch.description]
+A 置位、B 复位，复位优先；断开后保留状态。
+
+[WORKSHOP.machine.melon_grower.description]
+消耗阳光生产西瓜，可直接供弹或送去冷凝。
+
+[WORKSHOP.machine.not.description]
+把 A 口信号反转；每个逻辑步传播一级。
+
+[WORKSHOP.machine.or.description]
+A、B 至少一个条件成立，就输出开（高）信号。
+
+[WORKSHOP.machine.photovoltaic.description]
+接入总站发电；晴天24 kW，大雨4 kW。
+
+[WORKSHOP.machine.power_box.description]
+从总站接电，给一组机器供电；可统一开关和切换供电优先级。
+
+[WORKSHOP.machine.pressure_grower.description]
+委托蓝图：更高育豆产能与耗电，每颗阳光成本不变。
+
+[WORKSHOP.machine.pulse.description]
+A从关变开时输出一次定长信号；脉冲期间不重复触发。
+
+[WORKSHOP.machine.reactor.description]
+横占两格，接总站与井泵。常规96 kW，超载160 kW；开波许可每台180阳光。
+
+[WORKSHOP.machine.recycler.description]
+接收残骸，每份加工为5阳光；准备阶段停止回收。
+
+[WORKSHOP.machine.repair_assembler.description]
+1残骸加10阳光制成维修包，装填到前线供冰仓坚果修复。
+
+[WORKSHOP.machine.salvage_port.description]
+从全基地共享的击杀残骸队列取料，沿箭头交给物流。
+
+[WORKSHOP.machine.solar.description]
+持续采集阳光，存入全基地能源池。
+
+[WORKSHOP.machine.splitter.description]
+物料分给前方和右侧，可轮流分流、按弹种筛选或严格选路。
+
+[WORKSHOP.machine.spore_grower.description]
+消耗阳光培养孢子，供精英胆小菇持续射击。
+
+[WORKSHOP.machine.stock.description]
+检测指定弹种库存；A 口未连接时检测选定路线的弹仓。
+
+[WORKSHOP.machine.stock_regulator.description]
+库存低于下限开工，达到上限停工，中间保持原信号。
+
+[WORKSHOP.machine.store.description]
+储存豌豆并沿箭头出库，缓冲供需波动。
+
+[WORKSHOP.machine.switch.description]
+配置切换开关；输出到机器 A 口可控制启停。
+
+[WORKSHOP.machine.timer.description]
+每周期先关后开，各占一半时间；A 口可控制计时。
+
+[WORKSHOP.machine.well_pump.description]
+接配电箱抽取地下水，在核电站配置中选择井泵。多条软管共享出水量。
+
+[WORKSHOP.machine.windmill.description]
+接入总站发电；风越强出力越高。
+
+[WORKSHOP.catalog.and.line1]
+两个条件都满足
+[WORKSHOP.catalog.and.line2]
+才允许下游开工
+
+[WORKSHOP.catalog.battery.line1]
+总站储电 +1.50 kWh
+[WORKSHOP.catalog.battery.line2]
+购电与自发余电均可跨波保留
+
+[WORKSHOP.catalog.belt.line1]
+沿箭头逐格输送弹药
+[WORKSHOP.catalog.belt.line2]
+连接相邻机器
+
+[WORKSHOP.catalog.build_hint]
+选好机器后，连续点空地建造。点「查看」结束建造。
+
+[WORKSHOP.catalog.cannon.line1]
+充能12秒，连射3发瓜弹
+[WORKSHOP.catalog.cannon.line2]
+A许可开火，B切换方案
+
+[WORKSHOP.catalog.cooler.line1]
+普通豌豆加工成寒冰弹
+[WORKSHOP.catalog.cooler.line1_ice_melon]
+选择冰豌豆 / 冰瓜配方
+[WORKSHOP.catalog.cooler.line2]
+原料 + 阳光 → 冷凝成品
+
+[WORKSHOP.catalog.counter.line1]
+计信号 / 产出 / 出库
+[WORKSHOP.catalog.counter.line2]
+每批完成可翻转方案
+
+[WORKSHOP.catalog.delay_relay.line1]
+条件持续成立后开启
+[WORKSHOP.catalog.delay_relay.line2]
+断开条件立即复位
+
+[WORKSHOP.catalog.enemy.line1]
+检测指定路线敌人数
+[WORKSHOP.catalog.enemy.line2]
+有敌人才开工
+
+[WORKSHOP.catalog.feeder.line1]
+给前线弹仓补货
+[WORKSHOP.catalog.feeder.line2]
+选择配送路线和弹种
+[WORKSHOP.catalog.feeder.line2_circuits]
+B切换两套路线与弹种
+
+[WORKSHOP.catalog.grower.line1]
+{:g} 阳光 → 1 普通弹
+[WORKSHOP.catalog.grower.line2]
+每 {:.1f} 秒生产一颗
+
+[WORKSHOP.catalog.latch.line1]
+A 触发一次就记住
+[WORKSHOP.catalog.latch.line2]
+B 清除开启状态
+
+[WORKSHOP.catalog.melon_grower.line1]
+培育可投掷的西瓜
+[WORKSHOP.catalog.melon_grower.line2]
+每 {:.1f} 秒一颗
+
+[WORKSHOP.catalog.not.line1]
+把开与关反过来
+[WORKSHOP.catalog.not.line2]
+搭配库存器：够货停产
+
+[WORKSHOP.catalog.or.line1]
+任一个条件满足
+[WORKSHOP.catalog.or.line2]
+就允许下游开工
+
+[WORKSHOP.catalog.photovoltaic.line1]
+晴天24 kW，大雨4 kW
+[WORKSHOP.catalog.photovoltaic.line2]
+用电缆接总站
+
+[WORKSHOP.catalog.power_box.line1]
+总站接箱，箱再接机器
+[WORKSHOP.catalog.power_box.line2]
+整组通断与优先分电
+
+[WORKSHOP.catalog.pressure_grower.line1]
+三倍产能 · 两倍耗电
+[WORKSHOP.catalog.pressure_grower.line2]
+委托蓝图 · 每颗耗1阳光
+
+[WORKSHOP.catalog.pulse.line1]
+从关变开触发一次
+[WORKSHOP.catalog.pulse.line2]
+输出指定秒数后关闭
+
+[WORKSHOP.catalog.reactor.line1]
+常规96 / 超载160 kW
+[WORKSHOP.catalog.reactor.line2]
+双击看功率、水量和温度
+
+[WORKSHOP.catalog.recycler.line1]
+1 份残骸 → 5 阳光
+[WORKSHOP.catalog.recycler.line2]
+准备阶段停止加工
+
+[WORKSHOP.catalog.repair_assembler.line1]
+1残骸＋10阳光→1维修包
+[WORKSHOP.catalog.repair_assembler.line2]
+送到前线供坚果修复
+
+[WORKSHOP.catalog.salvage_port.line1]
+提取击杀掉落的残骸
+[WORKSHOP.catalog.salvage_port.line2]
+连接运输带送往回收机
+
+[WORKSHOP.catalog.solar.line1]
+前6台全速，其余25%
+[WORKSHOP.catalog.solar.line2]
+本波额定 {:g} 阳光/s
+
+[WORKSHOP.catalog.splitter.line1]
+一条输入分成两路
+[WORKSHOP.catalog.splitter.line2]
+可轮流、筛选或严格选路
+
+[WORKSHOP.catalog.spore_grower.line1]
+培养精英菇需要的孢子
+[WORKSHOP.catalog.spore_grower.line2]
+每 {:.1f} 秒一份
+
+[WORKSHOP.catalog.stock.line1]
+检测指定库存
+[WORKSHOP.catalog.stock.line2]
+够货时发出开启信号
+
+[WORKSHOP.catalog.stock_regulator.line1]
+低于下限开，够上限停
+[WORKSHOP.catalog.stock_regulator.line2]
+中间库存保持原状态
+
+[WORKSHOP.catalog.store.line1]
+缓存运输中的弹药
+[WORKSHOP.catalog.store.line2]
+平衡供需波动
+
+[WORKSHOP.catalog.switch.line1]
+手动切换开关
+[WORKSHOP.catalog.switch.line2]
+控制所连机器
+
+[WORKSHOP.catalog.timer.line1]
+开一会，关一会
+[WORKSHOP.catalog.timer.line2]
+周期自动重复
+
+[WORKSHOP.catalog.well_pump.line1]
+地下水 · 两路软管共享流量
+[WORKSHOP.catalog.well_pump.line2]
+配电箱供电，核电站配置中铺管
+
+[WORKSHOP.catalog.windmill.line1]
+晴天6 kW，台风30～48 kW
+[WORKSHOP.catalog.windmill.line2]
+用电缆接总站
+
+[WORKSHOP.plant.blaze_torch.role]
+点燃增伤三倍 · 保留重装穿透
+
+[WORKSHOP.plant.elite_scaredy.role]
+孢子 · 持续射击成长，受惊清零
+
+[WORKSHOP.plant.emergency_cotton.role]
+每2秒恢复180血 · 每次消耗1维修包
+
+[WORKSHOP.plant.heavy_gatling.role]
+四连发 · 双倍伤害 · 一次穿透
+
+[WORKSHOP.plant.heavy_threepeater.role]
+三路双倍伤害 · 每轮耗3颗普通弹
+
+[WORKSHOP.plant.ice_nut.role]
+抗巨人重击 · 维修包与阳光修复
+
+[WORKSHOP.plant.melon.role]
+西瓜 · 三行范围溅射
+
+[WORKSHOP.plant.pea.role]
+普通弹 · 单行直射
+
+[WORKSHOP.plant.rapid_magnet.role]
+常醒 · 每5秒吸取一件金属装备
+
+[WORKSHOP.plant.snowpea.role]
+寒冰弹 · 单体减速
+
+[WORKSHOP.plant.tallnut.role]
+不耗弹药 · 高耐久阻挡
+
+[WORKSHOP.plant.wallnut.role]
+不耗弹药 · 前排阻挡
+
+[WORKSHOP.plant.wintermelon.role]
+升级现有西瓜 · 冰瓜范围减速
+
+[WORKSHOP.guide.and.purpose]
+有敌人而且缺弹时，才把共享产线转供这一路。
+[WORKSHOP.guide.and.step1]
+1. 装填口方案1送第1路，方案2送第3路。
+[WORKSHOP.guide.and.step2]
+2. 第3路敌情器接 A；库存器经非门接 B。
+[WORKSHOP.guide.and.step3]
+3. 与门输出接装填口 B，满足条件就转供第3路。
+[WORKSHOP.guide.and.tip]
+库存器按对应弹种设补给目标；缺弹请求也可送或门，控制共享生产线开工。
+[WORKSHOP.guide.and.example]
+第3路有敌 + 第3路缺弹 → 装填口切换至方案2
+
+[WORKSHOP.guide.battery.tip]
+接入新电池只增加容量；电量过多时需先用电再拆除。
+
+[WORKSHOP.guide.belt.purpose]
+把物料沿箭头送给相邻格里的接收设备。
+[WORKSHOP.guide.belt.step1]
+1. 放在产出机器与接收设备之间，不留空格。
+[WORKSHOP.guide.belt.step2]
+2. 选中运输带，点旋转按钮；箭头指向出料格。
+[WORKSHOP.guide.belt.step3]
+3. 转弯也要逐格相连；到前线前需经过装填口。
+[WORKSHOP.guide.belt.tip]
+运输带不隔空送货；它和远程控制用的电线是两回事。
+[WORKSHOP.guide.belt.example]
+物料走实线箭头，相邻设备才能收货
+
+[WORKSHOP.guide.blaze_torch.step1]
+1. 守住第{}波后，委托可能奖励炽焰树桩蓝图。
+[WORKSHOP.guide.blaze_torch.step2]
+2. 种在射手前方，让同路豌豆经过树桩。
+[WORKSHOP.guide.blaze_torch.step3]
+3. 普通与重装弹伤害乘{}，重装穿透保持不变。
+[WORKSHOP.guide.blaze_torch.tip]
+同颗弹不叠加增幅；寒冰先融冰。首株免费，之后每株{}阳光。
+[WORKSHOP.guide.blaze_torch.example]
+树桩通过独立委托获得；普通豌豆也能受益
+
+[WORKSHOP.guide.cannon.purpose]
+工厂直接为前线提供可调度的三连发瓜弹。
+[WORKSHOP.guide.cannon.step1]
+1. 用物流送入瓜弹，两方案分别选路线和弹种。
+[WORKSHOP.guide.cannon.step2]
+2. A 许可开火；B关选方案1，开选方案2。
+[WORKSHOP.guide.cannon.step3]
+3. 充能12秒后消耗3瓜连射；无目标不扣弹。
+[WORKSHOP.guide.cannon.tip]
+不限台数，新建从零充能；第8波后可选冰瓜，已开始的一轮会完整发完。
+[WORKSHOP.guide.cannon.example]
+先生产与备弹，再让电路决定火力投向
+
+[WORKSHOP.guide.commission.title]
+戴夫委托与蓝图
+[WORKSHOP.guide.commission.purpose]
+经营限时冲刺，或主动强化下一波，赢取蓝图与稀有词条。
+[WORKSHOP.guide.commission.step1]
+1. 每守住5波刷新；先点详情看清挑战、奖励与概率。
+[WORKSHOP.guide.commission.step2]
+2. 最多接2项，其中1条战斗；开波后强化不能撤销。
+[WORKSHOP.guide.commission.step3]
+3. 困难任务随机出现，可出传奇1%；完成后手动领奖。
+[WORKSHOP.guide.commission.tip]
+经营限90/150秒袭击时间；战斗只限下一完整波，三类蓝图概率不变。
+[WORKSHOP.guide.commission.example]
+普通25% · 史诗4% · 传奇1%，无保底；词条与蓝图只在当前基地有效。
+
+[WORKSHOP.guide.controls.desktop]
+操作：B 图册 · R 旋转 · Esc 取消 · 长按左键拖图 · 滚轮缩放
+[WORKSHOP.guide.controls.touch]
+轻点选中 · 双击配置 · 单指拖图 · 双指捏合缩放
+
+[WORKSHOP.guide.cooler.purpose]
+给普通弹药降温，做出寒冰射手需要的寒冰弹。
+[WORKSHOP.guide.cooler.step1]
+1. 育豆机向冷凝机送普通豌豆，选方案1。
+[WORKSHOP.guide.cooler.step2]
+2. 成品送装填口，目标选寒冰射手所在路。
+[WORKSHOP.guide.cooler.step3]
+3. 第8波后方案2开放，B信号可自动切配方。
+[WORKSHOP.guide.cooler.tip]
+冷凝机也需接配电箱；切配方先做完在制品，余料与成品保留。
+[WORKSHOP.guide.cooler.example]
+进普通豌豆，出寒冰弹
+
+[WORKSHOP.guide.counter.purpose]
+数实际物料，按批次切换工厂的工作方式。
+[WORKSHOP.guide.counter.step1]
+1. 装填口方案1送第1路，方案2送第2路。
+[WORKSHOP.guide.counter.step2]
+2. 计数器设出库、10份、每批完成翻转。
+[WORKSHOP.guide.counter.step3]
+3. 装填口接计数器A，计数器接装填口B。
+[WORKSHOP.guide.counter.tip]
+图中两端是同一台装填口：每送10份切一路；也可选择原来的信号计数。
+[WORKSHOP.guide.counter.example]
+按真正送出的份数轮换，缺料时不会空数
+
+[WORKSHOP.guide.defense.step1]
+1. 从植物图册选择，再点前线左侧六列空格。
+[WORKSHOP.guide.defense.step2]
+2. 放在输出植物前面，替后排承受啃食。
+[WORKSHOP.guide.defense.step3]
+3. 防御植物不耗弹药，身后的射手仍需要供弹。
+[WORKSHOP.guide.defense.tip]
+摆法示意：左边靠房屋，右边迎敌；同格只放一株主植物。
+[WORKSHOP.guide.defense.example]
+前线摆法：后排输出，前排阻挡
+
+[WORKSHOP.guide.delay_relay.purpose]
+条件持续成立一段时间才投入增援产线。
+[WORKSHOP.guide.delay_relay.step1]
+1. 敌情器或逻辑门的输出接延时继电器 A。
+[WORKSHOP.guide.delay_relay.step2]
+2. 双击设置等待秒数，再把输出接配电箱 A。
+[WORKSHOP.guide.delay_relay.step3]
+3. 条件中途关闭就立即复位；再次开启从零等待。
+[WORKSHOP.guide.delay_relay.tip]
+A未接不触发；准备与暂停冻结计时，读档保留已等待时间。
+[WORKSHOP.guide.delay_relay.example]
+敌情持续2秒才开增援线，减少短暂波动
+
+[WORKSHOP.guide.dispatch.title]
+电路自动调度
+[WORKSHOP.guide.dispatch.purpose]
+把手动关闲线的操作，交给电路持续执行。
+[WORKSHOP.guide.dispatch.step1]
+1. 库存器看第1路，门槛20，弹种选普通。
+[WORKSHOP.guide.dispatch.step2]
+2. 库存器接非门 A，非门接配电箱 A。
+[WORKSHOP.guide.dispatch.step3]
+3. 少于20就开工，达到20就断电，把电让给别路。
+[WORKSHOP.guide.dispatch.tip]
+进阶：敌情器与缺弹信号接与门，控制额外增援线；保留基础补给应付转火。
+[WORKSHOP.guide.dispatch.example]
+自动补货：够用就断电，库存下降后再开
+
+[WORKSHOP.guide.elite_scaredy.tip]
+精英菇放后排：持续射击会成长，受惊清零；跨波或缺弹保留成长。
+
+[WORKSHOP.guide.emergency_cotton.step1]
+1. 委托获得急救棉花，种在需要保护的阵地旁。
+[WORKSHOP.guide.emergency_cotton.step2]
+2. 维修包生产机加工残骸，装填口把维修包送到棉花所在路。
+[WORKSHOP.guide.emergency_cotton.step3]
+3. 每{:g}秒选八邻格最低生命比例的伤员，1包恢复{}血。
+[WORKSHOP.guide.emergency_cotton.tip]
+无伤员不消耗；缺包时等待。不能治疗自身，不能复活已死亡植物。
+[WORKSHOP.guide.emergency_cotton.example]
+残骸转成持续治疗，让前排和火力点跨波保留下来
+
+[WORKSHOP.guide.enemy_sensor.purpose]
+看指定路线的僵尸数量，满足条件才发出开启信号。
+[WORKSHOP.guide.enemy_sensor.step1]
+1. 选中敌情器，目标路线设为要监视的路线。
+[WORKSHOP.guide.enemy_sensor.step2]
+2. 配置所选调整数量门槛；设 1 就是有敌人。
+[WORKSHOP.guide.enemy_sensor.step3]
+3. 接 A 口：先点敌情器，再点配电箱。
+[WORKSHOP.guide.enemy_sensor.tip]
+看的是指定前线路线，不是它在工厂里的行号；多余资源可留给别路。
+[WORKSHOP.guide.enemy_sensor.example]
+第 1 路有敌人，就开机生产
+
+[WORKSHOP.guide.feeder.purpose]
+把工厂弹药送到指定路线，供这一路的植物使用。
+[WORKSHOP.guide.feeder.step1]
+1. 用运输带送货，再打开装填口配置。
+[WORKSHOP.guide.feeder.step2]
+2. 两套方案分别设置路线和弹种筛选。
+[WORKSHOP.guide.feeder.step3]
+3. B 关选方案1，开选方案2；A 控制送不送。
+[WORKSHOP.guide.feeder.step3_manual]
+3. 点击方案卡选择送货路线；五路都需检查供弹。
+[WORKSHOP.guide.feeder.tip]
+切换不清库存；同一路仍共用弹仓容量，筛选不匹配的物料会留在缓存。
+[WORKSHOP.guide.feeder.example]
+工厂与前线的桥梁：跨区域送入本路弹仓
+[WORKSHOP.guide.feeder.purpose_circuits]
+从同一缓存供货，B 信号切换两套路线与弹种。
+
+[WORKSHOP.guide.focus.title]
+主攻路线预告
+[WORKSHOP.guide.focus.purpose]
+每波分三段主攻，火力和产能都要跟着需求变。
+[WORKSHOP.guide.focus.step1]
+1. 开波前查看主攻预告，给紧缺路线备弹。
+[WORKSHOP.guide.focus.step2]
+2. 敌情器接装填口 B，在两套送货路线间切换。
+[WORKSHOP.guide.focus.step3]
+3. 其他路线仍有骚扰，留少量储备，别全部断供。
+[WORKSHOP.guide.focus.tip]
+主攻转移不搬走已有僵尸；敌情器检测实际敌人，能继续照顾未清完的旧路线。
+[WORKSHOP.guide.focus.example]
+共享产线给两路：有敌切第2路，无敌补第1路
+
+[WORKSHOP.guide.footer]
+·  教程仅自动提示一次，可随时在教程书重看
+
+[WORKSHOP.guide.grower.purpose]
+把阳光变成普通豌豆，供豌豆射手使用。
+[WORKSHOP.guide.grower.step1]
+1. 建在运输带旁边，箭头朝向运输带。
+[WORKSHOP.guide.grower.step2]
+2. 用运输带送到装填口，再指定目标路线。
+[WORKSHOP.guide.grower.step3]
+3. 从已接总站的配电箱接电，开波后才会生产。
+[WORKSHOP.guide.grower.tip]
+只有产能还不够：弹种、装填口路线和弹仓配额都要对应。
+[WORKSHOP.guide.grower.example]
+一台生产机器如何给前线供货
+
+[WORKSHOP.guide.heavy_gatling.step1]
+1. 委托取得蓝图后，点普通射手原位改造。
+[WORKSHOP.guide.heavy_gatling.step2]
+2. 一轮先扣4颗普通弹；不足时整轮等待。
+[WORKSHOP.guide.heavy_gatling.step3]
+3. 每发双倍伤害，穿透的第二名敌人承受半伤。
+[WORKSHOP.guide.heavy_gatling.tip]
+首株改造免费，之后{}阳光；继承等级与血量比例，可继续升级。
+
+[WORKSHOP.guide.heavy_threepeater.step1]
+1. 委托获得蓝图后直接种在空格，首株免费。
+[WORKSHOP.guide.heavy_threepeater.step2]
+2. 每轮从自身所在路预留3颗普通弹，不足则等待。
+[WORKSHOP.guide.heavy_threepeater.step3]
+3. 三个方向同时发射双倍伤害豌豆；边界外的弹道补到本行。
+[WORKSHOP.guide.heavy_threepeater.tip]
+可购买三级攻速，间隔{:g}/{:g}/{:g}秒；炽焰树桩仍可继续增幅。
+
+[WORKSHOP.guide.ice_nut.step3]
+3. 修复需本路1维修包＋100阳光，可设自动修复。
+[WORKSHOP.guide.ice_nut.tip]
+装填口选维修包并送本路；每次回1000血，冷却10秒。
+
+[WORKSHOP.guide.latch.purpose]
+收到一次开启指令后保持开启，直到收到关闭指令。
+[WORKSHOP.guide.latch.step1]
+1. 库存器门槛10，接非门，再接记忆器 A。
+[WORKSHOP.guide.latch.step2]
+2. 另一库存器门槛30，直接接记忆器 B。
+[WORKSHOP.guide.latch.step3]
+3. 输出接配电箱 A：低于10开工，补到30再停。
+[WORKSHOP.guide.latch.tip]
+两个库存器看同一路、同弹种；避免门槛附近反复开关，B 停机优先。
+[WORKSHOP.guide.latch.example]
+批量补仓：低库存启动，补足后释放电力
+
+[WORKSHOP.guide.legend.material]
+绿色箭头：物料或资源去向；工厂行号不决定前线的送货路线。
+[WORKSHOP.guide.legend.power]
+黄色线：供电；运输带：相邻搬运物料。供电接线不消耗阳光。
+[WORKSHOP.guide.legend.signal]
+绿色箭头：物料 · 蓝实线 A / 橙虚线 B：控制或计量 · 高=开，低=关
+
+[WORKSHOP.guide.melon_grower.purpose]
+把阳光变成西瓜，供西瓜投手使用。
+
+[WORKSHOP.guide.not.purpose]
+把开变关、关变开，让条件反过来使用。
+
+[WORKSHOP.guide.or.purpose]
+两个条件有一个成立，就发出开启信号。
+[WORKSHOP.guide.or.step1]
+1. 两路库存器分别接非门，得到两路缺弹请求。
+[WORKSHOP.guide.or.step2]
+2. 两个请求分别接或门的 A 口和 B 口。
+[WORKSHOP.guide.or.step3]
+3. 或门接配电箱 A，任一路缺弹就开工。
+[WORKSHOP.guide.or.tip]
+装填口 B 决定送谁；配电箱 A 决定开不开；两台加工机接同一个箱即可。
+[WORKSHOP.guide.or.example]
+两路共享产能：任一路缺弹就开工，都够用才断电
+
+[WORKSHOP.guide.plant.example]
+供弹示例：装填口送到植物所在路线
+
+[WORKSHOP.guide.power.title]
+电力与手动调度
+[WORKSHOP.guide.power.purpose]
+准备期用阳光买电；发电先供产线，剩余存进电池。
+[WORKSHOP.guide.power.step1]
+1. 点总站，再点配电箱；选箱后点机器接电。
+[WORKSHOP.guide.power.step2]
+2. 超载时把紧缺支路设为优先，或关闭闲线。
+[WORKSHOP.guide.power.step3]
+3. 只得到一半所需电力时，产速只剩四分之一。
+[WORKSHOP.guide.power.tip]
+储电按 kWh 跨波保留，负载按 kW 计。准备期停机，袭击中不能买电。
+
+[WORKSHOP.guide.power_box.purpose]
+把总站的电送给一组机器，统一开关并分配优先级。
+[WORKSHOP.guide.power_box.step1]
+1. 点地图上方总站，再点配电箱，接通主电源。
+[WORKSHOP.guide.power_box.step2]
+2. 点接电、点配电箱，再逐个点加工机器。
+[WORKSHOP.guide.power_box.step3]
+3. 双击箱子，可手动开关，或切换普通／优先。
+[WORKSHOP.guide.power_box.tip]
+每台机器只接一个箱，箱子不能串接；交叉的电线不会相连。
+[WORKSHOP.guide.power_box.example]
+黄色线供电；物流仍需相邻设备，不能靠电线送货
+[WORKSHOP.guide.power_box.tip_circuits]
+蓝A控制整箱通断；橙B低=普通、高=优先；同级按需求比例分电。
+
+[WORKSHOP.guide.power_facility.step1]
+1. 在工厂空地建造设备，核电需横向两格。
+[WORKSHOP.guide.power_facility.step2]
+2. 点总站接线，再点设备并网。
+[WORKSHOP.guide.power_facility.step3]
+3. 点电网看实际发电、耗电和剩余电量。
+[WORKSHOP.guide.power_facility.tip]
+发电设施拆除返还设备款的一半；核电要在开波前许可启动。
+[WORKSHOP.guide.power_facility.example]
+从总站给配电箱接电，再把优先产线接入箱子。
+
+[WORKSHOP.guide.pressure_grower.tip]
+委托蓝图：同级{:g}倍产能、{:g}倍耗电；每颗{:g}阳光，首台免费。
+
+[WORKSHOP.guide.production.title]
+第一条生产线
+[WORKSHOP.guide.production.purpose]
+工厂造弹药，弹仓收货，前线植物取弹攻击。
+[WORKSHOP.guide.production.step1]
+1. 育豆机、运输带、装填口相邻放，箭头朝右。
+[WORKSHOP.guide.production.step2]
+2. 点总站接配电箱，再从配电箱接育豆机。
+[WORKSHOP.guide.production.step3]
+3. 装填口设射手所在路；各路供弹接好再开波。
+[WORKSHOP.guide.production.tip]
+工厂第几行不决定送哪路，装填口的目标路线才决定。
+[WORKSHOP.guide.production.example]
+最小供弹线：先给一条前线供货，再照着搭其他路
+
+[WORKSHOP.guide.pulse.purpose]
+把一次条件变化变成固定长度的开启信号。
+[WORKSHOP.guide.pulse.step1]
+1. 敌情器或开关输出接单脉冲器 A。
+[WORKSHOP.guide.pulse.step2]
+2. 双击设置输出秒数，再接配电箱或物流 A。
+[WORKSHOP.guide.pulse.step3]
+3. A从关变开触发；持续开启不重发，脉冲内的新触发也忽略。
+[WORKSHOP.guide.pulse.tip]
+修改时长或重新接线取消当前脉冲；读档续接剩余秒数，不补触发。
+[WORKSHOP.guide.pulse.example]
+首次来敌时短时开启增援，随后自动停止
+
+[WORKSHOP.guide.rapid_magnet.step1]
+1. 委托取得强磁菇蓝图，首株免费。
+[WORKSHOP.guide.rapid_magnet.step2]
+2. 部署在金属敌人的行进路线附近；工坊内常醒。
+[WORKSHOP.guide.rapid_magnet.step3]
+3. 每次吸取后冷却{:g}秒，不消耗弹药。
+[WORKSHOP.guide.rapid_magnet.tip]
+范围沿用冒险磁力菇；仅可吸磁性装备，不能吸钟匠星盘等非磁性装置。
+[WORKSHOP.guide.rapid_magnet.example]
+用更快拆装备支援多条路线，仍需射手击杀本体
+
+[WORKSHOP.guide.reactor.purpose]
+机组横占两格。接入总站，准备期许可开机，每波花180阳光。
+[WORKSHOP.guide.reactor.step1]
+1. 双击机组接水。常规96 kW，超载可升至160 kW。
+[WORKSHOP.guide.reactor.step2]
+2. 留意水位和温度。持续超载更易脱管，缺水会过热。
+[WORKSHOP.guide.reactor.step3]
+3. 一根好管可维持常规档；危险时急停，本波退出发电。
+[WORKSHOP.guide.reactor.tip]
+高温信号可接 B 口自动降档。过热炸毁机组会震停周边加工设备，准备期可检修机体。
+[WORKSHOP.guide.reactor.example]
+收波时的水量和温度原值带入下一波。详见「核电抢修与换波」。
+
+[WORKSHOP.guide.reactor_service.title]
+核电抢修与换波
+[WORKSHOP.guide.reactor_service.purpose]
+全基地共用抢修包。初始4包，之后从标有核电包的委托领取。
+[WORKSHOP.guide.reactor_service.step1]
+1. 战中点坏管抢修，耗1个核电包。开关接 A 可自动抢修。
+[WORKSHOP.guide.reactor_service.step2]
+2. 收波后点脱落接头免费接回，也可留到下波。
+[WORKSHOP.guide.reactor_service.step3]
+3. 准备期水量、机组温度停在原值，开波后才继续变化。
+[WORKSHOP.guide.reactor_service.tip]
+炸炉检修后保留水温。接通井泵，让机组停机一波补水冷却，再许可启动。
+[WORKSHOP.guide.reactor_service.example]
+例如收波时水量38%、温度76°C，免费接好水管，下波仍从38%、76°C起步。
+
+[WORKSHOP.guide.recycler.purpose]
+消耗残骸，回收阳光，给工厂补充能源。
+[WORKSHOP.guide.recycler.step1]
+1. 前线真正击杀僵尸后，残骸进入共享队列。
+[WORKSHOP.guide.recycler.step2]
+2. 回收入口接运输带，再接回收机。
+[WORKSHOP.guide.recycler.step3]
+3. 回收机每加工一份残骸，获得 5 阳光。
+[WORKSHOP.guide.recycler.tip]
+回收机需接配电箱；每波最多40份残骸，越线不算击杀，准备期停机。
+[WORKSHOP.guide.recycler.example]
+击杀 → 提取 → 运输 → 加工 → 阳光
+
+[WORKSHOP.guide.repair_assembler.purpose]
+把残骸加工成维修包，为冰仓坚果提供持续修复补给。
+[WORKSHOP.guide.repair_assembler.step1]
+1. 回收入口送残骸，生产机接配电箱。
+[WORKSHOP.guide.repair_assembler.step2]
+2. 1残骸＋10阳光制1包；装填口选维修包和路线。
+[WORKSHOP.guide.repair_assembler.step3]
+3. 冰仓坚果每次修复再消耗本路1包＋100阳光。
+[WORKSHOP.guide.repair_assembler.tip]
+维修包和弹药共用本路80容量，要分配配额；无包时不扣阳光，不修复。
+[WORKSHOP.guide.repair_assembler.example]
+击杀残骸 → 加工 → 配送到坚果所在路线
+
+[WORKSHOP.guide.salvage_port.purpose]
+把击杀掉落的残骸提取到工厂物流中。
+
+[WORKSHOP.guide.scrap.title]
+击杀残骸
+
+[WORKSHOP.guide.shooter.step1]
+1. 建好对应生产线，运输带接入装填口。
+[WORKSHOP.guide.shooter.step2]
+2. 装填口的目标路线设为这株植物所在路。
+[WORKSHOP.guide.shooter.step3]
+3. 左侧弹仓按钮可分配弹种配额；缺弹会停火。
+[WORKSHOP.guide.shooter.tip]
+同一路植物共用弹仓；增加输出植物时，也要增加产能与配额。
+
+[WORKSHOP.guide.solar.purpose]
+开战后采集阳光，供全基地建造和生产使用。
+[WORKSHOP.guide.solar.step1]
+1. 选空格建造，不需要接运输带。
+[WORKSHOP.guide.solar.step2]
+2. 开始袭击后，阳光自动进入顶部总数。
+[WORKSHOP.guide.solar.step3]
+3. 等级最高的6台全速，其余只增加25%产能。
+[WORKSHOP.guide.solar.tip]
+顶部显示有效采光产率；集光器不增加电力，准备期和暂停时停产。
+[WORKSHOP.guide.solar.example]
+阳光是全基地共享资源，不用运输带搬运
+
+[WORKSHOP.guide.splitter.purpose]
+把一条物料线分给正前方和右侧两个出口。
+[WORKSHOP.guide.splitter.step1]
+1. 放在产出机器后面，正前方和右侧都接设备。
+[WORKSHOP.guide.splitter.step2]
+2. 保持混合且不接线：轮流分配，堵住会换另路。
+[WORKSHOP.guide.splitter.step2_manual]
+2. 保持普通模式与混合筛选：轮流分配，堵住换路。
+[WORKSHOP.guide.splitter.step3]
+3. 若筛选弹种：该弹种固定走右侧，其余走前方。
+[WORKSHOP.guide.splitter.tip]
+严格模式只送手动选中的出口，堵住时等待；打开配置即可切换。
+[WORKSHOP.guide.splitter.example]
+箭头朝右：正前方在右，右侧出口在下；旋转后一起转
+[WORKSHOP.guide.splitter.tip_circuits]
+严格模式：B关只走前方，开只走右侧，堵住不换路；A可停机。
+
+[WORKSHOP.guide.spore_grower.purpose]
+把阳光变成孢子，供精英胆小菇使用。
+
+[WORKSHOP.guide.station.title]
+电源总站
+
+[WORKSHOP.guide.stock_control.step1]
+1. 库存器选第 1 路，配置门槛为 20。
+[WORKSHOP.guide.stock_control.step2]
+2. 接 A 口：库存器 → 非门，再非门 → 配电箱。
+[WORKSHOP.guide.stock_control.step3]
+3. 库存不足就生产，达到 20 就暂停生产。
+[WORKSHOP.guide.stock_control.tip]
+库存器 A 口不接线时看该路弹仓；接到某台机器时改看那台机器库存。
+[WORKSHOP.guide.stock_control.example]
+够了就断电，不够再开：把加工能力留给紧缺产线
+
+[WORKSHOP.guide.stock_regulator.purpose]
+库存设两个门槛，自动补货时避免频繁启停。
+[WORKSHOP.guide.stock_regulator.step1]
+1. 双击选择路线、弹种、开工下限和停工上限。
+[WORKSHOP.guide.stock_regulator.step2]
+2. 输出直接接配电箱 A；A可接仓库来改为读取机器库存。
+[WORKSHOP.guide.stock_regulator.step3]
+3. 低于下限输出开，达到上限输出关，中间保持原状态。
+[WORKSHOP.guide.stock_regulator.tip]
+默认低于10开、达到40停；下限必须小于上限，上限应符合对应弹仓配额。
+[WORKSHOP.guide.stock_regulator.example]
+库存从9补到40才停，消耗到9才重新开工
+
+[WORKSHOP.guide.stock_sensor.purpose]
+库存达到设定数量时亮起，供其他元件做判断。
+
+[WORKSHOP.guide.store.purpose]
+先存下暂时用不完的物料，缓冲供需起伏。
+[WORKSHOP.guide.store.step1]
+1. 把弹药仓插在生产机器与装填口之间。
+[WORKSHOP.guide.store.step2]
+2. 箭头朝出口，弹种筛选可限定接收的物料。
+[WORKSHOP.guide.store.step3]
+3. 上游有剩余时入库，下游有空位时再出库。
+[WORKSHOP.guide.store.tip]
+仓库不会提高生产速度；满仓会堵住上游，内部物料拆除后丢失。
+[WORKSHOP.guide.store.example]
+先缓存，再补给前线
+
+[WORKSHOP.guide.sunlight.title]
+全基地阳光
+
+[WORKSHOP.guide.switch.purpose]
+手动发出开或关的指令，远程控制机器。
+[WORKSHOP.guide.switch.step1]
+1. 点接 A 口，再点开关，最后点配电箱。
+[WORKSHOP.guide.switch.step2]
+2. 选中开关，点配置所选来切换开与关。
+[WORKSHOP.guide.switch.step3]
+3. 信号亮时机器运行，暗时机器停机。
+[WORKSHOP.guide.switch.tip]
+高=开，低=关，不是电力大小；蓝A、橙B只传信号，不运输弹药。
+[WORKSHOP.guide.switch.example]
+一个开关控制整箱机器
+
+[WORKSHOP.guide.tallnut.tip]
+高耐久阻挡，但仍要给后排留输出空间；不能代替火力。
+
+[WORKSHOP.guide.timer.purpose]
+周期性地关一会、开一会，让机器间歇运行。
+[WORKSHOP.guide.timer.step1]
+1. 选中定时器，配置所选设为 4 秒。
+[WORKSHOP.guide.timer.step2]
+2. 接 A 口：定时器 → 配电箱。
+[WORKSHOP.guide.timer.step3]
+3. 每轮先关 2 秒，再开 2 秒，然后重复。
+[WORKSHOP.guide.timer.tip]
+定时器 A 口可以再接开关；没接线时自动计时，准备阶段冻结。
+[WORKSHOP.guide.timer.example]
+用节奏控制生产，不必反复手点开关
+
+[WORKSHOP.guide.well_pump.purpose]
+井泵从庭院地下取水。管路越多，共用一口井的流量越紧。
+[WORKSHOP.guide.well_pump.step1]
+1. 建一口井，用配电箱给井泵供电。
+[WORKSHOP.guide.well_pump.step2]
+2. 双击核电站选水源，再点管口铺设软管。
+[WORKSHOP.guide.well_pump.step3]
+3. 满供电时，一根管可维持常规档，两根可支撑超载。
+[WORKSHOP.guide.well_pump.tip]
+多台机组共用井泵时要分水。水量开始下降时，检查井泵供电和其他支路。
+[WORKSHOP.guide.well_pump.example]
+配电箱给井泵送电，井泵经软管给机组供水。
+
+[WORKSHOP.guide.wintermelon.step1]
+1. 先种西瓜，再选冰瓜点原株升级。
+[WORKSHOP.guide.wintermelon.step2]
+2. 冷凝机选方案2，或向 B 口输入开（高）信号。
+[WORKSHOP.guide.wintermelon.tip]
+冰瓜消耗冰瓜弹药；升级继承西瓜的攻速等级和剩余血量比例。
+
+[WORKSHOP.diagram.coolant]
+冷却水
+
+[WORKSHOP.diagram.credit]
+自动入账
+
+[WORKSHOP.diagram.enemy_lane_three]
+第3路敌情器
+
+[WORKSHOP.diagram.feeder_count]
+装填口 · 统计出库
+
+[WORKSHOP.diagram.feeder_select]
+同一装填口 · 切方案
+
+[WORKSHOP.diagram.forward]
+正前方
+
+[WORKSHOP.diagram.high_stock]
+库存≥30
+
+[WORKSHOP.diagram.hose]
+软管
+
+[WORKSHOP.diagram.input_a]
+接 A 口
+
+[WORKSHOP.diagram.input_b]
+接 B 口
+
+[WORKSHOP.diagram.lane_one_stock]
+第 1 路弹仓
+
+[WORKSHOP.diagram.local_kits]
+本路维修包
+
+[WORKSHOP.diagram.local_stock]
+本路弹仓
+
+[WORKSHOP.diagram.low_stock]
+库存<10（库存器接非门）
+
+[WORKSHOP.diagram.measure_a]
+计量 A
+
+[WORKSHOP.diagram.power]
+接电
+
+[WORKSHOP.diagram.repair]
+A 抢修许可
+
+[WORKSHOP.diagram.right]
+右侧
+
+[WORKSHOP.diagram.select_b]
+选择 B
+
+[WORKSHOP.diagram.spend_sun]
+花阳光生产
+
+[WORKSHOP.diagram.stock_inverted]
+库存器 → 非门
+
+[WORKSHOP.diagram.stock_one_inverted]
+第1路库存器 → 非门
+
+[WORKSHOP.diagram.stock_three_inverted]
+第3路库存器 → 非门
+
+[WORKSHOP.diagram.target_lane_one]
+目标第 1 路
+
+[WORKSHOP.practice.challenge.title]
+独立分组验收
+[WORKSHOP.practice.challenge.check_resume]
+检验2：第3路降至4颗。观察目标是否重新生产，第2路是否仍出货。
+[WORKSHOP.practice.challenge.check_stop]
+检验1：第3路已放5颗。观察目标是否停产，第2路是否仍出货。
+[WORKSHOP.practice.challenge.completed]
+验收通过：目标产线能停能开，另一条产线始终正常供货。
+[WORKSHOP.practice.challenge.goal]
+第3路普通弹够5颗就停、少于5颗再补；第2路必须持续供货。
+[WORKSHOP.practice.challenge.hint]
+自行分组、配置与接线，无操作高亮。点开始检验，系统只改变练习库存并运行检查；可回前课重看。
+
+[WORKSHOP.practice.circuit.completed]
+已完成。试着改变条件，观察电力、信号和弹药去向。
+
+[WORKSHOP.practice.enemy.title]
+有敌时优先供电
+[WORKSHOP.practice.enemy.step1]
+点选敌情器，把监视路线改成第3路。
+[WORKSHOP.practice.enemy.step2]
+选接 B口，先点敌情器，再点左下配电箱。
+[WORKSHOP.practice.enemy.step3]
+增加第3路僵尸，再运行，观察本支路优先拿电。
+[WORKSHOP.practice.enemy.step4]
+把僵尸减到0，再运行，看本支路恢复普通供电。
+[WORKSHOP.practice.enemy.hint]
+B开（高）选优先，B关（低）选普通；A控制整组通断。信号线不会搬运电力或弹药。
+[WORKSHOP.practice.enemy.wrong_port]
+您接到了配电箱A通断口；断开输入，改接B优先级口。
+
+[WORKSHOP.practice.notice.background_stopped]
+第2路没有继续生产供货，不能为了停第3路而一起断供。
+[WORKSHOP.practice.notice.build_highlight]
+这一课先把机器放在发亮格里，让物料线连续相邻。
+[WORKSHOP.practice.notice.build_select]
+先选上方的机器卡片，再点发亮的空格。
+[WORKSHOP.practice.notice.challenge_existing]
+本课使用现有机器，请调整分组、配置与接线。
+[WORKSHOP.practice.notice.completed]
+练习完成！可以改条件继续试，也可以重玩。
+[WORKSHOP.practice.notice.connect_power]
+先从总站接配电箱，再由配电箱接生产机。
+[WORKSHOP.practice.notice.did_not_resume]
+第3路降至4颗后，没有重新生产并补到前线。
+[WORKSHOP.practice.notice.did_not_stop]
+第3路已够5颗，但没有通过支路自动停机。
+[WORKSHOP.practice.notice.failed]
+未通过：{}
+[WORKSHOP.practice.notice.passed]
+独立验收通过：够弹停机、缺弹重启，而且没有拖停另一条产线。
+[WORKSHOP.practice.notice.select_machine]
+先点选需要配置的机器，再使用对应按钮。
+[WORKSHOP.practice.notice.step_completed]
+这一步完成，练习已暂停。按下一步提示继续。
+[WORKSHOP.practice.notice.verification_busy]
+正在检验真实运行结果；先等检验结束，或重做本课再修改。
+[WORKSHOP.practice.notice.verification_continue]
+够弹停机已通过；现在检验低于门槛后的自动恢复。
+[WORKSHOP.practice.notice.verification_start]
+检验中会依次设置5颗、4颗；只改变练习库存，不影响正式基地。
+[WORKSHOP.practice.notice.verification_unavailable]
+无法准备本次练习检验，请重做本课。
+[WORKSHOP.practice.notice.wire_empty]
+接线先点来源机器，再点目标机器；空格不是端口。
+[WORKSHOP.practice.notice.wire_invalid]
+这个目标不支持所选端口，或来源不能输出控制信号。
+[WORKSHOP.practice.notice.wire_target]
+来源已选好，现在点接收信号的目标机器。
+
+[WORKSHOP.practice.panel.title]
+戴夫的动手练习
+[WORKSHOP.practice.panel.intro]
+独立样例 · 练习使用独立的物料和时钟
+[WORKSHOP.practice.panel.production]
+练习模拟开波后的生产 · 正式基地准备期停机，点开波后才运行
+[WORKSHOP.practice.panel.signal]
+蓝色实线 A · 橙色虚线 B · 亮线是开（高），暗线是关（低）
+[WORKSHOP.practice.panel.signal_paused]
+蓝A / 橙B · 已暂停：信号灯为上次结果；改线或改库存后，点“推进1秒”刷新。
+[WORKSHOP.practice.panel.wire_paused]
+ · 已暂停，信号灯为上次结果；点推进1秒刷新。
+[WORKSHOP.practice.panel.wire_source]
+接线：先点信号来源
+[WORKSHOP.practice.panel.wire_target]
+接线：现在点接收信号的机器
+
+[WORKSHOP.practice.priority.title]
+优先供电与断电
+[WORKSHOP.practice.priority.step1]
+点运行练习，看同级支路缺电时同比减速。
+[WORKSHOP.practice.priority.step2]
+点左下配电箱，把它改成优先供电。
+[WORKSHOP.practice.priority.step3]
+推进1秒，确认这条支路全速，其他支路减速。
+[WORKSHOP.practice.priority.step4]
+点旁边的配电箱，关闭这组背景负载。
+[WORKSHOP.practice.priority.step5]
+再推进1秒，确认剩余产线恢复全速。
+[WORKSHOP.practice.priority.completed]
+已完成。试着开关配电箱，观察各支路加工速度。
+[WORKSHOP.practice.priority.hint]
+左箱只供育豆主线，右箱供6台背景机器。优先箱先拿电；同级同比分配，产速为供电比的平方。
+
+[WORKSHOP.practice.stock.title]
+够用停机，缺弹再开
+[WORKSHOP.practice.stock.step1]
+点选库存器，把检测路线改成第3路。
+[WORKSHOP.practice.stock.step2]
+把库存器的物料改成普通豌豆。
+[WORKSHOP.practice.stock.step3]
+把库存器门槛减到5颗。
+[WORKSHOP.practice.stock.step4]
+选接 A口，先点库存器，再点非门。
+[WORKSHOP.practice.stock.step5]
+再选接 A口，先点非门，再点左下配电箱。
+[WORKSHOP.practice.stock.step6]
+把第3路库存设成5颗，再运行，看整条支路断电。
+[WORKSHOP.practice.stock.step7]
+把库存设成0颗，再运行，看支路重新开机生产。
+[WORKSHOP.practice.stock.hint]
+库存器够5颗就开，非门反转后让配电箱A关闭。缺弹时重新供电，机器不用再接A线。
+
+[WORKSHOP.practice.supply.title]
+接电并给第3路补弹
+[WORKSHOP.practice.supply.step1]
+点总站，再点左下亮框里的配电箱。
+[WORKSHOP.practice.supply.step2]
+点接电，再点配电箱和育豆机。
+[WORKSHOP.practice.supply.step3]
+点运输带卡片，再点育豆机右边的亮格。
+[WORKSHOP.practice.supply.step4]
+点装填口卡片，再点运输带右边的亮格。
+[WORKSHOP.practice.supply.step5]
+点选装填口，把目标路线改成第3路。
+[WORKSHOP.practice.supply.step6]
+点运行练习，看豌豆走进第3路弹仓。
+[WORKSHOP.practice.supply.completed]
+本路已送通！正式开波前，也要给其余四路安排供弹。
+[WORKSHOP.practice.supply.hint]
+黄色是供电线，运输带搬物料。配电箱必须接总站，机器必须接箱；装填口不耗电。正式基地准备期停机，开波后才产弹。
+
+[WORKSHOP.config.counter.measure]
+产出统计成品，出库统计交付的物料；炮台出库按实际发出的瓜弹计数。
+[WORKSHOP.config.counter.reset]
+改变计数方式、来源、物料或门槛会从新批次开始；B 清零优先。
+
+[WORKSHOP.config.enemy_sensor.threshold]
+检测该条前线路线的存活僵尸数量，达到门槛输出开启信号。
+
+[WORKSHOP.config.feeder_intro]
+这是一台配送设备：把弹药送进指定路线的公共弹仓，植物按自身弹种取用。
+
+[WORKSHOP.config.guide_circuits]
+需要接法示例时可点右上角图解；A / B 的作用以本页端口说明为准。
+
+[WORKSHOP.config.guide_manual]
+需要使用示例时可点右上角图解；也可以进入动手练习。
+
+[WORKSHOP.config.intro]
+配置保留库存与进度。
+
+[WORKSHOP.config.machine_power]
+自动调度请接配电箱；本机手动关闭后为0用电，保留进度和库存。
+
+[WORKSHOP.config.plan.automatic]
+自动切换：B 关闭选左边，开启选右边。
+[WORKSHOP.config.plan.consumer]
+供给：{}（不会改变植物弹种）
+[WORKSHOP.config.plan.cooler_busy]
+当前一份完成后再切换；两种原料和成品都会保留。
+[WORKSHOP.config.plan.cooler_idle]
+原料和成品各自缓存；先检查配方，再接后面的装填口。
+[WORKSHOP.config.plan.feeder_delivery]
+只负责送货，不生产弹药，也不是豌豆射手。
+[WORKSHOP.config.plan.manual]
+点击整张方案卡即可启用，按所选路线与弹种配送。
+[WORKSHOP.config.plan.mixed]
+混合配送；各植物只取自己需要的弹药。
+[WORKSHOP.config.plan.quotas]
+右侧弹仓按钮可单路或批量调整配额。
+[WORKSHOP.config.plan.select]
+点击整张方案卡即可启用；接上 B 线后，也能让电路自动切换。
+[WORKSHOP.config.plan.volley]
+手动齐射需要目标；关闭窗口后发射。
+
+[WORKSHOP.config.power_box.allocation]
+优先支路先分配，同级按需求比例分配；未用电力交给其他支路。
+[WORKSHOP.config.power_box.circuits]
+A控制整组通断；B关闭选普通，开启选优先。
+[WORKSHOP.config.power_box.manual]
+先练习手动切换方案；电路元件解锁后开放自动控制。
+[WORKSHOP.config.power_box.speed]
+不足时产速为供电比的平方，断电保留进度，成品仍能运出。
+
+[WORKSHOP.config.solar.early_waves]
+第 1～{} 波采光增加 {}%，第 {} 波起按基础产量。
+[WORKSHOP.config.solar.priority]
+等级最高的 6 台按全速计算，其余运行中的集光器只计 25% 产能。
+
+[WORKSHOP.config.splitter.circuits]
+A 口可停止输出；B 口在严格模式下直接选择前方 / 右侧。
+[WORKSHOP.config.splitter.filter]
+切回普通模式会保留原来的筛选配置，旧基地迁移后仍是普通模式。
+[WORKSHOP.config.splitter.manual]
+严格模式下，点击正前方 / 右侧即可选择出料口。
+[WORKSHOP.config.splitter.normal]
+普通模式：无筛选时轮流/优先；有筛选时按弹种固定分路。
+[WORKSHOP.config.splitter.strict]
+严格选路：只送选定出口，堵住时等待，不偷偷换路。
+
+[WORKSHOP.config.stock_regulator.thresholds]
+低于下限开，达到上限关，中间保持；A接机器库存，未接则看本路弹仓。
+
+[WORKSHOP.config.stock_sensor.source]
+A 接机器时检测该机器；A 未接时检测选定路线的弹仓。
+
+[WORKSHOP.config.timer.cycle]
+前半周期关闭，后半周期开启；A 不接时自动计时。
+
+[WORKSHOP.tooltip.ammo_cost]
+每次攻击消耗 1 份{}；缺弹停火
+
+[WORKSHOP.tooltip.cooler.melon]
+普通弹 + 2阳光 → 寒冰弹；西瓜 + 6阳光 → 冰瓜
+[WORKSHOP.tooltip.cooler.pea]
+普通弹 + 2阳光 → 寒冰弹
+
+[WORKSHOP.tooltip.elite_scaredy]
+成长跨波保留；缺弹不清零，近身受惊清零。
+
+[WORKSHOP.tooltip.emergency_cotton]
+每次实际治疗消耗1个本路维修包；无伤员不消耗。
+
+[WORKSHOP.tooltip.heavy_gatling]
+每轮预留4颗普通弹；不足整轮等待，穿透第二目标承受半伤。
+
+[WORKSHOP.tooltip.heavy_threepeater]
+每轮预留3颗普通弹；双倍单弹伤害，边路缺失弹道补到本行。
+
+[WORKSHOP.tooltip.ice_nut]
+开波后可手动或自动修复；准备阶段停止计时。
+
+[WORKSHOP.tooltip.planning]
+准备阶段可施工，开波后恢复生产。
+
+[WORKSHOP.tooltip.rotate]
+R 直接旋转这台机器，无需退出建造。
+
+[WORKSHOP.tooltip.solar]
+高等级优先6台全速，其余25%；全基地 {:.1f} 阳光/秒
+
+[WORKSHOP.tooltip.splitter.circuits]
+普通模式：筛选优先；混合时轮流或按B信号优先供货。
+[WORKSHOP.tooltip.splitter.normal]
+普通模式：混合时轮流分配；筛选弹种固定送右侧。
+[WORKSHOP.tooltip.splitter.strict]
+严格选路：仅送选中出口，堵塞时等待。
+
+[WORKSHOP.frontline.planting]
+选植物，再点左侧六列种植 · 点图解查看供弹与摆法
+
+[WORKSHOP.frontline.quota.all]
+每路独立调配，不复制其他路配置；增加时从该路最大其他配额拨出。
+[WORKSHOP.frontline.quota.capacity]
+每路总配额始终80；已有库存保留，超配额时暂停接收该弹种。
+[WORKSHOP.frontline.quota.one]
+增加时从最大其他配额拨出；减少时补给普通弹（普通弹则补寒冰）。
+
+[WORKSHOP.frontline.replant]
+战斗中同种植物共享补种冷却；准备期无冷却。已有植物、血量和成长跨波保留。
+
+[WORKSHOP.power.demo.all]
+全开互相争电，重要路线也变慢。
+[WORKSHOP.power.demo.auto]
+库存器 → 非门 → 第2路配电箱 A；缺弹会自动再开。
+[WORKSHOP.power.demo.full]
+已有 60 颗，无需继续囤
+[WORKSHOP.power.demo.hint]
+只演示供给，不模拟战斗；随时切换对照，不消耗真实基地资源。
+[WORKSHOP.power.demo.manual]
+关掉第2路配电箱，把电留给第1路。
+[WORKSHOP.power.demo.primary]
+4 台补第 1 路
+[WORKSHOP.power.demo.secondary]
+6 台补第 2 路
+[WORKSHOP.power.demo.setup]
+同一基地 · 72 kW 光伏 · 10 台育豆机 · 模拟 8 秒
+
+[WORKSHOP.power.price_hint]
+第 1～8 波 60 阳光/度，第 9 波起每波涨 30，第 18 波起 360 封顶。
+
+[WORKSHOP.power.storage_hint]
+波前购电，余电跨波。发电先供机器，剩余充电；缺电时优先支路先取电。
+
+[WORKSHOP.signal.inspect]
+先检查手动电源、出料方向、物料种类和弹仓配额。
+
+[WORKSHOP.signal.last_signal]
+上次信号：开=条件成立，关=条件不成立
+
+[WORKSHOP.signal.paused]
+暂停中：信号灯为上次结果，继续运行后逐拍刷新。
+
+[WORKSHOP.signal.planning]
+准备期信号停机：灯为上次结果，开波后逐拍刷新。
+
+[WORKSHOP.signal.ports]
+蓝色实线：A　　橙色虚线：B
+
+[WORKSHOP.commission.base_only]
+词条仅当前基地有效，重建重新获得。
+
+[WORKSHOP.commission.battle_duration]
+只生效一波，守完即达标，不另设分钟限时。
+
+[WORKSHOP.commission.battle_forfeit]
+开波后放弃或任务失败，本波强化仍保留。
+
+[WORKSHOP.commission.battle_retry]
+失败重试保留挑战，可在重开波前放弃。
+
+[WORKSHOP.commission.blueprint_free_use]
+蓝图仅本基地有效，并附送1次免费使用。
+
+[WORKSHOP.commission.blueprint_hint]
+蓝图仅本基地有效；免费机会可在建造/植物图册使用，已接委托不受刷新影响。
+
+[WORKSHOP.commission.common_limit]
+普通最多5层，每层增加10个百分点。
+
+[WORKSHOP.commission.economy_clock]
+准备、暂停、离线停表；超时只失去奖励。
+
+[WORKSHOP.commission.economy_target]
+接取后累计{}份，限时{}袭击时间。
+
+[WORKSHOP.commission.limits]
+至多1条战斗委托，绑定下一完整波。阳光剩余容量 {:.0f} / {:.0f}，容量不足可稍后领取。
+
+[WORKSHOP.commission.odds]
+后两格各50%出现困难，无保底。蓝图：简单0% · 中等5% · 困难25%；词条与蓝图独立抽取。
+
+[WORKSHOP.commission.pool]
+困难挑战奖池 · 完成时锁定，领奖后生效
+
+[WORKSHOP.commission.pool_full]
+无保底；已满词条退出该档奖池，该档全满时不发词条。
+
+[WORKSHOP.commission.pool_roll]
+蓝图与词条独立，可同时获得；各档内从未满词条等概率抽取。
+
+[WORKSHOP.commission.rare_limit]
+史诗与传奇每种只获得一次。
+
+[WORKSHOP.commission.stacking]
+普通与史诗先相加，传奇再乘算。
+
+[WORKSHOP.commission.trait_odds]
+普通25% · 史诗4% · 传奇1% · 无词条70%
+
+[WORKSHOP.trait.eternal_day.description]
+集光产阳与最终用电效率×2
+
+[WORKSHOP.trait.firepower.description]
+植物与瓜弹炮台伤害＋10%/层
+
+[WORKSHOP.trait.industry.description]
+加工速度额外＋60%，用电效率额外＋30%
+
+[WORKSHOP.trait.miracle.description]
+植物与瓜弹炮台最终伤害×2
+
+[WORKSHOP.trait.overload.description]
+植物与瓜弹炮台伤害额外＋50%
+
+[WORKSHOP.trait.power.description]
+用电效率＋10%/层
+
+[WORKSHOP.trait.production.description]
+生产设备加工速度＋10%/层
+
+[WORKSHOP.trait.sunshine.description]
+集光器产阳＋10%/层
+
+[WORKSHOP.trait.vitality.description]
+植物最大生命＋10%/层，保持血量比例

@@ -1,4 +1,5 @@
 #include "WorkshopScene.h"
+#include "Workshop/WorkshopText.h"
 #include "Workshop/WorkshopGuide.h"
 #include "../GameApp.h"
 #include <algorithm>
@@ -51,8 +52,8 @@ void WorkshopScene::DrawPowerGrid(Graphics* g) {
     Label(std::format("{}用电 {:.2f} kWh   发电 {:.2f} kWh   弃电 {:.2f} kWh",
         preparing ? "上一波" : "本波", world.WaveConsumption(), world.WaveGeneration(), world.WaveSpill()), 125, 313, 17);
     Label(std::format("本波电价 {} 阳光/度    已许可核电启动费 {} 阳光", world.ElectricityPrice(), world.ReactorStartTotal()), 125, 355, 17);
-    Label("波前购电，余电跨波。发电先供机器，剩余充电；缺电时优先支路先取电。", 125, 398, 16);
-    Label("第 1～8 波 60 阳光/度，第 9 波起每波涨 30，第 18 波起 360 封顶。", 125, 437, 15);
+    Label(Workshop::Text("power.storage_hint"), 125, 398, 16);
+    Label(Workshop::Text("power.price_hint"), 125, 437, 15);
     for (const int i : {1, 3}) {
         const double amount = world.Purchasable(i == 1 ? .25 : capacity);
         auto button = mGridDialog->GetButton(i);
@@ -99,13 +100,13 @@ void WorkshopScene::ResetPowerDemo(int mode) {
 void WorkshopScene::DrawPowerDemo(Graphics* g) {
     if (!mPowerDemo) return;
     g->FillRect(276, 312, 750, 192, glm::vec4(220, 224, 184, 255));
-    Label("同一基地 · 72 kW 光伏 · 10 台育豆机 · 模拟 8 秒", 291, 320, 17, kPowerGreen);
+    Label(Workshop::Text("power.demo.setup"), 291, 320, 17, kPowerGreen);
     DrawMachineImage(g, Workshop::Machine::Grower, 298, 358, .95f);
     DrawItemIcon(g, Workshop::Ammo::Pea, 534, 371, 25);
-    Label("4 台补第 1 路", 362, 365, 16);
+    Label(Workshop::Text("power.demo.primary"), 362, 365, 16);
     Label(std::format("新增 {} 颗", mPowerDemo->Lanes()[0].ammo), 576, 365, 20, kPowerGreen);
-    Label("6 台补第 2 路", 362, 400, 16);
-    Label("已有 60 颗，无需继续囤", 576, 400, 16);
-    Label(mPowerDemoMode == 0 ? "全开互相争电，重要路线也变慢。" : mPowerDemoMode == 1 ? "关掉第2路配电箱，把电留给第1路。" : "库存器 → 非门 → 第2路配电箱 A；缺弹会自动再开。", 291, 441, 15, kPowerGreen);
-    Label("只演示供给，不模拟战斗；随时切换对照，不消耗真实基地资源。", 291, 477, 13);
+    Label(Workshop::Text("power.demo.secondary"), 362, 400, 16);
+    Label(Workshop::Text("power.demo.full"), 576, 400, 16);
+    Label(mPowerDemoMode == 0 ? Workshop::Text("power.demo.all") : mPowerDemoMode == 1 ? Workshop::Text("power.demo.manual") : Workshop::Text("power.demo.auto"), 291, 441, 15, kPowerGreen);
+    Label(Workshop::Text("power.demo.hint"), 291, 477, 13);
 }

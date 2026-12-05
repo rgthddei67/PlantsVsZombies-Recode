@@ -1,4 +1,5 @@
 #include "Game/Workshop/WorkshopPractice.h"
+#include "Game/Workshop/WorkshopText.h"
 #include <cstdlib>
 #include <iostream>
 #include <memory>
@@ -35,7 +36,7 @@ void TestWorkshopPractice() {
     p.Reset(2); p.Act("cell", Practice::Sensor); p.Act("route"); p.Act("route");
     Check(p.Step() == 1, "enemy route configured");
     Wire(p, "wire_a", Practice::Sensor, Practice::PowerBox); p.Advance(1);
-    Check(p.Step() == 1 && p.Hint().find("A") != std::string::npos, "wrong port cannot pass");
+    Check(p.Step() == 1 && p.Hint() == Workshop::Text("practice.enemy.wrong_port"), "wrong port cannot pass");
     p.Act("disconnect"); Wire(p, "wire_b", Practice::Sensor, Practice::PowerBox);
     Check(p.Step() == 2, "correct B priority connection"); p.Act("enemy", 1); p.Advance(1);
     Check(p.Step() == 3 && p.Model().ActivePlan(Practice::PowerBox) == 1, "enemy gives branch priority");
@@ -70,11 +71,11 @@ void TestWorkshopPractice() {
         for (int i = 0; i < 14 && p.Verifying(); ++i) p.Advance(1);
     };
     configureChallenge(5, false); p.Act("verify"); finishVerification();
-    Check(!p.Complete() && p.Notice().find("第2路") != std::string::npos, "stopping both lines fails independent grouping");
+    Check(!p.Complete() && p.Notice() == Workshop::FormatText("practice.notice.failed", Workshop::Text("practice.notice.background_stopped")), "stopping both lines fails independent grouping");
     configureChallenge(6, true); p.Act("verify"); finishVerification();
-    Check(!p.Complete() && p.Notice().find("自动停机") != std::string::npos, "too-high threshold fails full-stock stop");
+    Check(!p.Complete() && p.Notice() == Workshop::FormatText("practice.notice.failed", Workshop::Text("practice.notice.did_not_stop")), "too-high threshold fails full-stock stop");
     configureChallenge(4, true); p.Act("verify"); finishVerification();
-    Check(!p.Complete() && p.Notice().find("重新生产") != std::string::npos, "too-low threshold fails low-stock recovery");
+    Check(!p.Complete() && p.Notice() == Workshop::FormatText("practice.notice.failed", Workshop::Text("practice.notice.did_not_resume")), "too-low threshold fails low-stock recovery");
     configureChallenge(5, true); p.Act("inspect"); p.Act("cell", Practice::Grower); p.Act("power");
     p.Act("verify"); finishVerification();
     Check(!p.Complete(), "manual processor off cannot pass automated stop");

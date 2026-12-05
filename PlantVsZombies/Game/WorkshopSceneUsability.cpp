@@ -1,4 +1,5 @@
 #include "WorkshopScene.h"
+#include "Workshop/WorkshopText.h"
 #include "../GameApp.h"
 #include <algorithm>
 #include <cmath>
@@ -25,8 +26,8 @@ int ProfileAt(Vector point) {
 void WorkshopScene::DrawProfileCards(Graphics* g) {
     const auto& c = World().Cells()[mConfigMachine]; const int active = World().ActivePlan(mConfigMachine);
     const auto mouse = GameAPP::GetInstance().GetInputHandler().GetMousePosition();
-    if (c.type != M::Cooler) Text(!World().Unlocked(M::Switch) ? "点击整张方案卡即可启用，按所选路线与弹种配送。"
-        : c.inputs[1] >= 0 ? "自动切换：B 关闭选左边，开启选右边。" : "点击整张方案卡即可启用；接上 B 线后，也能让电路自动切换。", 140, 177, 16, kGreen);
+    if (c.type != M::Cooler) Text(!World().Unlocked(M::Switch) ? Workshop::Text("config.plan.manual")
+        : c.inputs[1] >= 0 ? Workshop::Text("config.plan.automatic") : Workshop::Text("config.plan.select"), 140, 177, 16, kGreen);
     for (int plan = 0; plan < 2; ++plan) {
         const float x = 125 + plan * 430.0f;
         const bool locked = c.type == M::Cooler && plan == 1 && World().CompletedWaves() < 8;
@@ -53,19 +54,19 @@ void WorkshopScene::DrawProfileCards(Graphics* g) {
             Text(std::format("第 {} 路{}", route + 1, c.type == M::Cannon ? "炮击目标" : "公共弹仓"), x + 180, 273, 21, kGreen);
             if (c.type == M::Feeder) {
                 const char* consumers[]{"豌豆射手", "寒冰射手", "精英胆小菇", "西瓜投手", "冰瓜", "冰仓坚果修复"};
-                Text(filter < 0 ? "混合配送；各植物只取自己需要的弹药。" : std::string("供给：") + consumers[filter] + "（不会改变植物弹种）", x + 18, 361, 13);
+                Text(filter < 0 ? Workshop::Text("config.plan.mixed") : Workshop::FormatText("config.plan.consumer", consumers[filter]), x + 18, 361, 13);
             } else Text(std::format("库存 {} / {} · 一轮消耗 3 颗", c.Inventory(static_cast<Workshop::Ammo>(filter)), Workshop::CannonBufferPerAmmo), x + 18, 361, 14);
         }
     }
-    if (c.type == M::Cooler) Text(c.processing ? "当前一份完成后再切换；两种原料和成品都会保留。" : "原料和成品各自缓存；先检查配方，再接后面的装填口。", 140, 445, 16, kGreen);
+    if (c.type == M::Cooler) Text(c.processing ? Workshop::Text("config.plan.cooler_busy") : Workshop::Text("config.plan.cooler_idle"), 140, 445, 16, kGreen);
     else if (c.type == M::Feeder) {
-        Text("只负责送货，不生产弹药，也不是豌豆射手。", 140, 445, 17, kGreen);
-        Text("右侧弹仓按钮可单路或批量调整配额。", 140, 477, 14);
+        Text(Workshop::Text("config.plan.feeder_delivery"), 140, 445, 17, kGreen);
+        Text(Workshop::Text("config.plan.quotas"), 140, 477, 14);
     } else {
         Text(std::format("充能 {:.1f} / 12 秒", c.clock), 140, 442, 17, kGreen);
         g->FillRect(140, 471, 430, 10, glm::vec4(91, 102, 75, 255));
         g->FillRect(140, 471, 430 * c.clock / Workshop::CannonChargeSeconds, 10, kGold);
-        Text("手动齐射需要目标；关闭窗口后发射。", 630, 495, 13);
+        Text(Workshop::Text("config.plan.volley"), 630, 495, 13);
     }
 }
 
