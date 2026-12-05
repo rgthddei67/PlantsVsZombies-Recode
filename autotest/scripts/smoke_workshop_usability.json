@@ -110,6 +110,13 @@
       "op": "screenshot",
       "name": "01_toolbar_and_quota.png"
     },
+    { "op": "click", "target": "workshop_control", "control": "reset", "hold_frames": 3 },
+    { "op": "wait_frames", "value": 4 },
+    { "op": "assert_state", "path": "workshop.modalOpen", "equals": true },
+    { "op": "screenshot", "name": "01a_power_buttons_behind_dialog.png" },
+    { "op": "click", "target": "message_box_button", "index": 0, "hold_frames": 3 },
+    { "op": "wait_frames", "value": 4 },
+    { "op": "assert_state", "path": "workshop.modalOpen", "equals": false },
     {
       "op": "click",
       "x": 830,

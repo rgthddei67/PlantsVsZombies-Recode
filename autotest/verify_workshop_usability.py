@@ -23,8 +23,14 @@ def read(name):
 
 
 assert read("status")["status"] == "passed"
-# The quota dialog covers the lower edge of the Guide button, leaving the upper book icon visible.
 _, _, toolbar = read_png(out / "01_toolbar_and_quota.png")
+_, _, reset = read_png(out / "01a_power_buttons_behind_dialog.png")
+for name, left, width in (("station", 580, 100), ("power tool", 688, 102)):
+    # Compare the button skin and label above the crest of the reset dialog.
+    pixels = [(x, y) for y in range(132, 158) for x in range(left, left + width)]
+    assert any(toolbar(x, y)[0] - toolbar(x, y)[2] > 55 for x, y in pixels), f"missing {name} label before dialog"
+    assert all(reset(x, y) == toolbar(x, y) for x, y in pixels), f"opening the dialog changed the {name} button"
+# The quota dialog covers the lower edge of the Guide button, leaving the upper book icon visible.
 _, _, dialog = read_png(out / "01b_large_quota_hit.png")
 book = [(x, y) for y in range(60, 74) for x in range(446, 467) if toolbar(x, y)[0] - toolbar(x, y)[2] > 55]
 assert len(book) >= 40, "expected visible gold book strokes before opening the dialog"
@@ -46,5 +52,5 @@ finished = read("finished")["workshop"]
 assert finished["resourcesReady"] and not finished["saveFailed"]
 assert not finished["configOpen"] and not finished["modalOpen"]
 assert not finished["plantCooldowns"]
-assert len(list(out.glob("*.png"))) == 11
+assert len(list(out.glob("*.png"))) == 12
 print("Workshop usability: card clicks, double-click, mismatch deduplication, combat cooldown and exact restore passed")

@@ -277,11 +277,12 @@ void WorkshopScene::DrawAmmoQuotas(Graphics* g, int row) {
 }
 
 void WorkshopScene::DrawFrontOverlay(Graphics* g) {
-    if (!mFrontView || mLoadFailed || mUIManager.GetTopActiveMessageBox()) return;
+    if (!mFrontView || mLoadFailed) return;
+    if (mTouchActionButton->IsEnabled()) mTouchActionButton->Draw(g);
+    if (mUIManager.GetTopActiveMessageBox()) return;
     const auto mouse = WorkshopPointer();
     const int cell = FrontCellAt(mouse);
     const auto* selected = SelectedFrontPlant();
-    if (mTouchActionButton->IsEnabled()) mTouchActionButton->Draw(g);
     if (mFrontTool == FrontTool::Remove) {
         for (int row = 0; row < Workshop::Rows; ++row) for (int col = 0; col < mBoard->mColumns; ++col) {
             const auto center = mBoard->GetCellCenterPosition(row, col);

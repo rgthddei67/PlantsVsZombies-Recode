@@ -186,6 +186,8 @@ void WorkshopScene::DrawInteraction(Graphics* g) {
     }
     // 供电线先绘制，鼠标说明最后盖上，避免跨格线路压住操作提示。
     DrawPowerNetwork(g);
+    if (mPowerSourceButton) mPowerSourceButton->Draw(g);
+    if (mPowerWireButton) mPowerWireButton->Draw(g);
     if (mTouchActionButton->IsEnabled()) mTouchActionButton->Draw(g);
     if (mUIManager.GetTopActiveMessageBox()) return;
     const auto mouse = WorkshopPointer();

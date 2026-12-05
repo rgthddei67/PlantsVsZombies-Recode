@@ -130,8 +130,6 @@ void WorkshopScene::DrawPowerNetwork(Graphics* g) {
         DrawUtilityIcon(g, "power", p.x - 6, p.y - 6, 12);
     }
     g->PopClipRect();
-    if (mPowerSourceButton) mPowerSourceButton->Draw(g);
-    if (mPowerWireButton) mPowerWireButton->Draw(g);
 }
 
 
