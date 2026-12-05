@@ -73,6 +73,7 @@
     "PLANT_MARIGOLD":        { "cost": -100, "cooldown": 25.0, "offset": [-37.6, -44.0], "scale": 1.0, "simulation": { "baseHealth": 300 } },
     "PLANT_MELONPULT":       { "cost": 325, "cooldown": 10.0,  "offset": [-37.6, -44.0], "scale": 1.0, "simulation": { "baseHealth": 300, "attackDps": 40.0, "attackRowRadius": 1 } },
     "PLANT_WINTERMELON":     { "cost": 200, "cooldown": 50.0,  "offset": [-37.6, -44.0], "scale": 1.0, "simulation": { "baseHealth": 300, "attackDps": 33.33, "attackRowRadius": 1, "slowApplicationsPerSecond": 0.417, "slowDuration": 10.0 } },
+    "PLANT_DEEPWINTERMELON": { "cost": 350, "cooldown": 50.0,  "offset": [-37.6, -44.0], "scale": 1.0, "simulation": { "baseHealth": 300 } },
     "PLANT_GLOOMSHROOM":     { "cost": 150, "cooldown": 50.0, "offset": [-40.0, -44.0], "scale": 1.0, "simulation": { "mineAttackShape": 2, "mineAttackRange": 1, "mineMultiTarget": true, "baseHealth": 300, "attackDps": 40.0, "attackRowRadius": 1 } },
     "PLANT_IMITATER":        { "cost": 0,   "cooldown": 7.5,  "offset": [-37.6, -44.0], "scale": 1.0, "simulation": { "baseHealth": 300, "persistent": false } },
     "PLANT_NORTHSTARFLOWER": { "cost": 125, "cooldown": 30.0, "offset": [-37.6, -44.0], "scale": 1.0, "simulation": { "baseHealth": 300 } },

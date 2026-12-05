@@ -1,6 +1,7 @@
 #include "Squash.h"
 
 #include "Game/Board/Board.h"
+#include "Game/Workshop/Workshop.h"
 #include "../ShadowComponent.h"
 #include "../Zombie/FootballZombie.h"
 #include "../Zombie/Polevaulter.h"
@@ -18,6 +19,7 @@ namespace {
 	constexpr float kFallDuration = 0.1f;             // 原版从最高点砸到地面的时长，单位：秒
 	constexpr float kDamageTimeLeft = 0.04f;          // 原版 falling countdown==4 的伤害触发点，单位：秒
 	constexpr float kLandedDuration = 1.0f;           // 草地落地后压扁造型保留时间，单位：秒
+	constexpr float kReturnDuration = 0.45f;          // 工坊弹簧缩回原格的时间，秒
 	constexpr float kJumpHeight = 120.0f;             // 原版跳到落点上方的高度，单位：像素
 	constexpr float kLandingOffsetY = 8.0f;           // 原版落点相对格子顶点的 +8，换算后仍为中心 +8 像素
 	constexpr float kTargetLeadSeconds = 0.3f;        // 起跳前按原版 30 厘秒预测目标水平位置
@@ -55,6 +57,7 @@ void Squash::SetupPlant()
 		shadow->SetScale(Vector(1.3f, 1.3f));
 	}
 	mTargetX = GetPosition().x;
+	if (mBoard && mBoard->IsWorkshop()) SetSpringFace(true);
 }
 
 void Squash::PlantUpdate()
@@ -91,7 +94,37 @@ void Squash::PlantUpdate()
 		break;
 	case State::LANDED:
 		mStateTimer -= deltaTime;
-		if (mStateTimer <= 0.0f) Die();
+		if (mStateTimer <= 0.0f) {
+			if (mBoard && mBoard->IsWorkshop()) {
+				mState = State::RETURNING;
+				mStateTimer = kReturnDuration;
+				mTargetZombieID = NULL_ZOMBIE_ID;
+				PlayTrack("anim_idle");
+				SetSpringFace(false);
+			} else Die();
+		}
+		break;
+	case State::RETURNING:
+		mStateTimer = std::max(0.0f, mStateTimer - deltaTime);
+		UpdateReturnPosition();
+		if (mStateTimer <= 0.0f) {
+			mState = State::WAITING_FOR_KIT;
+			if (mCollider) mCollider->mEnabled = true;
+		}
+		break;
+	case State::WAITING_FOR_KIT:
+		if (mBoard->ReserveWorkshopAmmo(mRow, mPlantType)) {
+			mState = State::REARMING;
+			mStateTimer = Workshop::SpringSquashRearm;
+		}
+		break;
+	case State::REARMING:
+		mStateTimer = std::max(0.0f, mStateTimer - deltaTime);
+		if (mStateTimer <= 0.0f) {
+			mState = State::IDLE;
+			mDamageApplied = false;
+			SetSpringFace(true);
+		}
 		break;
 	}
 	UpdateShadowOffset();
@@ -99,7 +132,7 @@ void Squash::PlantUpdate()
 
 void Squash::TakeDamage(int damage, DamageSource source)
 {
-	if (mState == State::IDLE) {
+	if (mState == State::IDLE || mState == State::WAITING_FOR_KIT || mState == State::REARMING) {
 		Plant::TakeDamage(damage, source);
 	}
 }
@@ -110,21 +143,19 @@ bool Squash::CanBeEaten() const
 	return Plant::CanBeEaten()
 		&& mState != State::RISING
 		&& mState != State::FALLING
-		&& mState != State::LANDED;
+		&& mState != State::LANDED && mState != State::RETURNING;
 }
 
 bool Squash::OccupiesGridSlot() const
 {
-	return Plant::OccupiesGridSlot()
-		&& mState != State::RISING
-		&& mState != State::FALLING
-		&& mState != State::LANDED;
+	return Plant::OccupiesGridSlot() && ((mBoard && mBoard->IsWorkshop())
+		|| (mState != State::RISING && mState != State::FALLING && mState != State::LANDED));
 }
 
 void Squash::ResolveGargantuarSmash()
 {
 	// C# 的 Plant::Squish 只允许尚未索敌的 Notready 倭瓜进入压扁态。
-	if (mState == State::IDLE) {
+	if (mState == State::IDLE || mState == State::WAITING_FOR_KIT || mState == State::REARMING) {
 		Plant::ResolveGargantuarSmash();
 	}
 }
@@ -233,7 +264,7 @@ void Squash::StartRising()
 	mStateTimer = kRiseDuration;
 	mDamageApplied = false;
 	// C# 以 NotOnGround 让起跳倭瓜退出种植判定；显式 Cell 槽必须在同一状态边沿释放。
-	ReleaseGridSlot();
+	if (!OccupiesGridSlot()) ReleaseGridSlot();
 	if (mCollider) mCollider->mEnabled = false;
 	UpdateRisingPosition();
 }
@@ -348,14 +379,32 @@ void Squash::RestoreStatePosition()
 	case State::LANDED:
 		SetPosition(Vector(mTargetX, GetLandingY()));
 		break;
+	case State::RETURNING:
+		UpdateReturnPosition();
+		break;
 	default:
 		break;
 	}
 	if (mCollider) {
 		mCollider->mEnabled = mState == State::IDLE
-			|| mState == State::LOOKING || mState == State::PRELAUNCH;
+			|| mState == State::LOOKING || mState == State::PRELAUNCH
+			|| mState == State::WAITING_FOR_KIT || mState == State::REARMING;
 	}
+	if (mBoard && mBoard->IsWorkshop()) SetSpringFace(mState < State::RETURNING);
 	UpdateShadowOffset();
+}
+
+void Squash::UpdateReturnPosition()
+{
+	const auto home = mBoard->GetCellCenterPosition(mRow, mColumn);
+	const Vector start(mTargetX, GetLandingY());
+	const float t = std::clamp(1.0f - mStateTimer / kReturnDuration, 0.0f, 1.0f);
+	SetPosition(start + (home - start) * t - Vector(0, 2.0f * kJumpHeight * t * (1.0f - t)));
+}
+
+void Squash::SetSpringFace(bool ready)
+{
+	if (mAnimator) mAnimator->SetTrackColor("anim_face", ready ? SDL_Color{215, 255, 230, 255} : SDL_Color{135, 155, 165, 255});
 }
 
 void Squash::UpdateRisingPosition()
@@ -410,7 +459,8 @@ void Squash::SaveExtraData(nlohmann::json& j) const
 void Squash::LoadExtraData(const nlohmann::json& j)
 {
 	const int state = j.value("state", static_cast<int>(State::IDLE));
-	mState = state >= static_cast<int>(State::IDLE) && state <= static_cast<int>(State::LANDED)
+	const State last = mBoard && mBoard->IsWorkshop() ? State::REARMING : State::LANDED;
+	mState = state >= static_cast<int>(State::IDLE) && state <= static_cast<int>(last)
 		? static_cast<State>(state) : State::IDLE;
 	mStateTimer = std::max(0.0f, j.value("stateTimer", 0.0f));
 	mTargetZombieID = j.value("targetZombieID", NULL_ZOMBIE_ID);
@@ -428,6 +478,9 @@ const char* Squash::GetSquashStateName() const
 	case State::RISING: return "RISING";
 	case State::FALLING: return "FALLING";
 	case State::LANDED: return "LANDED";
+	case State::RETURNING: return "RETURNING";
+	case State::WAITING_FOR_KIT: return "WAITING_FOR_KIT";
+	case State::REARMING: return "REARMING";
 	}
 	return "UNKNOWN";
 }

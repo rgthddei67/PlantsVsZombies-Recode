@@ -16,7 +16,7 @@ public:
 	void TakeDamage(int damage, DamageSource source) override;
 	/** 起跳离地、下砸及落地残留阶段不再成为啃食目标，对齐 C# NotOnGround。 */
 	bool CanBeEaten() const override;
-	/** C# 从 SquashRising 起退出原始格位，允许玩家立即在原格补种。 */
+	/** 经典倭瓜从起跳起释放格位；工坊弹簧倭瓜保留原格以便回落。 */
 	bool OccupiesGridSlot() const override;
 	/** 索敌后的倭瓜保留完整攻击动画并忽略巨人锤击；待机态仍可被压扁。 */
 	void ResolveGargantuarSmash() override;
@@ -28,6 +28,7 @@ public:
 	const char* GetSquashStateName() const;
 	int GetTargetZombieID() const { return mTargetZombieID; }
 	bool HasAppliedDamage() const { return mDamageApplied; }
+	float GetRearmSeconds() const { return mStateTimer; }
 
 protected:
 	/** 设置原版待机速度区间和落地阴影基准。 */
@@ -41,6 +42,7 @@ private:
 		RISING,
 		FALLING,
 		LANDED,
+		RETURNING, WAITING_FOR_KIT, REARMING,
 	};
 
 	State mState = State::IDLE;
@@ -73,6 +75,9 @@ private:
 	void UpdateRisingPosition();
 	/** 将最高点线性插值到实际落点。 */
 	void UpdateFallingPosition();
+	/** 弹簧回跳沿落点到原格插值；存档恢复共用同一条弧线。 */
+	void UpdateReturnPosition();
+	void SetSpringFace(bool ready);
 	/** 让阴影固定在原种植格地面，植物本体独立跳跃。 */
 	void UpdateShadowOffset();
 	/** 返回目标所在列的地面落点 Y。 */

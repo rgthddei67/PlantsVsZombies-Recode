@@ -1750,6 +1750,7 @@ bool Board::CanForecastCobUpgradeAt(int row,int col,bool kernelCardSelected)
 
 bool Board::CanPlantAtImpl(PlantType type, int row, int col, int vacatedPlantID)
 {
+	if (type == PlantType::PLANT_DEEPWINTERMELON && !IsWorkshop()) return false;
 	// 工具卡使用来源/目的两段事务，不可作为普通植物落种。
 	if (type == PlantType::PLANT_CARRYVINE || GameDataManager::GetInstance().IsSkillCard(type)) return false;
 	if (!MiniGame::AllowsPlant(mLevel, type)) return false;

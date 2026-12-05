@@ -61,7 +61,10 @@ inline constexpr float RepairKitEnergy = 10; // 每份维修包加工消耗的�
 inline constexpr std::array<float, 3> RepairKitPeriods{4, 3.2f, 2.5f}; // 维修机各级生产周期，游戏秒/包
 inline constexpr int MainPowerSource = -2; // 固定总站身份，不占工厂格；-1 表示未接电
 inline constexpr int StarterPowerBox = 2 * MaxColumns; // 开局配电箱格位，位于两台集光器下方
-inline constexpr int SaveVersion = 13; // v13 按事故格保存震停余时，拆除机组后仍可恢复
+inline constexpr int SaveVersion = 14; // v14 扩展委托蓝图库存并迁移旧版无奖励编号
+inline constexpr float SpringSquashRearm = 20.0f; // 弹簧倭瓜领到维修包后重新上弦所需的袭击秒数
+inline constexpr int DeepMelonCycle = 4; // 每株深寒冰瓜实际投出几发触发一次强化
+inline constexpr float DeepMelonFreeze = 1.5f; // 强化冰瓜命中可冻结目标的定身秒数
 inline constexpr double BaseStorage = 1.0, BatteryStorage = 1.5; // 总站和每组接入电池的容量，kWh
 inline constexpr float FactoryStep = 1.0f / 60; // 工厂模拟子步上限，亦用于单步供电预估，单位：游戏秒
 inline constexpr int ReactorStartCost = 180; // 单台核电每波开机费用，阳光

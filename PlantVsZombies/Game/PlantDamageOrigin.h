@@ -23,6 +23,7 @@ struct PlantDamageOrigin {
 	static constexpr PlantDamageOrigin FromPlant(PlantType type)
 	{
 		PlantType baseType = GetUpgradeBasePlantType(type);
+		if (type == PlantType::PLANT_DEEPWINTERMELON) baseType = PlantType::PLANT_MELONPULT;
 		// 尚未实装的经典紫卡枚举也先固定语义关系；不能写入 PlantUpgradeRules，
 		// 否则会意外开放它们的覆盖种植资格。
 		if (baseType == PlantType::NUM_PLANT_TYPES) {

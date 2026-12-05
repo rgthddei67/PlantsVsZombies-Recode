@@ -595,6 +595,8 @@ public:
 	// 返回 true=进入冻结；豁免（魅惑/濒死/预览/CanBeFrozen 覆写/当前冻结免疫）返回 false；
 	// 当前冻结免疫仍保留固定伤害和未被单独免疫的减速尾巴。
 	bool StartFrozen(PlantDamageOrigin plantOrigin = {});
+	/** 施加独立的定时冻结，遵循冻结免疫并保留更长的既有冻结时间。 */
+	void ApplyTimedFreeze(float seconds);
 	// 行为守卫放虚函数（skill 教训：勿放 lambda）。Chilled=减速+冻结的总闸（魅惑免疫在基类）；
 	// Frozen=仅豁免定身、减速尾巴照上（如撑杆跳跃中，原版 CanBeFrozen 语义）。
 	virtual bool CanBeChilled() const;

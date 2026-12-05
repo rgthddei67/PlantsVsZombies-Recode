@@ -1051,18 +1051,6 @@ bool World::Load(const nlohmann::json& document, std::string& error) {
                 auto& state = upgraded[key];
                 for (auto& cell : state.at("cells")) cell["upperSetting"] = 40;
                 state["rewardedZombies"] = nlohmann::json::array();
-                // v7 的任务刚按新格式生成；v8/v9 的 Count=3 必须先迁移，不能误认成强磁菇奖励。
-                if (document["schemaVersion"] >= 8) {
-                    auto& tasks = state.at("commissions");
-                    for (const char* inventory : {"blueprints", "freeUses"}) {
-                        auto& values = tasks.at(inventory);
-                        Require(values.is_array() && values.size() == 3, "旧蓝图库存长度错误");
-                        for (int b = 3; b < BlueprintCount; ++b)
-                            values.push_back(std::string_view(inventory) == "blueprints" ? nlohmann::json(false) : nlohmann::json(0));
-                    }
-                    for (const char* group : {"offers", "active"}) for (auto& task : tasks.at(group))
-                        if (ReadInt(task, "blueprint", 0, 3) == 3) task["blueprint"] = BlueprintCount;
-                }
             }
         }
         if (document["schemaVersion"] <= 10) {
@@ -1098,6 +1086,22 @@ bool World::Load(const nlohmann::json& document, std::string& error) {
                     cell["reactorShockLeft"] = reactor.at("shockLeft");
                     reactor.erase("shockLeft");
                 }
+        }
+        // v7 的委托已按当前格式生成。之后各版以各自的蓝图数代表“无奖励”，新 ID 不能接管旧承诺。
+        const int version = document.at("schemaVersion").get<int>();
+        if (version >= 8 && version <= 13) {
+            const int oldCount = version <= 9 ? 3 : 6;
+            for (const char* key : {"state", "checkpoint"}) if (upgraded[key].is_object()) {
+                auto& tasks = upgraded[key].at("commissions");
+                for (const char* inventory : {"blueprints", "freeUses"}) {
+                    auto& values = tasks.at(inventory);
+                    Require(values.is_array() && values.size() == static_cast<size_t>(oldCount), "旧蓝图库存长度错误");
+                    for (int b = oldCount; b < BlueprintCount; ++b)
+                        values.push_back(std::string_view(inventory) == "blueprints" ? nlohmann::json(false) : nlohmann::json(0));
+                }
+                for (const char* group : {"offers", "active"}) for (auto& task : tasks.at(group))
+                    if (ReadInt(task, "blueprint", 0, oldCount) == oldCount) task["blueprint"] = BlueprintCount;
+            }
         }
         World candidate; candidate.ReadState(upgraded.at("state"));
         candidate.mCheckpoint = upgraded.at("checkpoint");

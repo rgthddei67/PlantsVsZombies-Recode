@@ -608,6 +608,10 @@ void GameDataManager::InitializeHardcodedData() {
 		AnimationType::ANIM_MELONPULT,
 		ResourceKeys::Reanimations::REANIM_MELONPULT, &MakePlant<MelonPult>);
 
+	// 两种冰瓜共用素材；经典冰瓜最后注册，保留按旧卡图或动画名反查的身份。
+	RegisterPlant(PlantType::PLANT_DEEPWINTERMELON, "PLANT_DEEPWINTERMELON",
+		ResourceKeys::Textures::IMAGE_WINTERMELON, AnimationType::ANIM_WINTERMELON,
+		ResourceKeys::Reanimations::REANIM_WINTERMELON, &MakePlant<WinterMelon>);
 	RegisterPlant(PlantType::PLANT_WINTERMELON, "PLANT_WINTERMELON",
 		ResourceKeys::Textures::IMAGE_WINTERMELON,
 		AnimationType::ANIM_WINTERMELON,

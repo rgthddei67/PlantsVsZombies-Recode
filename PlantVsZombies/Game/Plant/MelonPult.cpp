@@ -36,6 +36,7 @@ void MelonPult::SetupPlant()
 	if (!mAnimator) return;
 
 	mAnimator->PlayTrack("anim_idle");
+	RefreshDeepMelonColor();
 	mAnimator->SetSpeed(GameRandom::Range(
 		kIdleFramesPerSecondMin / kReanimFramesPerSecond,
 		kIdleFramesPerSecondMax / kReanimFramesPerSecond));
@@ -141,6 +142,11 @@ void MelonPult::FireMelon()
 	Bullet* melon = mBoard->CreatePlantBullet(
 		bulletType, mRow, launchPosition, mPlantType);
 	if (!melon) return;
+	if (mPlantType == PlantType::PLANT_DEEPWINTERMELON) {
+		mDeepMelonCharge = (mDeepMelonCharge + 1) % Workshop::DeepMelonCycle;
+		melon->SetDeepFreezeShot(mDeepMelonCharge == 0);
+		RefreshDeepMelonColor();
+	}
     mBoard->RecordWorkshopPlantShot(mPlantType);
 	const bool polarGuided = mBoard->IsPolarWindDangerous()
 		&& mBoard->PreparePolarLobbedNavigation(this);
@@ -153,9 +159,19 @@ BulletType MelonPult::GetMelonBulletType() const
 	return BulletType::BULLET_MELON;
 }
 
+/** 篮架颜色区分改造株；下一发已蓄满时单独提亮篮中的冰瓜。 */
+void MelonPult::RefreshDeepMelonColor()
+{
+	if (mPlantType != PlantType::PLANT_DEEPWINTERMELON || !mAnimator) return;
+	mAnimator->SetTrackColor("Cabbagepult_basket", SDL_Color{135, 195, 255, 255});
+	mAnimator->SetTrackColor("Melonpult_mellon", mDeepMelonCharge == Workshop::DeepMelonCycle - 1
+		? SDL_Color{255, 255, 255, 255} : SDL_Color{150, 210, 255, 255});
+}
+
 void MelonPult::SaveExtraData(nlohmann::json& j) const
 {
 	j["shootTimer"] = mShootTimer;
+	if (mPlantType == PlantType::PLANT_DEEPWINTERMELON) j["deepMelonCharge"] = mDeepMelonCharge;
     if (mBoard && mBoard->IsWorkshop()) j["workshopUpgradeLevel"] = mWorkshopUpgradeLevel;
 	j["shootInterval"] = mShootInterval;
 }
@@ -163,6 +179,13 @@ void MelonPult::SaveExtraData(nlohmann::json& j) const
 void MelonPult::LoadExtraData(const nlohmann::json& j)
 {
     mWorkshopUpgradeLevel = 1;
+    if (mPlantType == PlantType::PLANT_DEEPWINTERMELON) {
+        const auto& charge = j.at("deepMelonCharge");
+        if (!charge.is_number_integer() || charge < 0 || charge >= Workshop::DeepMelonCycle)
+            throw std::runtime_error("深寒冰瓜蓄积无效");
+        mDeepMelonCharge = charge.get<int>();
+        RefreshDeepMelonColor();
+    }
     if (mBoard && mBoard->IsWorkshop() && j.contains("workshopUpgradeLevel")) {
         const auto& level = j.at("workshopUpgradeLevel");
         if (!level.is_number_integer() || level < 1 || level > Workshop::MaxUpgradeLevel)

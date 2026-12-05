@@ -18,6 +18,8 @@ constexpr PlantType GetUpgradeBasePlantType(PlantType type)
 		return PlantType::PLANT_FUMESHROOM;
 	case PlantType::PLANT_WINTERMELON:
 		return PlantType::PLANT_MELONPULT;
+	case PlantType::PLANT_DEEPWINTERMELON:
+		return PlantType::PLANT_WINTERMELON;
 	case PlantType::PLANT_COBCANNON:
 		return PlantType::PLANT_KERNELPULT;
 	case PlantType::PLANT_GOLD_MAGNET:
@@ -43,6 +45,7 @@ constexpr PlantUpgradeLayer GetUpgradePlantLayer(PlantType type)
 	case PlantType::PLANT_GLOOMSHROOM:
 	case PlantType::PLANT_WINTERMELON:
 	case PlantType::PLANT_COBCANNON:
+	case PlantType::PLANT_DEEPWINTERMELON:
 	case PlantType::PLANT_GOLD_MAGNET:
 	case PlantType::PLANT_GATLINGPEA:
 	case PlantType::PLANT_AURORATORCHWOOD:

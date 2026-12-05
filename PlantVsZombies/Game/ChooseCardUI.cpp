@@ -380,7 +380,8 @@ void ChooseCardUI::AddAllCard() {
 	}
 	if (mGameScene && MiniGame::IsBrawl(mGameScene->GetBoard()->mLevel)) {
 		// 全兵种挑战从小游戏入口即可试玩；只临时提供已注册的植物卡，不改玩家解锁记录。
-		for (PlantType type : GameDataManager::GetInstance().GetAllPlantTypes()) AddCard(type);
+		for (PlantType type : GameDataManager::GetInstance().GetAllPlantTypes())
+			if (type != PlantType::PLANT_DEEPWINTERMELON) AddCard(type);
 		RefreshRestoreButtonState();
 		RefreshPageButtonState();
 		SyncCardPageVisibility();

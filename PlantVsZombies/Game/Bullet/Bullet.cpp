@@ -352,6 +352,7 @@ void Bullet::Reset(Board* board, int row,
 	mHitTorchwoodColumn = -1;
 	mHitAuroraTorchwoodColumn = -1;
 	mWorkshopHeavyShot = mWorkshopFlamedShot = false;
+	mDeepFreezeShot = false;
 	mWorkshopHitZombieIDs.clear();
 	if (mSpikeState) mSpikeState->count = 0;
 	mAuroraState.reset();
@@ -603,7 +604,7 @@ void Bullet::Draw(Graphics* g)
             mRotationDegrees=mVelocityX>0 ? 180.0f : 0.0f;
         }
 		g->DrawTexture(mTexture, position.x, position.y,
-			drawWidth, drawHeight, mRotationDegrees);
+			drawWidth, drawHeight, mRotationDegrees, mDeepFreezeShot ? glm::vec4(130, 215, 255, 255) : glm::vec4(255));
 	}
 }
 
@@ -980,16 +981,18 @@ void Bullet::HitMelonZombie(Zombie* zombie)
 		directDamage, DamageSource::PLANT, mVelocityX,
 		/*penetrateShield=*/true, /*discardShieldOverflow=*/false,
 		/*requestsShieldBypass=*/false, mPlantDamageOrigin);
-	if (isWinterMelon && zombie->IsActive() && !zombie->IsDying()
-		&& zombie->CanBeChilled()) {
-		const bool wasSlowed = zombie->GetCooldownTimer() > 0.0f;
+	auto applyCold = [&](Zombie* target) {
+		if (!isWinterMelon || !target->IsActive() || target->IsDying() || !target->CanBeChilled()) return;
+		const bool wasSlowed = target->GetCooldownTimer() > 0.0f;
 		// Winter Melon 的 splash 已把伤害穿透到后层，因此这里显式绕过仍存在的二类盾门禁。
-		zombie->SetCooldown(kWinterMelonSlowSeconds, /*bypassShield=*/true);
-		if (!wasSlowed && zombie->GetCooldownTimer() > 0.0f) {
+		target->SetCooldown(kWinterMelonSlowSeconds, /*bypassShield=*/true);
+		if (mDeepFreezeShot) target->ApplyTimedFreeze(Workshop::DeepMelonFreeze);
+		if (!wasSlowed && target->GetCooldownTimer() > 0.0f) {
 			AudioSystem::PlaySound(
 				ResourceKeys::Sounds::SOUND_COOLDOWNZOMBIE, 0.22f);
 		}
-	}
+	};
+	applyCold(zombie);
 
 	const int nominalSecondaryDamage = std::max(1, directDamage / kSplashDamageDivisor);
 	const int secondaryDamage = secondaryIDs.empty()
@@ -1004,15 +1007,7 @@ void Bullet::HitMelonZombie(Zombie* zombie)
 			secondaryDamage, DamageSource::PLANT, mVelocityX,
 			/*penetrateShield=*/true, /*discardShieldOverflow=*/false,
 			/*requestsShieldBypass=*/false, mPlantDamageOrigin);
-		if (isWinterMelon && candidate->IsActive() && !candidate->IsDying()
-			&& candidate->CanBeChilled()) {
-			const bool wasSlowed = candidate->GetCooldownTimer() > 0.0f;
-			candidate->SetCooldown(kWinterMelonSlowSeconds, /*bypassShield=*/true);
-			if (!wasSlowed && candidate->GetCooldownTimer() > 0.0f) {
-				AudioSystem::PlaySound(
-					ResourceKeys::Sounds::SOUND_COOLDOWNZOMBIE, 0.22f);
-			}
-		}
+		applyCold(candidate);
 	}
 
 	if (auto* particles = GetParticleSystem()) {

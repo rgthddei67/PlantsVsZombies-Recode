@@ -39,6 +39,18 @@ void TestWorkshopCommissions() {
         Check(!oldWorld->Load(old, error) && oldWorld->Save() == before, "invalid old blueprint identity is rejected atomically");
     }
     Commissions tasks; tasks.Reset(42, 15);
+    for (const auto blueprint : {Blueprint::SpringSquash, Blueprint::DeepWinterMelon}) {
+        const int threshold = BlueprintUnlockWaves[static_cast<int>(blueprint)];
+        bool offered = false;
+        for (unsigned seed = 1; seed <= 300; ++seed) {
+            tasks.Reset(seed, threshold - 1);
+            for (const auto& task : tasks.Offers()) Check(task.blueprint != blueprint, "locked blueprint in early offers");
+            tasks.Reset(seed, threshold);
+            for (const auto& task : tasks.Offers()) offered |= task.blueprint == blueprint;
+        }
+        Check(offered, "new frontline blueprint enters the eligible commission pool");
+    }
+    tasks.Reset(42, 15);
     tasks.Record(CommissionGoal::Produce, 100000);
     Check(tasks.Accept(0) && tasks.Accept(2) && !tasks.Accept(1), "two simultaneous tasks, no pre-credit");
     Check(tasks.Active()[0].progress == 0, "activities before acceptance never count");

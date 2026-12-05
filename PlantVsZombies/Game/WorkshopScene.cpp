@@ -14,6 +14,7 @@
 #include "Plant/EliteScaredyShroom.h"
 #include "Plant/IceStorageNut.h"
 #include "Plant/MelonPult.h"
+#include "Plant/Squash.h"
 #include "Zombie/Zombie.h"
 #include "Bullet/Bullet.h"
 #include "../Reanimation/Animator.h"
@@ -1024,6 +1025,13 @@ void WorkshopScene::UpdateTooltip() {
             lines.push_back(Workshop::Text("tooltip.heavy_gatling"));
         else if (definition && definition->type == PlantType::PLANT_MENDINGCOTTON)
             lines.push_back(Workshop::Text("tooltip.emergency_cotton"));
+        else if (const auto* squash = dynamic_cast<const Squash*>(hoveredShooter)) {
+            const std::string_view state = squash->GetSquashStateName();
+            if (state == "WAITING_FOR_KIT") lines.push_back(Workshop::Text("tooltip.spring_squash.wait"));
+            else if (state == "REARMING") lines.push_back(Workshop::FormatText("tooltip.spring_squash.rearm", squash->GetRearmSeconds()));
+        }
+        else if (definition && definition->type == PlantType::PLANT_DEEPWINTERMELON)
+            lines.push_back(Workshop::FormatText("tooltip.deep_wintermelon", static_cast<const MelonPult*>(hoveredShooter)->GetDeepMelonCharge() + 1, Workshop::DeepMelonCycle));
         else if (definition && definition->ammo != Workshop::Ammo::Count)
             lines.push_back(Workshop::FormatText("tooltip.ammo_cost", Workshop::AmmoName(static_cast<int>(definition->ammo))));
         if (definition && definition->upgrades) {
@@ -1572,6 +1580,9 @@ nlohmann::json WorkshopScene::Inspect() const {
                 nlohmann::json extra; p->SaveExtraData(extra);
                 plant["reservedShots"] = extra.value("workshopReservedShots", 0);
             }
+            if (const auto* squash = dynamic_cast<const Squash*>(p)) plant["springState"] = squash->GetSquashStateName();
+            if (p->mPlantType == PlantType::PLANT_DEEPWINTERMELON)
+                plant["deepMelonCharge"] = static_cast<const MelonPult*>(p)->GetDeepMelonCharge();
             if (p->mPlantType == PlantType::PLANT_THREEPEATER || p->mPlantType == PlantType::PLANT_MAGNETSHROOM || p->mPlantType == PlantType::PLANT_MENDINGCOTTON) {
                 nlohmann::json extra; p->SaveExtraData(extra); plant["extra"] = std::move(extra);
             }
@@ -1588,6 +1599,7 @@ nlohmann::json WorkshopScene::Inspect() const {
             const auto animator = z->GetAnimatorInternal();
             nlohmann::json zombie{{"id", id}, {"type", static_cast<int>(z->mZombieType)}, {"row", z->mRow}, {"hp", z->mBodyHealth}, {"maxHp", z->mBodyMaxHealth}, {"helmetHp", z->mHelmHealth}, {"helmetMaxHp", z->mHelmMaxHealth}, {"shieldHp", z->mShieldHealth}, {"shieldMaxHp", z->mShieldMaxHealth}, {"moveSpeed", z->GetCurrentHorizontalMoveSpeed()}, {"chilled", z->GetCooldownTimer() > 0}, {"eating", z->IsEating()}, {"dying", z->IsDying()}, {"shadow", z->GetShadow() != nullptr},
                 {"track", animator ? animator->GetCurrentTrackName() : ""}, {"tongue", animator && animator->GetTrackVisible("anim_tongue")}};
+            zombie["frozenSeconds"] = z->GetFrozenTimer();
             j["nativeZombies"].push_back(zombie);
             j["nativeZombiesByID"][std::to_string(id)] = std::move(zombie);
         }
@@ -1596,7 +1608,7 @@ nlohmann::json WorkshopScene::Inspect() const {
     j["nativeBullets"] = nlohmann::json::array();
     for (int id : mBoard->mEntityRegistry.GetAllBulletIDs()) if (const auto* bullet = mBoard->mEntityRegistry.GetBullet(id); bullet && bullet->IsActive())
         j["nativeBullets"].push_back({{"id", id}, {"row", bullet->mRow}, {"damage", bullet->GetBulletDamage()},
-            {"heavy", bullet->IsWorkshopHeavyShot()}, {"flamed", bullet->IsWorkshopFlamedShot()}, {"hitIDs", bullet->GetWorkshopHitZombieIDs()}});
+            {"heavy", bullet->IsWorkshopHeavyShot()}, {"flamed", bullet->IsWorkshopFlamedShot()}, {"deepFreeze", bullet->IsDeepFreezeShot()}, {"hitIDs", bullet->GetWorkshopHitZombieIDs()}});
     j["saveFailed"] = mSaveFailed;
     j["tooltipVisible"] = !mTooltipLines.empty();
     j["tooltipLines"] = mTooltipLines;

@@ -233,6 +233,11 @@
 [PLANT_WINTERMELON_DESCRIPTION]
 冰瓜会砸伤目标并溅射上下相邻行，使被冰屑命中的僵尸集体减速。“冷静一点，”冰瓜说，“尤其是在我从天而降的时候。”
 
+[PLANT_DEEPWINTERMELON]
+深寒冰瓜
+[PLANT_DEEPWINTERMELON_DESCRIPTION]
+戴夫工坊的冰瓜改造。每投出三发普通冰瓜，下一发就会冻结落点附近的僵尸。
+
 [PLANT_IMITATER]
 模仿者
 [PLANT_IMITATER_DESCRIPTION]
@@ -1000,6 +1005,42 @@ B 口触发后清除开启状态
 [WORKSHOP.plant.tallnut.role]
 不耗弹药 · 高耐久前排阻挡
 
+[WORKSHOP.plant.umbrella.role]
+弹开落向自身及周围八格的篮球
+
+[WORKSHOP.plant.spring_squash.role]
+首跳已上弦 · 用维修包再跳
+[WORKSHOP.plant.deep_wintermelon.role]
+冰瓜原位改造 · 周期性范围冻结
+
+[WORKSHOP.guide.spring_squash.step1]
+1. 领到委托蓝图后，把倭瓜种在僵尸会走近的格子。第一次砸击已就绪。
+[WORKSHOP.guide.spring_squash.step2]
+2. 倭瓜砸完会跳回原格。把维修包经装填口送到它所在的路线。
+[WORKSHOP.guide.spring_squash.step3]
+3. 回到原格后自动领取一个维修包，经过 {:g} 秒袭击时间再次上弦。
+[WORKSHOP.guide.spring_squash.tip]
+等包和上弦时倭瓜都会挨咬。让坚果在前面挡一挡，给它争取第二跳。
+[WORKSHOP.guide.spring_squash.example]
+把维修包送到倭瓜所在的路线
+[WORKSHOP.tooltip.spring_squash.wait]
+等待本路弹仓送来 1 个维修包
+[WORKSHOP.tooltip.spring_squash.rearm]
+维修包已领 · 上弦还需 {:.1f} 秒
+
+[WORKSHOP.guide.deep_wintermelon.step1]
+1. 领到蓝图后，在植物图册选深寒冰瓜，再点场上的冰瓜改造。
+[WORKSHOP.guide.deep_wintermelon.step2]
+2. 保留原株的血量和射速等级。装填口继续向本路配送冰瓜弹，每投消耗一颗。
+[WORKSHOP.guide.deep_wintermelon.step3]
+3. 每第 {} 发都是强化弹。命中时，可冻结的直击和溅射目标会停住 {:g} 秒。
+[WORKSHOP.guide.deep_wintermelon.tip]
+每株独立蓄积；断供、收波和读档都会保留已投出的发数。
+[WORKSHOP.guide.deep_wintermelon.example]
+普通瓜经冷凝机加工成冰瓜弹，再送到改造株所在路线
+[WORKSHOP.tooltip.deep_wintermelon]
+下一发为本轮第 {} / {} 发 · 末发冻结
+
 [WORKSHOP.plant.wallnut.role]
 不耗弹药 · 基础前排阻挡
 
@@ -1528,6 +1569,17 @@ A 口未接线时不会触发；准备期与暂停时会冻结计时，读档会
 
 [WORKSHOP.guide.tallnut.tip]
 高耐久能稳稳挡住前排，但仍须给后排留足输出位，防御无法替代火力。
+
+[WORKSHOP.guide.umbrella.step1]
+1. 在后排挑一株想保护的射手或投手，在它旁边留一个空格。
+[WORKSHOP.guide.umbrella.step2]
+2. 把伞种进空格。篮球落向伞所在格或周围八格时，伞会自动弹开篮球。
+[WORKSHOP.guide.umbrella.step3]
+3. 对角相邻的植物也在伞下。一把伞能同时照顾相邻三路的后排。
+[WORKSHOP.guide.umbrella.tip]
+保护伞无需供弹；隔开两行或两列的植物已超出保护范围。
+[WORKSHOP.guide.umbrella.example]
+把伞种在两株输出植物的对角空格，两边都能得到保护。
 
 [WORKSHOP.guide.timer.purpose]
 按固定周期交替开启与关闭，让机器有节奏地间歇运行。

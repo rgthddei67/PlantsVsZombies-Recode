@@ -78,6 +78,7 @@ std::string Board::WorkshopPlantPlacementReason(PlantType type, int row, int col
         return std::format("{}补种冷却：还需 {:.1f} 秒", info->name, seconds);
     if (mWorkshop->Energy() < Workshop::PlantCost(*mWorkshop, *info)) return "阳光不足";
     if (!CanPlantAt(type, row, column)) return type == PlantType::PLANT_WINTERMELON ? "请选一株可升级的西瓜投手"
+        : type == PlantType::PLANT_DEEPWINTERMELON ? "请选一株冰瓜原位改造"
         : type == PlantType::PLANT_GATLINGPEA ? "请选一株普通豌豆射手原位改造" : "此格已有植物或暂时不能种植";
     return {};
 }
@@ -86,7 +87,7 @@ bool Board::PlaceWorkshopPlant(PlantType type, int row, int column) {
     if (!WorkshopPlantPlacementReason(type, row, column).empty()) return false;
     const auto& info = *Workshop::FindPlant(type);
     int inheritedLevel = 1; float healthRatio = 1;
-    if (type == PlantType::PLANT_WINTERMELON || type == PlantType::PLANT_GATLINGPEA) {
+    if (IsUpgradePlantType(type)) {
         const auto* base = GetNormalPlantAt(row, column);
         inheritedLevel = base->GetWorkshopUpgradeLevel();
         healthRatio = static_cast<float>(base->mPlantHealth) / std::max(1, base->mPlantMaxHealth);
@@ -100,7 +101,7 @@ bool Board::PlaceWorkshopPlant(PlantType type, int row, int column) {
         static_cast<GatlingPea*>(plant)->InheritWorkshopLevel(inheritedLevel);
         plant->mPlantHealth = std::max(1, static_cast<int>(plant->mPlantMaxHealth * healthRatio));
     }
-    if (type == PlantType::PLANT_WINTERMELON) {
+    if (type == PlantType::PLANT_WINTERMELON || type == PlantType::PLANT_DEEPWINTERMELON) {
         auto* melon = static_cast<MelonPult*>(plant);
         melon->InheritWorkshopLevel(inheritedLevel);
         melon->mPlantHealth = std::max(1, static_cast<int>(melon->mPlantMaxHealth * healthRatio));

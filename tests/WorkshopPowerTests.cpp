@@ -14,6 +14,18 @@ void Load(World& world, const nlohmann::json& save, const std::source_location a
     std::string error;
     if (!world.Load(save, error)) { std::cerr << "line " << at.line() << ": " << error << '\n'; Check(false, "load fixture"); }
 }
+/** 将当前夹具中的委托写回 v10～13 真实使用的六格库存及无奖励编号。 */
+void UseLegacyBlueprintLayout(nlohmann::json& document) {
+    for (const char* key : {"state", "checkpoint"}) if (document[key].is_object()) {
+        auto& tasks = document[key].at("commissions");
+        for (const char* inventory : {"blueprints", "freeUses"}) {
+            auto& values = tasks.at(inventory);
+            values.erase(values.begin() + 6, values.end());
+        }
+        for (const char* group : {"offers", "active"}) for (auto& task : tasks.at(group))
+            if (task["blueprint"] == BlueprintCount) task["blueprint"] = 6;
+    }
+}
 std::unique_ptr<World> Fixture(int completed = 8, int grid = 1) {
     auto w = std::make_unique<World>(); auto save = w->Save();
     save["state"]["completedWaves"] = completed; save["state"]["gridLevel"] = grid; save["state"]["energy"] = 10000;
@@ -75,6 +87,7 @@ void CheckReactorHandoff() {
     Load(*w,stable); w->Tick(22);
     Check(w->ReactorAt(5).faultBudget==10 && w->ReactorAt(5).temperature!=42, "normal mode drifts without overload faults");
     auto legacy = stable; legacy["schemaVersion"]=11;
+    UseLegacyBlueprintLayout(legacy);
     for (const auto* name : {"state","checkpoint"}) {
         legacy[name].erase("reactorKits"); legacy[name].erase("reactorRandom");
         legacy[name]["cells"][5].erase("reactor");
@@ -101,6 +114,7 @@ void CheckReactorRecovery() {
     accident["state"]["remainingSpawns"] = 0;
     auto legacy = accident;
     legacy["schemaVersion"] = 12;
+    UseLegacyBlueprintLayout(legacy);
     for (const char* key : {"state", "checkpoint"}) {
         auto& origin = legacy[key]["cells"][reactor];
         origin["reactor"]["shockLeft"] = origin.value("reactorShockLeft", 0.f);
@@ -301,6 +315,7 @@ void TestWorkshopPower() {
     // 旧档的主状态与检查点成对迁移。重试不重新收费，旧袭击结算后正式消耗储电。
     auto old = Fixture(17, 4); old->StartAssault();
     auto v10 = old->Save(); v10["schemaVersion"] = 10;
+    UseLegacyBlueprintLayout(v10);
     for (const char* key : {"state", "checkpoint"}) for (const char* field : {"storedKwh","usedKwh","generatedKwh","spilledKwh","tailRemaining"}) v10[key].erase(field);
     Load(*old, v10); Check(old->LegacyAssault() && old->StoredElectricity() == 5.5, "paid grid levels migrate to storage");
     const auto migrated = old->Save(); Load(*old, migrated);

@@ -1688,6 +1688,14 @@ bool Zombie::StartFrozen(PlantDamageOrigin plantOrigin)
 	return true;
 }
 
+void Zombie::ApplyTimedFreeze(float seconds)
+{
+	if (seconds <= mFrozenTimer || !CanBeChilled() || !CanBeFrozen() || IsControlImmune(ZombieControlEffect::FROZEN)) return;
+	mFrozenTimer = seconds;
+	UpdateAnimSpeed();
+	UpdateStatusOverlay();
+}
+
 void Zombie::ClearFrozen()
 {
 	mFrozenTimer = 0.0f;

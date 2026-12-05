@@ -101,6 +101,7 @@ protected:
 	int mHitTorchwoodColumn = -1; // 最近处理过本子弹的火炬树桩列，防止同列反复转换
 	int mHitAuroraTorchwoodColumn = -1; // 最近处理过本子弹的极光树桩列
 	bool mWorkshopHeavyShot = false, mWorkshopFlamedShot = false;
+	bool mDeepFreezeShot = false; // 强化效果随已发射的冰瓜保存，独立于母株生命周期
 	std::vector<int> mWorkshopHitZombieIDs; // 已消费的重装穿透目标；与对象池重置和存档一起维护
 	std::unique_ptr<SpikeState> mSpikeState; // 仅尖刺首次接触目标时分配，固定四槽且随池槽复用
 	std::unique_ptr<AuroraState> mAuroraState; // 首次变为极光弹时分配，保存四目标历史与单次音效状态
@@ -240,6 +241,8 @@ public:
 	void ConvertToFireball(int torchwoodColumn);
 	/** 工坊机枪发射时一次性应用重装伤害倍率及两目标穿透。 */
 	void EnableWorkshopHeavyPea();
+	void SetDeepFreezeShot(bool enabled) { mDeepFreezeShot = enabled && mBulletType == BulletType::BULLET_WINTERMELON; }
+	bool IsDeepFreezeShot() const { return mDeepFreezeShot; }
 	bool IsWorkshopHeavyShot() const { return mWorkshopHeavyShot; }
 	bool IsWorkshopFlamedShot() const { return mWorkshopFlamedShot; }
 	const std::vector<int>& GetWorkshopHitZombieIDs() const { return mWorkshopHitZombieIDs; }

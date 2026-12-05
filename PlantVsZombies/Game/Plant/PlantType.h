@@ -90,6 +90,7 @@ enum class PlantType
 	PLANT_LOTUSPULT, // 莲蓬投手；12-2奖励，两栖投掷与水中分裂
 	PLANT_THORNLILY, // 刺莲；12-4奖励，睡莲承载层紫卡与三行根刺
 	PLANT_FLOATSUNFLOWER, // 浮光葵；12-6奖励，两栖阳光经济
+	PLANT_DEEPWINTERMELON, // 工坊委托专属的冰瓜原位改造
 	NUM_PLANT_TYPES,
 };
 

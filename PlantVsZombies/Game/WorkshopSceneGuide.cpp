@@ -129,6 +129,30 @@ Lesson Explain(int topic, bool circuits) {
     if (topic >= Workshop::PlantGuideBase) {
         const auto& plant = Workshop::Plants[topic - Workshop::PlantGuideBase];
         lesson.purpose = plant.Role();
+        if (plant.type == PlantType::PLANT_UMBRELLA) {
+            lesson.steps = GuideSteps("guide.umbrella");
+            lesson.tip = Text("guide.umbrella.tip");
+            lesson.example = Text("guide.umbrella.example");
+            lesson.nodes = {{PlantTopic(PlantType::PLANT_PEASHOOTER), Vector(565, 370)}, {topic, Vector(650, 410)},
+                {PlantTopic(PlantType::PLANT_MELONPULT), Vector(735, 450)}};
+            return lesson;
+        }
+        if (plant.type == PlantType::PLANT_SQUASH) {
+            lesson.steps = {Text("guide.spring_squash.step1"), Text("guide.spring_squash.step2"),
+                FormatText("guide.spring_squash.step3", Workshop::SpringSquashRearm)};
+            lesson.tip = Text("guide.spring_squash.tip");
+            lesson.example = Text("guide.spring_squash.example");
+            Chain(lesson, {Topic(M::RepairAssembler), Topic(M::Feeder), topic});
+            return lesson;
+        }
+        if (plant.type == PlantType::PLANT_DEEPWINTERMELON) {
+            lesson.steps = {Text("guide.deep_wintermelon.step1"), Text("guide.deep_wintermelon.step2"),
+                FormatText("guide.deep_wintermelon.step3", Workshop::DeepMelonCycle, Workshop::DeepMelonFreeze)};
+            lesson.tip = Text("guide.deep_wintermelon.tip");
+            lesson.example = Text("guide.deep_wintermelon.example");
+            Chain(lesson, {Topic(M::MelonGrower), Topic(M::Cooler), Topic(M::Feeder), topic});
+            return lesson;
+        }
         if (plant.type == PlantType::PLANT_MAGNETSHROOM) {
             lesson.steps = {Text("guide.rapid_magnet.step1"), Text("guide.rapid_magnet.step2"), FormatText("guide.rapid_magnet.step3", Workshop::RapidMagnetRecharge)};
             lesson.tip = Text("guide.rapid_magnet.tip");
@@ -480,6 +504,9 @@ void WorkshopScene::CheckGuideUnlocks() {
     std::vector<int> topics;
     if (World().CompletedWaves() > mGuideSeenWave)
         topics = Workshop::AvailableGuideTopics(World(), mGuideSeenWave);
+    const int umbrella = PlantTopic(PlantType::PLANT_UMBRELLA);
+    if (mGuideSeenWave >= Workshop::GuideUnlockWave(umbrella) && !TutorialSeen(Workshop::GuideKey(umbrella)))
+        topics.push_back(umbrella);
     // 已经过第17波的基地也要在准备期看到新增水路和检修规则。两页合并提示一次。
     if (mGuideSeenWave >= Workshop::ReactorUnlockWave) {
         for (int id : {static_cast<int>(M::WellPump), Workshop::ReactorServiceGuide})

@@ -55,7 +55,7 @@ void EntityFields(const Json& object, const std::string& path, std::string& erro
         "fogBreakoutObserved fogBreakoutTriggered garlicRedirectActive garlicRowChanged hasArm hasHead hasTongue "
         "imitated inPool isCooldown isDying isEating izombieEatingBrain isMindControlled isSleeping isSquished lobTargetsIceWall "
         "lobbedMotion mineTargetReturning mistFuelRewardClaimed needDropArm needDropHead occupiesGridSlot "
-        "polarGuided polarWindMiss small targetsFlying threepeaterMotion unyieldingRootsSpent wasObscuredByFog workshopHeavyShot workshopFlamedShot ", Kind::Bool, path, error);
+        "polarGuided polarWindMiss small targetsFlying threepeaterMotion unyieldingRootsSpent wasObscuredByFog workshopHeavyShot workshopFlamedShot deepFreezeShot ", Kind::Bool, path, error);
     Fields(object,
         "animClipSpeed animFrame animPlayState animSpeed animTargetTrackBlendTime animTargetTrackSpeed "
         "armorBreakRushTimer attackDamage bloverDirection bodyHealth bodyMaxHealth butterTimer cobDuration "

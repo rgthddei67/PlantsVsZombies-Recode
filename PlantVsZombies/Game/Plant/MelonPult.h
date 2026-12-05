@@ -16,6 +16,7 @@ public:
     bool TryUpgradeWorkshop() override;
     /** 原位升级冰瓜时继承已付费的等级；只用于工坊创建事务。 */
     void InheritWorkshopLevel(int level);
+    int GetDeepMelonCharge() const { return mDeepMelonCharge; }
     void PlantUpdate() override;
 	/** 保存当前攻击周期，保证读档后发射相位连续。 */
 	void SaveExtraData(nlohmann::json& j) const override;
@@ -35,6 +36,8 @@ protected:
 
 private:
     int mWorkshopUpgradeLevel = 1;
+    int mDeepMelonCharge = 0; // 上一颗强化冰瓜之后本株已实际投出的普通冰瓜数
+    void RefreshDeepMelonColor();
     float WorkshopSpeed() const;
 	float mShootTimer = 0.0f;
 	float mShootInterval = 3.0f;

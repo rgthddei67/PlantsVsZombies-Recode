@@ -753,6 +753,7 @@ bool GameInfoSaver::SerializeLevelDocument(Board* board, CardSlotManager* manage
 		b["rotationSpeedDegrees"] = bullet->GetRotationSpeedDegrees();
 		b["hitTorchwoodColumn"] = bullet->GetHitTorchwoodColumn();
 		b["workshopHeavyShot"] = bullet->IsWorkshopHeavyShot();
+		if (bullet->IsDeepFreezeShot()) b["deepFreezeShot"] = true;
 		b["workshopFlamedShot"] = bullet->IsWorkshopFlamedShot();
 		b["workshopHitZombieIDs"] = bullet->GetWorkshopHitZombieIDs();
 		b["hitAuroraTorchwoodColumn"] = bullet->GetHitAuroraTorchwoodColumn();
@@ -1751,6 +1752,7 @@ void GameInfoSaver::RestoreRemainingDocument(Board* board, CardSlotManager* mana
 			bullet->SetTargetsFlying(b.value("targetsFlying", false));
 			bullet->RestoreWorkshopShot(b.value("workshopHeavyShot", false), b.value("workshopFlamedShot", false),
 				b.value("workshopHitZombieIDs", std::vector<int>{}));
+			bullet->SetDeepFreezeShot(b.value("deepFreezeShot", false));
 			bullet->RestorePiercedZombieState(
 				b.value("piercedZombieIDs", std::vector<int>{}),
 				b.value("spikeDamageRemainders", std::vector<float>{}));

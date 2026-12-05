@@ -142,7 +142,7 @@ int main() {
     const auto firstUnlock = GuideTopics(1, 0), circuitsUnlock = GuideTopics(2, 1);
     Check(firstUnlock.size() == 6 && circuitsUnlock.size() == 11, "each completed wave produces one complete unlock batch");
     for (int topic : circuitsUnlock) Check(GuideUnlockWave(topic) == 2, "unlock popup does not reveal future or repeat older items");
-    Check(GuideTopics(2, 2).empty() && GuideTopics(22).size() == static_cast<int>(Machine::Count) + Plants.size() + 5, "read batches stay quiet and every item has a guide entry");
+    Check(GuideTopics(2, 2).empty() && GuideTopics(25).size() == static_cast<int>(Machine::Count) + Plants.size() + 5, "read batches stay quiet and every item has a guide entry");
     Check(GuideUnlockWave(ReactorServiceGuide) == Describe(Machine::Reactor).unlockWave, "reactor handoff guide arrives with the reactor");
     nlohmann::json guideSave = nlohmann::json::object();
     Check(ReadGuideSeenWave(guideSave, 8) == 8, "legacy saves do not replay historical unlock tutorials");
