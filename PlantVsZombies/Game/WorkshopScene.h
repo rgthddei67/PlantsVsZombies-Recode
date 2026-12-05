@@ -216,6 +216,8 @@ private:
     void DrawPlantPicture(Graphics* g, PlantType type, float x, float y, float w, float h);
     void ShowDeath();
     void DrawWorkshop(Graphics* g);
+    /** 靠底栏右端绘制核电告警，返回左侧操作提示可用区域的右边界（逻辑像素）。 */
+    int DrawReactorAlert(Graphics* g, int right) const;
     void DrawMachine(Graphics* g, int index, float x, float y);
     /** 地图实体、建造预览与展板共用机器外观；details 只控制运行标注，不改变造型。 */
     void DrawMachineVisual(Graphics* g, const Workshop::Cell& cell, float x, float y,

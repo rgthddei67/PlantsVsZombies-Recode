@@ -3,6 +3,8 @@ import json
 import sys
 from pathlib import Path
 
+from verify_preview_opacity import read_png
+
 out = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("build/clang-release/autotest/out/smoke_workshop_reactor")
 
 
@@ -49,4 +51,13 @@ assert dry["cells"][40]["branch"]["allocated"] == dry["cells"][63]["processingSp
 assert "状态：井泵断电 · 无法供水" in dry["selectedReasons"]
 locked = read("locked_controls")["workshop"]
 assert locked["cells"][86]["signal"] and not reactor(locked)["boost"] and "cfg_boost" not in locked["configControls"]
+# Check the entire opaque badge, including its text, before and after the upgrade button appears.
+_, _, front = read_png(out / "front_heat.png")
+_, _, selected = read_png(out / "front_heat_upgrade.png")
+background = bytes((104, 51, 32))
+badge = [x for x in range(216, 856) if front(x, 577) == background]
+assert len(badge) > 100 and badge[-1] == 855, "frontline alarm is missing from its footer slot"
+region = [(x, y) for x in range(badge[0], badge[-1] + 1) for y in range(576, 599)]
+assert sum(front(x, y)[0] > 200 for x, y in region) > 80, "alarm text is missing"
+assert all(front(x, y) == selected(x, y) for x, y in region), "selecting a plant obscured the alarm"
 print("Cross-wave carry verified", reactor(settled)["water"], reactor(settled)["temperature"], "kits", repaired["reactorKits"])

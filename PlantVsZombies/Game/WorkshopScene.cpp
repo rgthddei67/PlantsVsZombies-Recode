@@ -1394,6 +1394,16 @@ void WorkshopScene::DrawFactoryPanel(Graphics* g) {
     DrawFront(g);
 }
 
+int WorkshopScene::DrawReactorAlert(Graphics* g, int right) const {
+    const auto alert = World().ReactorAlert();
+    if (alert.empty()) return right;
+    const int width = static_cast<int>(std::ceil(g->MeasureTextWidth(alert, ResourceKeys::Fonts::FONT_FZCQ, 15))) + 16;
+    const int left = right - width;
+    g->FillRect(left, 576, width, 23, glm::vec4(104, 51, 32, 255));
+    Text(alert, left + 8, 578, 15, kGold);
+    return left - 4;
+}
+
 void WorkshopScene::DrawWorkshop(Graphics* g) {
     if (!mResourcesReady) return;
     if (!mFrontView) g->FillRect(0, 0, SCENE_WIDTH, SCENE_HEIGHT, glm::vec4(232, 220, 168, 255));
@@ -1406,11 +1416,6 @@ void WorkshopScene::DrawWorkshop(Graphics* g) {
             shortfall > 0 ? glm::vec4(152, 49, 26, 255) : kGreen);
     }
     const float fill = static_cast<float>(World().StoredElectricity() / World().StorageCapacity());
-    const auto alarm = World().ReactorAlert();
-    const auto drawAlarm = [&](float y) {
-        if (alarm.empty()) return;
-        g->FillRect(435, y, 235, 23, glm::vec4(104,51,32,242)); Text(alarm, 443, y+2, 15, kGold);
-    };
     g->FillRect(780, 44, 300, 4, glm::vec4(89, 84, 64, 255));
     g->FillRect(780, 44, 300 * fill, 4, fill < .1f ? glm::vec4(196, 81, 42, 255) : kGreen);
     if (mFrontView) {
@@ -1423,7 +1428,7 @@ void WorkshopScene::DrawWorkshop(Graphics* g) {
         Text("阳光 " + std::to_string(static_cast<int>(World().Energy())) + " · 基地 " + std::to_string(World().Health()) + "/3", 23, 50, 14);
         Text("第 " + std::to_string(World().CompletedWaves() + 1) + " 波 · "
             + (mSaveFailed ? "保存失败" : mPaused ? "暂停" : World().State() == Workshop::Phase::Assault ? "袭击中" : "准备中"), 23, 70, 14, kGreen);
-        DrawFront(g); drawAlarm(47); return;
+        DrawFront(g); return;
     }
     Text("戴夫工坊", 20, 14, 27, kGreen);
     Text("阳光 " + std::to_string(static_cast<int>(World().Energy())), 185, 19, 19);
@@ -1441,11 +1446,11 @@ void WorkshopScene::DrawWorkshop(Graphics* g) {
     }
     DrawFactoryMap(g);
     DrawFactoryPanel(g);
-    drawAlarm(550);
     const auto weather = WorkshopWeatherText();
     g->FillRect(17, 550, 12 + g->MeasureTextWidth(weather, ResourceKeys::Fonts::FONT_FZCQ, 13), 21, glm::vec4(241, 232, 193, 225));
     Text(weather, 22, 552, 13, kGreen);
-    g->PushClipRect(16, 580, 780, 20);
+    const int noticeRight = DrawReactorAlert(g, 796);
+    g->PushClipRect(16, 580, noticeRight - 16, 20);
     const char* directions[]{"右", "下", "左", "上"};
     if (mTool == Tool::Build)
         Text(std::string("建造：") + Workshop::Describe(mBuildType).name + " · 朝" + directions[mDirection] + " · " + BuildPreviewReason(BuildPreviewIndex()), 20, 582, 13);
@@ -1457,6 +1462,7 @@ void WorkshopScene::DrawWorkshop(Graphics* g) {
 
 nlohmann::json WorkshopScene::Inspect() const {
     auto j = World().Inspect(); j["paused"] = mPaused; j["resourcesReady"] = mResourcesReady;
+    j["reactorAlert"] = World().ReactorAlert();
     j["displayedReactorFee"] = mDisplayedReactorFee;
     j["reactorAccidentTextures"] = ResourceManager::GetInstance().GetTexture(ResourceKeys::Particles::PARTICLE_EXPLOSIONCLOUD, false)
         && ResourceManager::GetInstance().GetTexture(ResourceKeys::Particles::PARTICLE_BLASTMARK, false);

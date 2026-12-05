@@ -107,14 +107,21 @@ bool World::Shocked(int i) const {
 
 std::string World::ReactorAlert() const {
     if (mPhase != Phase::Assault) return {};
-    int index = -1, severity = 0;
+    // 袭击中可以抢修脱管，损毁机组要到准备期才能检修。
+    enum class Alert { None, Wreck, LoosePipe, Hot, Danger };
+    Alert highest = Alert::None;
+    int index = -1;
     for (const auto& [i, r] : mReactors) {
-        const int level = r.wreck ? 2 : r.temperature >= kDanger ? 4 : r.temperature >= kWarning ? 3 : r.loose[0] || r.loose[1] ? 1 : 0;
-        if (level > severity) { severity = level; index = i; }
+        Alert level = Alert::None;
+        if (r.wreck) level = Alert::Wreck;
+        else if (r.temperature >= kDanger) level = Alert::Danger;
+        else if (r.temperature >= kWarning) level = Alert::Hot;
+        else if (r.loose[0] || r.loose[1]) level = Alert::LoosePipe;
+        if (level > highest) { highest = level; index = i; }
     }
     if (index < 0) return {};
-    constexpr std::array labels{"", "水管脱落", "机组损毁", "高温", "危险高温"};
-    return std::format("核电 ({},{}) · {}", index / MaxColumns + 1, index % MaxColumns + 1, labels[severity]);
+    constexpr std::array labels{"", "机组损毁", "水管脱落", "高温", "危险高温"};
+    return std::format("核电 ({},{}) · {}", index / MaxColumns + 1, index % MaxColumns + 1, labels[static_cast<size_t>(highest)]);
 }
 
 void World::TickReactors(float dt, const PowerNetwork& network) {

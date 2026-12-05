@@ -10,6 +10,7 @@
 
 namespace {
 constexpr int kPlantsPerPage = 10; // 每页五列两行，保留实机图卡尺寸
+constexpr int kFrontNoticeRight = 856; // 底栏操作提示与核电告警共用的右边界，右侧留给波次预告，逻辑像素
 const glm::vec4 kFrontInk{57, 48, 32, 255}; // 前线说明文字
 const glm::vec4 kFrontGreen{52, 102, 49, 255}; // 可种植和选中卡片
 const glm::vec4 kFrontRed{172, 47, 38, 255}; // 铲除与不可种植提示
@@ -279,7 +280,10 @@ void WorkshopScene::DrawAmmoQuotas(Graphics* g, int row) {
 void WorkshopScene::DrawFrontOverlay(Graphics* g) {
     if (!mFrontView || mLoadFailed) return;
     if (mTouchActionButton->IsEnabled()) mTouchActionButton->Draw(g);
-    if (mUIManager.GetTopActiveMessageBox()) return;
+    if (mUIManager.GetTopActiveMessageBox()) {
+        DrawReactorAlert(g, kFrontNoticeRight);
+        return;
+    }
     const auto mouse = WorkshopPointer();
     const int cell = FrontCellAt(mouse);
     const auto* selected = SelectedFrontPlant();
@@ -320,7 +324,8 @@ void WorkshopScene::DrawFrontOverlay(Graphics* g) {
     if (mFrontTool == FrontTool::Inspect && World().ChallengeRules().mechanisms > 0)
         status = std::string("本波委托：") + World().ChallengeRules().name + " · 全部效果见戴夫委托详情";
     g->FillRect(216, 575, 872, 25, mFrontTool == FrontTool::Remove ? kFrontRed : glm::vec4(232, 220, 168, 245));
-    g->PushClipRect(216, 575, 640, 25);
+    const int noticeRight = DrawReactorAlert(g, kFrontNoticeRight);
+    g->PushClipRect(216, 575, noticeRight - 216, 25);
     FrontText(status, 225, 580, 13, mFrontTool == FrontTool::Remove ? glm::vec4(255, 247, 217, 255) : kFrontInk);
     g->PopClipRect();
     if (const auto preview = Workshop::NextThreatPreview(World().CompletedWaves()); preview.wave)
