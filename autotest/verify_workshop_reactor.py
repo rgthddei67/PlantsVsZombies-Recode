@@ -22,6 +22,17 @@ assert read("cancelled_preview")["state"] == before
 split = read("split_wells")["state"]
 assert reactor(before)["pumps"] == [63, 63] and reactor(split)["pumps"] == [63, 43]
 assert before["energy"] - split["energy"] == 100
+loose = read("loose_before_start")
+assert read("pipe_prompt_cancelled") == loose
+skipped = read("pipe_prompt_skipped")
+assert skipped["checkpoint"] == loose["state"]
+fixed = read("pipe_prompt_repaired")
+expected = loose["state"]
+reactor(expected)["loose"][0] = False
+assert fixed["checkpoint"] == expected
+# Both button paths resume solar production before the post-click snapshot.
+assert abs(fixed["state"]["energy"] - skipped["state"]["energy"]) < 1
+assert fixed["state"]["reactorKits"] == expected["reactorKits"]
 prep = read("reconnected")["state"]
 assert (reactor(prep)["water"], reactor(prep)["temperature"]) == (38.5, 76.125)
 assert prep["reactorKits"] == 4 and reactor(prep)["loose"] == [False, False]

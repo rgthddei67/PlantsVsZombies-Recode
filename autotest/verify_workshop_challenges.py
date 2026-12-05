@@ -131,15 +131,15 @@ def generate():
     dump("native_double_health")
 
     # Exercise the offer, accepted terms, native movement and reload at each tier boundary.
-    for wave in (16, 20, 21, 30, 31):
+    for wave in (16, 20, 21, 30, 31, 36, 51):
         tag = f"fast_horde_{wave}"
         reward = 2700 * (1 + (wave - 1) // 5)
         base(tag + "_base", offer(12, sun=reward) + [
             ("/state/completedWaves", wave - 1), ("/guideSeenWave", wave - 1)])
-        if wave in (16, 21, 31):
+        if wave in (16, 21, 31, 36, 51):
             click("commissions")
             op("screenshot", name=tag + "_offer.png")
-            if wave == 21:
+            if wave in (21, 36, 51):
                 click("commission_details_4")
                 op("screenshot", name=tag + "_details.png")
                 op("key", name="escape")
@@ -275,10 +275,16 @@ def verify():
     for a, b in zip(baseline, speed):
         assert a["moveSpeed"] > 0 and math.isclose(b["moveSpeed"], a["moveSpeed"] * 2, rel_tol=1e-5)
         assert a["track"] == b["track"] and a["hp"] == b["hp"]
-    for wave, multiplier in ((16, 1.5), (20, 1.5), (21, 1.65), (30, 1.65), (31, 1.8)):
+    for wave, multiplier in ((16, 1.5), (20, 1.5), (21, 1.65), (30, 1.65), (31, 1.8), (36, 1.8), (51, 1.8)):
         restored = state(f"fast_horde_{wave}_restored")
         ordinary = state(f"fast_horde_{wave}_ordinary")
         assert math.isclose(restored["challenge"]["movement"], multiplier, rel_tol=1e-5)
+        health = 2.25 if wave >= 51 else 1.75 if wave >= 36 else 1
+        assert restored["challenge"]["health"] == health
+        native = restored["nativeZombies"][0]
+        reference = state("fast_horde_31_restored")["nativeZombies"][0]
+        assert native["maxHp"] == int(reference["maxHp"] * health + .5)
+        assert native["helmetMaxHp"] == int(reference["helmetMaxHp"] * health + .5)
         assert restored["waveChallenge"] == restored["commissions"]["active"][0]["challenge"]
         zombie, = restored["nativeZombies"]
         baseline_zombie, = ordinary["nativeZombies"]

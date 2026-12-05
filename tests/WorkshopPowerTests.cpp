@@ -137,9 +137,11 @@ void CheckReactorRecovery() {
     Check(w->SetMachineRunning(well, true), "restore well power");
     auto hot = w->Save();
     hot["state"]["cells"][reactor]["manual"] = true; // 旧版允许过热机组预先勾选开机
+    hot["state"]["cells"][reactor]["reactor"]["loose"][0] = true;
     Load(*w, hot);
-    Check(w->BlockedReactorStart() == reactor && !w->StartAssault() && w->Save() == hot, "blocked start charges nothing and creates no checkpoint");
-    Check(w->SetMachineRunning(reactor, false) && w->ReactorStartTotal() == 0 && w->StartAssault(), "offline cooling wave has no fee");
+    Check(w->BlockedReactorStart() == reactor && !w->StartAssault(true) && w->Save() == hot, "blocked start changes no pipes, fees or checkpoint");
+    Check(w->SetMachineRunning(reactor, false) && w->LooseReactorPipes().size() == 1
+        && w->ReactorStartTotal() == 0 && w->StartAssault(true) && !w->ReactorAt(reactor).loose[0], "offline cooling can reconnect before a free start");
     w->Tick(30);
     Check(w->ReactorAt(reactor).water == 100 && !w->ReactorAt(reactor).NeedsCooldownBeforeStart(), "powered well refills cooling reactor");
     auto finish = w->Save();

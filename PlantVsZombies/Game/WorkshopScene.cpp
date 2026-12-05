@@ -335,7 +335,7 @@ void WorkshopScene::ZoomFactory(float zoom, Vector anchor, Vector translation) {
 
 void WorkshopScene::CreateControls() {
     mPauseButton = MakeButton("　暂停", 20, 52, 115, [this] { Act("pause"); });
-    mStartButton = MakeButton("　开波", 142, 52, 115, [this] { SubmitAction("start"); });
+    mStartButton = MakeButton("　开波", 142, 52, 115, [this] { RequestWaveStart(); });
     MakeButton("　扩建 " + std::to_string(Workshop::ExpansionCost), 264, 52, 115, [this] { SubmitAction("expand"); });
     MakeButton("　图解", 508, 52, 115, [this] { ShowHelp(); });
     MakeButton("　重开", 630, 52, 115, [this] { ConfirmReset(); });
@@ -683,7 +683,7 @@ bool WorkshopScene::Act(const std::string& action, int index, const std::string&
     else if (action == "expand") { result = World().Expand(); if (result) FitFactory(); }
     else if (action == "fit") { FitFactory(); return true; }
     else if (action == "zoom") { ZoomFactory(static_cast<float>(value) / 100, Vector(kGridX + kViewW / 2, kGridY + kViewH / 2)); return true; }
-    else if (action == "start") { result = mBoard->BeginWorkshopAssault(); if (result) SetFrontView(true); }
+    else if (action == "start") { result = mBoard->BeginWorkshopAssault(value != 0); if (result) SetFrontView(true); }
     else if (action == "view_front") { SetFrontView(true); return true; }
     else if (action == "view_factory") { SetFrontView(false); return true; }
     else if (action == "pause") {

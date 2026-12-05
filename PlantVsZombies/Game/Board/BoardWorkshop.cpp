@@ -156,11 +156,11 @@ bool Board::AddWorkshopShooter(int row, bool ice) {
     return false;
 }
 
-bool Board::BeginWorkshopAssault()
+bool Board::BeginWorkshopAssault(bool reconnectPipes)
 {
     if (!mWorkshop || mWorkshop->State() != Workshop::Phase::Planning) return false;
     nlohmann::json checkpoint;
-    if (!GameInfoSaver::CaptureWorkshopFrontline(this, checkpoint) || !mWorkshop->StartAssault()) return false;
+    if (!GameInfoSaver::CaptureWorkshopFrontline(this, checkpoint) || !mWorkshop->StartAssault(reconnectPipes)) return false;
     mWorkshopBattleCheckpoint = std::move(checkpoint);
     mCurrentWave = mWorkshop->CompletedWaves() + 1;
     ConsumeWeatherForecast();

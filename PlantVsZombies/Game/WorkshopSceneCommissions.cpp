@@ -17,8 +17,10 @@ std::string TimeLabel(float seconds) {
     return std::format("{:02}:{:02}", value / 60, value % 60);
 }
 std::string TaskName(const Workshop::Commission& c) {
-    return std::string(Workshop::CommissionDifficultyName(c.difficulty)) + " · "
-        + (c.IsBattle() ? Workshop::DescribeChallenge(c.challenge).name : Workshop::CommissionGoalName(c.goal));
+    std::string name = Workshop::CommissionDifficultyName(c.difficulty);
+    if (!c.IsBattle()) return name + " · " + Workshop::CommissionGoalName(c.goal);
+    const auto& rules = Workshop::DescribeChallenge(c.challenge);
+    return name + rules.stageName + " · " + rules.name;
 }
 std::string TaskReward(const Workshop::Commission& c) {
     return std::format("{}阳光", c.sunReward) + (c.reactorKits ? std::format("＋{}核电包", c.reactorKits) : "")

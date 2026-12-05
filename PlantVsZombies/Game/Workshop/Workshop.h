@@ -257,6 +257,8 @@ public:
     /** 准备期选择井泵，其中 -1 表示拆管；接回脱落接头用 ServicePipe。 */
     bool ConnectPipe(int index, int pipe, int pump);
     bool ServicePipe(int index, int pipe);
+    /** 准备期可免费接回的原接头（机组格、零基管号）；停机机组也需要冷却。 */
+    std::vector<std::pair<int, int>> LooseReactorPipes() const;
     bool SetReactorMode(int index, int mode); // 0 常规、1 超载、2 本波紧急停机
     bool RestoreReactor(int index);
     std::string ReactorAlert() const;
@@ -305,7 +307,8 @@ public:
     int WaveScrap() const { return mWaveScrap; }
     bool AddShooter(int row, bool ice = false);
     bool Expand();
-    bool StartAssault();
+    /** 启动条件通过后，按玩家选择接回水管，再建立波前检查点和扣费。 */
+    bool StartAssault(bool reconnectPipes = false);
     /** 败局恢复开战前基地；不清空解锁、不重播已经结算的奖励。 */
     bool Retry();
     /** 真实 Board 提交的前线观测，仅用于库存器、敌情器和 UI；不模拟实体。 */

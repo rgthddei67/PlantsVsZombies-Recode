@@ -61,6 +61,16 @@ bool World::ConnectPipe(int i, int p, int pump) {
     return true;
 }
 
+std::vector<std::pair<int, int>> World::LooseReactorPipes() const {
+    std::vector<std::pair<int, int>> pipes;
+    if (mPhase == Phase::Planning) for (const auto& [index, reactor] : mReactors) {
+        if (reactor.wreck) continue;
+        for (int p = 0; p < 2; ++p)
+            if (reactor.pumps[p] >= 0 && reactor.loose[p]) pipes.emplace_back(index, p);
+    }
+    return pipes;
+}
+
 bool World::ServicePipe(int i, int p) {
     if (!mReactors.contains(i) || !Port(p) || mPhase == Phase::Dead) return false;
     auto& r = mReactors.at(i);

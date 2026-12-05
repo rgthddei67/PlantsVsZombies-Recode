@@ -11,6 +11,7 @@ constexpr std::array<int, 2> kSunRewards{75, 200}; // 两档经营基础阳光�
 constexpr int kMediumBattleSun = 300; // 中等单机制战斗基础阳光
 constexpr std::array<int, 3> kHardBattleSun{1800, 2700, 3600}; // 困难单/双/三机制基础阳光，已包含确认的三倍奖励
 constexpr int kRewardStageWaves = 5, kRewardStageLimit = 10; // 每守住五波加一档，最多十档增长
+constexpr int kLateQuotaStart = 30, kLateQuotaLimit = 5; // 第35波刷新起额外提高生产/配送目标，每五波一档，至55波封顶
 constexpr std::array<std::array<int, 2>, 3> kTargets{{
     {60, 180}, {45, 140}, {8, 20}
 }}; // 经营目标为接取后的生产件数、配送件数和回收份数；困难不再使用累计目标
@@ -126,6 +127,10 @@ void Commissions::Refresh(int waves) {
             if (i == 1 && c.goal == mOffers[0].goal) c.goal = c.goal == CommissionGoal::Deliver ? CommissionGoal::Produce : CommissionGoal::Deliver;
             c.target = kTargets[static_cast<int>(c.goal)][c.difficulty];
             c.target += c.target * stage / 2;
+            if (c.goal == CommissionGoal::Produce || c.goal == CommissionGoal::Deliver) {
+                const int late = std::clamp((waves - kLateQuotaStart) / CommissionRefreshWaves, 0, kLateQuotaLimit);
+                c.target += kTargets[static_cast<int>(c.goal)][c.difficulty] * late / (c.difficulty == 0 ? 2 : 1);
+            }
             c.sunReward = kSunRewards[c.difficulty] * (stage + 1);
             if (i == 2 && waves >= ReactorUnlockWave) c.reactorKits = 2;
             c.remaining = c.timeLimit = CommissionDeadlines[c.difficulty];

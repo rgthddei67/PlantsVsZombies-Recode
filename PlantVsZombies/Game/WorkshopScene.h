@@ -143,6 +143,7 @@ private:
     void CreateControls();
     void LayoutWaveToolbar();
     void LocateScheduledReactors();
+    void RequestWaveStart();
     std::shared_ptr<Button> MakeButton(const std::string& text, float x, float y, float w,
         std::function<void()> callback, float h = 30, int font = 16);
     void HandleGridClick(int index, Vector point);

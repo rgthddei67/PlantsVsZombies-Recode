@@ -397,10 +397,12 @@ bool World::Expand() {
     if (mPhase == Phase::Dead || (mColumns >= MaxColumns && mRows >= MaxRows) || mCompletedWaves < 3 || mEnergy < ExpansionCost) return false;
     mEnergy -= ExpansionCost; mColumns = std::min(MaxColumns, mColumns + 2); mRows = std::min(MaxRows, mRows + 2); return true;
 }
-bool World::StartAssault() {
+bool World::StartAssault(bool reconnectPipes) {
     if (mPhase != Phase::Planning || BlockedReactorStart() >= 0) return false;
     const int startCost = ReactorStartTotal();
     if (mEnergy < startCost) return false;
+    if (reconnectPipes)
+        for (const auto& [index, pipe] : LooseReactorPipes()) ServicePipe(index, pipe);
     mCheckpoint = SaveState();
     mEnergy -= startCost;
     mUsedKwh = mGeneratedKwh = mSpilledKwh = 0;

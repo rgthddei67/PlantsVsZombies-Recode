@@ -105,6 +105,35 @@ void TestWorkshopCommissions() {
         Check(old.ForTargetWave(31).challenge == Challenge::FastHorde
             && factory->StartAssault() && factory->ChallengeRules().movement == 1.5f, "old target wave keeps original terms");
     }
+    for (const auto difficulty : {1, 2}) {
+        const auto pool = ChallengeCandidates(difficulty, 35);
+        Check(pool == ChallengeCandidates(difficulty, 51), "late tiers do not add lottery tickets");
+        for (const auto base : pool) {
+            const auto first = ChallengeAtWave(base, 36), last = ChallengeAtWave(base, 51);
+            const auto& original = DescribeChallenge(ChallengeAtWave(base, 35));
+            const auto& veteran = DescribeChallenge(first);
+            const auto& master = DescribeChallenge(last);
+            Check(first != base && last != first && ChallengeAtWave(base, 50) == first
+                && ChallengeAtWave(first, 51) == first, "signed grade freezes across stage boundaries");
+            Near(veteran.health, original.health * (difficulty == 1 ? 1.25f : 1.75f), "veteran armor");
+            Near(master.health, original.health * (difficulty == 1 ? 1.5f : 2.25f), "master armor");
+            Check(veteran.movement == original.movement && master.count == original.count
+                && master.eliteWeight == original.eliteWeight + (difficulty == 2 ? 2 : 0), "late rules preserve identity and spawn schedule");
+        }
+    }
+    for (const int waves : {30, 35, 45, 55, 60}) {
+        Commissions late;
+        for (unsigned seed = 1; seed < 30; ++seed) {
+            late.Reset(seed, waves);
+            for (const auto& c : late.Offers()) {
+                if (c.IsBattle()) continue;
+                const int base = c.goal == CommissionGoal::Produce ? (c.difficulty ? 180 : 60)
+                    : c.goal == CommissionGoal::Deliver ? (c.difficulty ? 140 : 45) : (c.difficulty ? 20 : 8);
+                const int extra = c.goal == CommissionGoal::Recycle ? 0 : base * std::min(5, (waves - 30) / 5) / (c.difficulty ? 1 : 2);
+                Check(c.target == base + base * std::min(10, waves / 5) / 2 + extra, "late quotas follow goal, refresh stage and cap");
+            }
+        }
+    }
     auto bad = restored.Save(); bad["traits"][0] = 6;
     bool rejected = false; try { tasks.Load(bad, 17); } catch (...) { rejected = true; }
     Check(rejected && tasks.Active()[0].status == CommissionStatus::Running, "corrupt trait load leaves live state intact");

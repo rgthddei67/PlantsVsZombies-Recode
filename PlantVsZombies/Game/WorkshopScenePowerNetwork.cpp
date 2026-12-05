@@ -20,6 +20,25 @@ void WorkshopScene::SelectPowerStation() {
     mNotice = "总站已选：点发电设施、电池或配电箱接线。选中配电箱后可接生产机。";
 }
 
+/** 全厂脱管合并提示一次；资金或温度阻止启动时优先展示原有的解决入口。 */
+void WorkshopScene::RequestWaveStart() {
+    const auto pipes = World().LooseReactorPipes();
+    if (pipes.empty() || World().BlockedReactorStart() >= 0 || World().Energy() < World().ReactorStartTotal()) {
+        SubmitAction("start");
+        return;
+    }
+    int machines = 0, previous = -1;
+    for (const auto& [index, pipe] : pipes) {
+        if (index != previous) ++machines;
+        previous = index;
+    }
+    mErrorDialog = GameMessageBox::Builder(Vector(550, 290)).Title("开波前接回冷却水管？")
+        .Message(std::format("{} 台核电站共脱落 {} 根水管。现在可免费接回原井，无需抢修包。", machines, pipes.size()))
+        .Button("返回准备", Vector(), Vector(155, 45), 18, [] {})
+        .Button("直接开波", Vector(), Vector(155, 45), 18, [this] { SubmitAction("start"); })
+        .Button("免费接回并开波", Vector(), Vector(215, 45), 18, [this] { SubmitAction("start", -1, "", 1); }).Show();
+}
+
 /** 单台直接进入配置；多台切到全图，让玩家点选本波计费的机组。 */
 void WorkshopScene::LocateScheduledReactors() {
     SetFrontView(false);

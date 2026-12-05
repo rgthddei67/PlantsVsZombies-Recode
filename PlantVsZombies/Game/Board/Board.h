@@ -276,7 +276,7 @@ public:
     bool RemoveWorkshopPlant(int row, int column);
     void RecordWorkshopPlantShot(PlantType type);
     void RecordWorkshopKill(const Zombie& zombie);
-    bool BeginWorkshopAssault();
+    bool BeginWorkshopAssault(bool reconnectPipes = false);
     bool ReserveWorkshopAmmo(int row, PlantType type = PlantType::PLANT_PEASHOOTER, int count = 1);
     /** 工坊重装机枪由普通射手改造，其他模式沿用经典升级底座。 */
     PlantType UpgradeBasePlantType(PlantType type) const;
