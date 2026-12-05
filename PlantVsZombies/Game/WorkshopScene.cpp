@@ -34,6 +34,7 @@ constexpr Uint32 kWorkshopToolbarCommand = 0x8000; // 与 GameActivity 共用的
 constexpr float kMinZoom = 0.3f, kMaxZoom = 2.0f; // 工厂缩放范围，不影响前线或 UI
 constexpr float kFrontY = 88, kFrontRowHeight = 100; // 沿用平地草坪的五行边界，逻辑像素
 constexpr float kAutosaveSeconds = 5; // 活跃游玩时自动保存间隔，单位：秒
+constexpr Uint64 kBreachNoticeMs = 4500; // 非致命入侵提示的实际显示时长，毫秒
 constexpr float kSpeedStep = 0.5f; // 倍速滑条每档增加的运行倍率；1～6 档对应 0.5～3 倍
 const glm::vec4 kInk{48, 43, 30, 255}; // 工坊正文颜色
 const glm::vec4 kGold{255, 223, 130, 255}; // 选中、等级与提示边框颜色
@@ -115,6 +116,8 @@ bool WorkshopScene::RebuildFrontline(const nlohmann::json& document) {
         GameObjectManager::GetInstance().DestroyAllGameObjects();
         mLoadFailed = true; return false;
     }
+    mLastBaseHealth = World().Health();
+    mBreachNoticeUntil = 0;
     mLoadFailed = false;
     return true;
 }
@@ -566,7 +569,7 @@ void WorkshopScene::UpdateUpgradeControls() {
         && (World().Columns() < Workshop::MaxColumns || World().FactoryRows() < Workshop::MaxRows) && World().Energy() >= Workshop::ExpansionCost);
     expand->SetSkipDraw(!expand->IsEnabled());
     auto repair = GetControlButton("repair");
-    repair->SetEnabled(World().State() != Workshop::Phase::Dead && World().Health() < 3 && World().Energy() >= Workshop::RepairCost);
+    repair->SetEnabled(World().State() != Workshop::Phase::Dead && World().Health() < Workshop::BaseMaxHealth && World().Energy() >= Workshop::RepairCost);
     repair->SetSkipDraw(!repair->IsEnabled());
     for (size_t row = 0; row < mQuotaButtons.size(); ++row) {
         mQuotaButtons[row]->SetText(std::format("　{}路弹仓 {}/80 · 调整配额", row + 1, World().Lanes()[row].TotalStock()), ResourceKeys::Fonts::FONT_FZCQ, 14);
@@ -684,7 +687,10 @@ bool WorkshopScene::Act(const std::string& action, int index, const std::string&
     else if (action == "expand") { result = World().Expand(); if (result) FitFactory(); }
     else if (action == "fit") { FitFactory(); return true; }
     else if (action == "zoom") { ZoomFactory(static_cast<float>(value) / 100, Vector(kGridX + kViewW / 2, kGridY + kViewH / 2)); return true; }
-    else if (action == "repair") result = World().Repair();
+    else if (action == "repair") {
+        result = World().Repair();
+        if (result) { mLastBaseHealth = World().Health(); mBreachNoticeUntil = 0; }
+    }
     else if (action == "start") { result = mBoard->BeginWorkshopAssault(); if (result) SetFrontView(true); }
     else if (action == "view_front") { SetFrontView(true); return true; }
     else if (action == "view_factory") { SetFrontView(false); return true; }
@@ -864,7 +870,7 @@ void WorkshopScene::ShowDeath() {
     while (auto box = mUIManager.GetTopActiveMessageBox()) box->Close();
     CancelTool();
     mDeathShown = true;
-    GameMessageBox::Builder(Vector(550, 290)).Title("防线被突破了")
+    GameMessageBox::Builder(Vector(550, 290)).Title(Workshop::Text("base.defeated"))
         .Message("基地档案仍然保留。继续将恢复到本次袭击开始前，可调整生产线再战；重开会清空本模式的经营进度。")
         .Button("继续经营", Vector(0, 0), Vector(200, 50), 20, [this] { mPending = Pending::Retry; })
         .Button("重开基地", Vector(0, 0), Vector(200, 50), 20, [this] { ConfirmReset(); }, ResourceKeys::Textures::IMAGE_BUTTONSMALL, false)
@@ -877,6 +883,12 @@ void WorkshopScene::Update() {
     const auto inputDialog = mUIManager.GetTopActiveMessageBox();
     const bool hadStandardDialog = mUIManager.HasActiveStandardDialog();
     Scene::Update();
+    const int health = World().Health();
+    if (health < mLastBaseHealth && health > 0) {
+        mBreachNoticeUntil = SDL_GetTicks64() + kBreachNoticeMs;
+        AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_BONK, 0.6f);
+    }
+    mLastBaseHealth = health;
     if (mPending == Pending::Back) { SceneManager::GetInstance().SwitchTo("MainMenuScene"); return; }
     if (mPending == Pending::Reset || mPending == Pending::Retry) {
         const auto pending = mPending; mPending = Pending::None;
@@ -977,7 +989,7 @@ void WorkshopScene::BuildDrawCommands() {
         if (auto* particles = GetParticleSystem(); mFrontView && particles) particles->DrawFrom(LAYER_UI);
     }, LAYER_EFFECTS);
     RegisterDrawCommand("Workshop", [this](Graphics* g) { DrawWorkshop(g); }, LAYER_UI - 1);
-    RegisterDrawCommand("WorkshopInteraction", [this](Graphics* g) { DrawInteraction(g); DrawFrontOverlay(g); DrawToolbarIcons(g); }, LAYER_UI + 4000);
+    RegisterDrawCommand("WorkshopInteraction", [this](Graphics* g) { DrawInteraction(g); DrawFrontOverlay(g); DrawToolbarIcons(g); DrawBreachNotice(g); }, LAYER_UI + 4000);
     RegisterDrawCommand("WorkshopTooltip", [this](Graphics* g) { if (!IsCatalogOpen()) DrawTooltip(g); }, LAYER_UI + 5000);
 }
 
@@ -1416,6 +1428,37 @@ int WorkshopScene::DrawReactorAlert(Graphics* g, int right) const {
     return left - 4;
 }
 
+/** 两个视图都常驻展示基地生命。剩余格数和数字在色觉差异下仍可辨认。 */
+void WorkshopScene::DrawBaseHealth(Graphics* g, float x, float y, float width) const {
+    const int health = World().Health();
+    const glm::vec4 panel = health <= 1 ? glm::vec4(127, 39, 34, 255) : glm::vec4(69, 60, 42, 255);
+    const glm::vec4 filled = health <= 1 ? glm::vec4(255, 198, 122, 255) : glm::vec4(153, 215, 129, 255);
+    g->FillRect(x, y, width, 24, panel);
+    Text(Workshop::FormatText("base.health", health, Workshop::BaseMaxHealth), x + 6, y + 2, 16, glm::vec4(255, 246, 215, 255));
+    for (int i = 0; i < Workshop::BaseMaxHealth; ++i) {
+        const float left = x + width - 6 - 12 * (Workshop::BaseMaxHealth - i);
+        g->DrawRect(left, y + 7, 9, 10, glm::vec4(222, 209, 173, 255));
+        if (i < health) g->FillRect(left + 1, y + 8, 7, 8, filled);
+    }
+}
+
+/** 入侵发生后短暂提示原因，打开图册时使用弹窗上方的窄边。 */
+void WorkshopScene::DrawBreachNotice(Graphics* g) const {
+    if (mLoadFailed || World().Health() == 0 || SDL_GetTicks64() >= mBreachNoticeUntil) return;
+    const bool modal = mUIManager.GetTopActiveMessageBox() != nullptr;
+    const float y = modal ? 0.0f : (mFrontView ? 106.0f : kGridY + 6);
+    const float height = modal ? 24.0f : 51.0f;
+    const auto title = Workshop::FormatText("base.breach", World().Health(), Workshop::BaseMaxHealth);
+    const auto& detail = Workshop::Text(World().Health() == 1 ? "base.critical" : "base.rule");
+    const float width = std::max(g->MeasureTextWidth(title, ResourceKeys::Fonts::FONT_FZCQ, modal ? 16 : 20),
+        g->MeasureTextWidth(detail, ResourceKeys::Fonts::FONT_FZCQ, 15)) + 34;
+    const float x = (SCENE_WIDTH - width) / 2;
+    g->FillRect(x, y, width, height, glm::vec4(118, 42, 30, 248));
+    g->FillRect(x, y, 5, height, kGold);
+    Text(title, x + 15, y + 2, modal ? 16 : 20, glm::vec4(255, 246, 215, 255));
+    if (!modal) Text(detail, x + 15, y + 29, 15, kGold);
+}
+
 void WorkshopScene::DrawWorkshop(Graphics* g) {
     if (!mResourcesReady) return;
     if (!mFrontView) g->FillRect(0, 0, SCENE_WIDTH, SCENE_HEIGHT, glm::vec4(232, 220, 168, 255));
@@ -1437,15 +1480,18 @@ void WorkshopScene::DrawWorkshop(Graphics* g) {
         g->FillRect(867, 44, 233, 44, glm::vec4(232, 220, 168, 238));
         Text(std::format("倍速 ×{:.1f}", DeltaTime::GetSelectedTimeScale()), 877, 59, 13, kGreen);
         g->FillRect(12, 46, 195, 44, glm::vec4(232, 220, 168, 238));
-        Text("阳光 " + std::to_string(static_cast<int>(World().Energy())) + " · 基地 " + std::to_string(World().Health()) + "/3", 23, 50, 14);
-        Text("第 " + std::to_string(World().CompletedWaves() + 1) + " 波 · "
-            + (mSaveFailed ? "保存失败" : mPaused ? "暂停" : World().State() == Workshop::Phase::Assault ? "袭击中" : "准备中"), 23, 70, 14, kGreen);
+        DrawBaseHealth(g, 12, 46, 195);
+        const char* status = World().State() == Workshop::Phase::Dead ? "已失守"
+            : mSaveFailed ? "保存失败" : mPaused ? "暂停" : World().State() == Workshop::Phase::Assault ? "袭击中" : "准备中";
+        Text(std::format("阳光 {} · 第{}波 {}", static_cast<int>(World().Energy()), World().CompletedWaves() + 1,
+            status), 18, 71, 13, kGreen);
         DrawFront(g); return;
     }
     Text("戴夫工坊", 20, 14, 27, kGreen);
     Text("阳光 " + std::to_string(static_cast<int>(World().Energy())), 185, 19, 19);
     Text(std::format("采光 {:.1f}/秒 · 超6台×25%", World().SolarProduction()), 185, 40, 11, kGreen);
-    Text("基地 " + std::to_string(World().Health()) + "/3", 345, 19, 19);
+    DrawBaseHealth(g, 321, 5, 145);
+    Text(Workshop::Text("base.rule_short"), 325, 32, 12, kInk);
     const auto phase = World().State();
     Text("第 " + std::to_string(World().CompletedWaves() + 1) + " 波 · "
         + (phase == Workshop::Phase::Assault ? "袭击中" : phase == Workshop::Phase::Dead ? "防线失守" : "准备中"), 475, 7, 17);
@@ -1474,6 +1520,7 @@ void WorkshopScene::DrawWorkshop(Graphics* g) {
 
 nlohmann::json WorkshopScene::Inspect() const {
     auto j = World().Inspect(); j["paused"] = mPaused; j["resourcesReady"] = mResourcesReady;
+    j["breachNotice"] = !mLoadFailed && World().Health() > 0 && SDL_GetTicks64() < mBreachNoticeUntil;
     j["reactorAlert"] = World().ReactorAlert();
     j["displayedReactorFee"] = mDisplayedReactorFee;
     j["reactorAccidentTextures"] = ResourceManager::GetInstance().GetTexture(ResourceKeys::Particles::PARTICLE_EXPLOSIONCLOUD, false)

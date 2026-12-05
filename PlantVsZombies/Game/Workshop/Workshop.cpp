@@ -170,7 +170,7 @@ void World::Reset() {
     mCells = {}; mLanes = {}; mEnemyCounts = {};
     mPlantCooldowns.clear();
     mReactors.clear(); mReactorShocks.clear(); mReactorKits = StartingReactorKits; mReactorRandom = 1;
-    mPhase = Phase::Planning; mColumns = 10; mRows = 10; mHealth = 3; mCompletedWaves = 0;
+    mPhase = Phase::Planning; mColumns = 10; mRows = 10; mHealth = BaseMaxHealth; mCompletedWaves = 0;
     mEnergy = kInitialEnergy; mTransportClock = 0; mSpawnClock = 0;
     mRemainingSpawns = 0; mSpawned = 0;
     mGridLevel = 1; mLegacyAssault = false;
@@ -398,7 +398,7 @@ bool World::Expand() {
     mEnergy -= ExpansionCost; mColumns = std::min(MaxColumns, mColumns + 2); mRows = std::min(MaxRows, mRows + 2); return true;
 }
 bool World::Repair() {
-    if (mPhase == Phase::Dead || mHealth >= 3 || mEnergy < RepairCost) return false;
+    if (mPhase == Phase::Dead || mHealth >= BaseMaxHealth || mEnergy < RepairCost) return false;
     mEnergy -= RepairCost; ++mHealth; return true;
 }
 bool World::StartAssault() {
@@ -854,7 +854,7 @@ void World::ReadState(const nlohmann::json& s) {
     mReactorRandom = s.at("reactorRandom").get<std::uint32_t>();
     mColumns = ReadInt(s, "columns", 10, MaxColumns); Require(mColumns % 2 == 0, "无效工厂宽度");
     mRows = ReadInt(s, "rows", 10, MaxRows); Require(mRows % 2 == 0, "无效工厂高度");
-    mHealth = ReadInt(s, "health", 0, 3); Require((mHealth == 0) == (mPhase == Phase::Dead), "死亡状态不一致");
+    mHealth = ReadInt(s, "health", 0, BaseMaxHealth); Require((mHealth == 0) == (mPhase == Phase::Dead), "死亡状态不一致");
     mCompletedWaves = ReadInt(s, "completedWaves", 0, 100000);
     const auto& rewarded = s.at("rewardedZombies");
     Require(rewarded.is_array() && rewarded.size() <= 100000, "击杀收益记录错误");

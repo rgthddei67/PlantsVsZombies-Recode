@@ -72,6 +72,8 @@ private:
     bool mPaused = false, mDeathShown = false, mLoadFailed = false, mResourcesReady = false;
     bool mFirstVisit = false, mFrontView = false, mSaveFailed = false;
     float mSaveClock = 0, mVisualTime = 0;
+    int mLastBaseHealth = Workshop::BaseMaxHealth;
+    Uint64 mBreachNoticeUntil = 0; // 非致命入侵提示的墙钟截止时间，毫秒，切换视图时保留
     std::string mSavePath, mNotice, mLoadError;
     bool mNotifyBaseSaveFailure = false, mNotifyTutorialSaveFailure = false;
     std::weak_ptr<GameMessageBox> mErrorDialog;
@@ -217,6 +219,8 @@ private:
     void DrawPlantPicture(Graphics* g, PlantType type, float x, float y, float w, float h);
     void ShowDeath();
     void DrawWorkshop(Graphics* g);
+    void DrawBaseHealth(Graphics* g, float x, float y, float width) const;
+    void DrawBreachNotice(Graphics* g) const;
     /** 靠底栏右端绘制核电告警，返回左侧操作提示可用区域的右边界（逻辑像素）。 */
     int DrawReactorAlert(Graphics* g, int right) const;
     void DrawMachine(Graphics* g, int index, float x, float y);

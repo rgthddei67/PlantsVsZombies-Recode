@@ -14,6 +14,7 @@
 namespace Workshop {
 inline constexpr int Level = -100; // 独立 Board 身份，不占用冒险、生存或小游戏编号
 inline constexpr int Rows = 5; // 前线行数，与独立工厂的行数无关
+inline constexpr int BaseMaxHealth = 3; // 基地初始及修复后的生命上限，单位：点
 inline constexpr int MaxColumns = 20; // 工厂最大列数；同时作为稳定格位索引的行跨度
 inline constexpr int MaxRows = 20; // 工厂最大行数
 inline constexpr int CellCount = MaxRows * MaxColumns;
@@ -408,7 +409,7 @@ private:
     Commissions mCommissions;
     Challenge mWaveChallenge = Challenge::None;
     Phase mPhase = Phase::Planning;
-    int mColumns = 10, mRows = 10, mHealth = 3, mCompletedWaves = 0;
+    int mColumns = 10, mRows = 10, mHealth = BaseMaxHealth, mCompletedWaves = 0;
     int mRemainingSpawns = 0, mSpawned = 0;
     std::uint32_t mSpawnRandom = 0xA341316Cu;
     std::vector<int> mAssaultTypes;

@@ -2077,6 +2077,19 @@ A 口接入机器时检测该机器库存；A 口未接时检测所选路线的�
 [WORKSHOP.tooltip.planning]
 准备阶段可自由施工，开波后自动恢复生产。
 
+[WORKSHOP.base.health]
+基地生命 {}/{}
+[WORKSHOP.base.rule_short]
+进家扣 1 点，归零失守
+[WORKSHOP.base.breach]
+僵尸进家！基地生命 {}/{}
+[WORKSHOP.base.rule]
+每只僵尸进家扣 1 点，生命归零时失守。
+[WORKSHOP.base.critical]
+再进一只就会失守，可点「修复」补血。
+[WORKSHOP.base.defeated]
+基地生命归零，防线失守
+
 [WORKSHOP.tooltip.rotate]
 按 R 键直接旋转当前机器，无需退出建造模式。
 
