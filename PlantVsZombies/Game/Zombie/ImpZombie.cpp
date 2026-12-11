@@ -1,5 +1,4 @@
 #include "ImpZombie.h"
-#include "ImpThrowRules.h"
 #include "Game/Board/Board.h"
 
 #include "ImpCharred.h"
@@ -76,7 +75,7 @@ void ImpZombie::ConfigureThrown(float throwDistance, bool movingRight,
 	mAltitude = kInitialAltitude;
 	mThrowMovingRight = movingRight;
 	const float originalFlightSeconds = ImpThrowRules::FlightSeconds(throwDistance);
-	mHorizontalVelocity = ImpThrowRules::HorizontalRange(originalFlightSeconds) / originalFlightSeconds;
+	mHorizontalVelocity = ImpThrowRules::HorizontalSpeed;
 	// 只抬高视觉起点，不延长既有飞行时长；否则非屋顶会越过预定落区直达房屋侧首格。
 	mVerticalVelocity = (0.5f * kThrowGravity * originalFlightSeconds * originalFlightSeconds
 		- kInitialAltitude) / originalFlightSeconds;
@@ -88,12 +87,6 @@ void ImpZombie::ConfigureThrown(float throwDistance, bool movingRight,
 
 void ImpZombie::ZombieMove(float scaledDelta, Transform* transform)
 {
-	if (mPhase == Phase::THROWN) {
-		if (!transform || scaledDelta <= 0.0f) return;
-		const float direction = mThrowMovingRight ? 1.0f : -1.0f;
-		transform->Translate(direction * mHorizontalVelocity * scaledDelta, 0.0f);
-		return;
-	}
 	if (mPhase == Phase::WALKING) {
 		Zombie::ZombieMove(scaledDelta, transform);
 	}
@@ -124,6 +117,11 @@ void ImpZombie::ConstrainMineLanding()
 void ImpZombie::ZombieUpdate(float scaledTime)
 {
 	if (mPhase == Phase::THROWN) {
+		// 两轴共用继承减速后的时间。ZombieMove 还叠加工坊等移速倍率，会单独拉长水平射程。
+		Transform* transform = GetTransform();
+		const float direction = mThrowMovingRight ? 1.0f : -1.0f;
+		transform->Translate(direction * mHorizontalVelocity * scaledTime, 0.0f);
+		SyncToRoofTerrain(transform);
 		mVerticalVelocity -= kThrowGravity * scaledTime;
 		mAltitude += mVerticalVelocity * scaledTime;
 		if (mAltitude <= 0.0f) BeginLanding();
@@ -271,7 +269,7 @@ void ImpZombie::LoadExtraData(const nlohmann::json& j)
 	mVerticalVelocity = std::clamp(j.value("verticalVelocity", 0.0f),
 		-2000.0f, 2000.0f);
 	mHorizontalVelocity = std::clamp(j.value("horizontalVelocity",
-		ImpThrowRules::BaseHorizontalSpeed), 0.0f, 1000.0f);
+		ImpThrowRules::HorizontalSpeed), 0.0f, 1000.0f);
 	mThrowMovingRight = j.value("throwMovingRight", mIsMindControlled);
 
 	if (mIsDying || mIsDead) {
@@ -309,5 +307,5 @@ ZombieMovementRules::BirthProfile ImpZombie::GetBirthMovementProfile()
 
 float ImpZombie::GetMineSimulationMoveSpeed() const
 {
-	return mPhase==Phase::THROWN ? mHorizontalVelocity*AmplifySpeedMultiplierForGoldenIce(GetDrumMoveMultiplier())*GetAmberMovementMultiplier() : Zombie::GetMineSimulationMoveSpeed();
+	return mPhase == Phase::THROWN ? mHorizontalVelocity : Zombie::GetMineSimulationMoveSpeed();
 }

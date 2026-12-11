@@ -131,6 +131,29 @@ def generate():
         op("spawn_zombie", type=kind, row=row, x=950)
     dump("native_double_health")
 
+    # Replay the same airborne imp so its randomly rolled walking speed is identical.
+    base("imp_base", [("/battle/plants", [])])
+    act("start")
+    act("pause")
+    snap("imp_wave")
+    load("imp_wave", [("/state/spawnClock", 5)])
+    act("pause")
+    op("spawn_zombie", type="ZOMBIE_GARGANTUAR", row=2, x=900)
+    op("damage_zombie", row=2, damage=1501)
+    imp_track = "workshop.nativeZombiesByID.2.track"
+    op("wait_value", path=imp_track, equals="anim_thrown")
+    act("pause")
+    snap("imp_release")
+    for challenge in (0, 3, 10):
+        load("imp_release", [("/state/waveChallenge", challenge)])
+        act("pause")
+        op("wait_value", path=imp_track, equals="anim_land")
+        snap(f"imp_land_{challenge}")
+        op("wait_value", path=imp_track, equals="anim_walk")
+        wait(20)
+        act("pause")
+        snap(f"imp_walk_{challenge}")
+
     # Exercise the offer, accepted terms, native movement and reload at each tier boundary.
     for wave in (16, 20, 21, 30, 31, 36, 51):
         tag = f"fast_horde_{wave}"
@@ -325,6 +348,17 @@ def verify():
     for a, b in zip(baseline, speed):
         assert a["moveSpeed"] > 0 and math.isclose(b["moveSpeed"], a["moveSpeed"] * 2, rel_tol=1e-5)
         assert a["track"] == b["track"] and a["hp"] == b["hp"]
+
+    def imp_x(name):
+        return next(z["x"] for z in read(name)["battle"]["zombies"] if z["id"] == 2)
+
+    landing = imp_x("imp_land_0")
+    walked = landing - imp_x("imp_walk_0")
+    assert imp_x("imp_release") > landing and walked > 0
+    for challenge, multiplier in ((3, 1.5), (10, 2)):
+        assert math.isclose(imp_x(f"imp_land_{challenge}"), landing, abs_tol=.001)
+        assert math.isclose(landing - imp_x(f"imp_walk_{challenge}"), walked * multiplier, abs_tol=.01)
+
     for wave, multiplier in ((16, 1.5), (20, 1.5), (21, 1.65), (30, 1.65), (31, 1.8), (36, 1.8), (51, 1.8)):
         restored = state(f"fast_horde_{wave}_restored")
         ordinary = state(f"fast_horde_{wave}_ordinary")

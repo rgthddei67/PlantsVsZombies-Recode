@@ -1,11 +1,12 @@
 #pragma once
 
+#include "ImpThrowRules.h"
 #include "Zombie.h"
 
 /** 经典小鬼：由巨人抛出，完成抛物线和落地演出后恢复普通行走与啃食。 */
 class ImpZombie final : public Zombie {
 public:
-	/** 按当前装备/运动阶段读取实际稳态步速，吃饭或施法时不误用动作 clip。 */
+	/** 飞行时取投掷水平速度，落地后按地面步速推演。 */
 	float GetMineSimulationMoveSpeed() const override;
 	/** 出生仅使用小鬼行走轨；抛投运动由巨人投放时间线另行处理。 */
 	static ZombieMovementRules::BirthProfile GetBirthMovementProfile();
@@ -79,6 +80,6 @@ private:
 	Phase mPhase = Phase::WALKING;
 	float mAltitude = 0.0f;
 	float mVerticalVelocity = 0.0f;
-	float mHorizontalVelocity = 300.0f;
+	float mHorizontalVelocity = ImpThrowRules::HorizontalSpeed;
 	bool mThrowMovingRight = false;
 };
