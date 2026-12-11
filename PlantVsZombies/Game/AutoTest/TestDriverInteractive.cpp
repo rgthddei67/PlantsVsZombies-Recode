@@ -254,8 +254,13 @@ nlohmann::json TestDriver::BuildInteractiveState(bool fullState) {
 	}
 	// 已提交炮弹的公开落点让陪练避免连续把多门炮交在同一群即将死亡的目标上。
 	compact["cobFlights"]=nlohmann::json::array();
-	for(const auto& bullet:full.at("bullets")) if(bullet.value("cobCannonMotion",false))
-		compact["cobFlights"].push_back(Pick(bullet,{"cobTargetRow","cobTargetXInt","cobTargetYInt"}));
+	if (const auto bullets = full.find("bullets"); bullets != full.end()) {
+		for (const auto& bullet : *bullets) if (bullet.value("cobCannonMotion", false))
+			compact["cobFlights"].push_back(Pick(bullet, {"cobTargetRow", "cobTargetXInt", "cobTargetYInt"}));
+	}
+	// 工坊有独立的状态投影，试玩交给真人时也能读取难度、阶段和开波预告。
+	if (const auto workshop = full.find("workshop"); workshop != full.end())
+		compact["workshop"] = Pick(*workshop, {"difficulty", "phaseName", "completedWaves", "health", "energy", "plannedCount", "forecast"});
 	// 冷却与资金由卡本身导出；legalCells 只说明当前地形/占位资格，不能代替交易时复核。
 	auto* scene = dynamic_cast<GameScene*>(SceneManager::GetInstance().GetCurrentScene());
 	if (scene && scene->GetCardSlotManager() && compact.contains("cards")) {
