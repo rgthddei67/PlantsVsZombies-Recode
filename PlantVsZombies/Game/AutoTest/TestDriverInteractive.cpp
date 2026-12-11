@@ -4,6 +4,7 @@
 #include "../../DeltaTime.h"
 #include "../SceneManager.h"
 #include "../GameScene.h"
+#include "../WorkshopScene.h"
 #include "../CardSlotManager.h"
 #include "../Sun.h"
 #include "../Shovel.h"
@@ -34,16 +35,22 @@ void TestDriver::OnSceneUpdated() {
 		auto* current = SceneManager::GetInstance().GetCurrentScene();
 		auto* scene = dynamic_cast<GameScene*>(current);
 		auto* board = scene ? scene->GetBoard() : nullptr;
+		auto* workshop = dynamic_cast<WorkshopScene*>(current);
+		auto* world = workshop && workshop->GetBoard() ? &workshop->GetBoard()->GetWorkshop() : nullptr;
+		const std::array workshopState = world ? std::array{static_cast<int>(world->State()), world->CompletedWaves(), world->Health()}
+			: std::array{-1, -1, -1};
 		const int serial = board ? board->mColdStorage.searchSerial : -1;
 		const int phase = board ? static_cast<int>(board->GetState()) : -1;
 		const bool trophy = board && board->mTrophySpawned;
-		const bool changed = serial != mHumanLastDecision || phase != mHumanLastBoardState || trophy != mHumanLastTrophy;
+		const bool changed = serial != mHumanLastDecision || phase != mHumanLastBoardState || trophy != mHumanLastTrophy
+			|| workshopState != mHumanLastWorkshop;
 		if (mHumanRecordingFailed || (!changed && now < mNextHumanObservation)) return;
 		mHumanLastDecision = serial; mHumanLastBoardState = phase; mHumanLastTrophy = trophy;
+		mHumanLastWorkshop = workshopState;
 		mNextHumanObservation = now + std::chrono::milliseconds(kHumanObservationMilliseconds);
 		// 决策和胜负边沿立即留证；过渡页只记场景名，不让记录中断主人的游戏。
 		nlohmann::json state = {{"scene",current ? current->name : "none"}};
-		if (scene && scene->GetBoard()) state = BuildInteractiveState();
+		if (board || world) state = BuildInteractiveState();
 		const nlohmann::json record = {{"session",mSession},{"simulationSteps",mSimulationSteps},
 			{"gameTimeSeconds",DeltaTime::GetTotalTime()},{"state",state}};
 		std::ofstream output(std::filesystem::path(mLiveDir)/"observations.jsonl",std::ios::app);
@@ -228,7 +235,10 @@ bool TestDriver::ExecuteInteractive(const nlohmann::json& command) {
 
 nlohmann::json TestDriver::BuildInteractiveState(bool fullState) {
 	nlohmann::json full;
-	if (!BuildStateJson("interactive", full)) return {};
+	auto* workshop = dynamic_cast<WorkshopScene*>(SceneManager::GetInstance().GetCurrentScene());
+	if (!fullState && workshop && workshop->GetBoard())
+		full = {{"scene", workshop->name}, {"workshop", workshop->GetBoard()->GetWorkshop().InspectSummary()}};
+	else if (!BuildStateJson("interactive", full)) return {};
 	if (fullState) return full;
 	auto compact = Pick(full, {"scene", "boardState", "level", "levelName", "rows", "columns", "sun",
 		"wave", "maxWave", "paused", "pauseMenuOpen", "cards", "suns", "weather", "trophy",
@@ -260,7 +270,7 @@ nlohmann::json TestDriver::BuildInteractiveState(bool fullState) {
 	}
 	// 工坊有独立的状态投影，试玩交给真人时也能读取难度、阶段和开波预告。
 	if (const auto workshop = full.find("workshop"); workshop != full.end())
-		compact["workshop"] = Pick(*workshop, {"difficulty", "phaseName", "completedWaves", "health", "energy", "plannedCount", "forecast"});
+		compact["workshop"] = *workshop;
 	// 冷却与资金由卡本身导出；legalCells 只说明当前地形/占位资格，不能代替交易时复核。
 	auto* scene = dynamic_cast<GameScene*>(SceneManager::GetInstance().GetCurrentScene());
 	if (scene && scene->GetCardSlotManager() && compact.contains("cards")) {

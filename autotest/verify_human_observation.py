@@ -1,6 +1,7 @@
 """Verify passive real-time recording without allowing mailbox gameplay actions."""
 import json
 from pathlib import Path
+import sys
 import time
 from live import LiveClient
 
@@ -25,5 +26,36 @@ def verify(output):
     client.send([{'op':'quit'}])
     print('Passive time, read-only mailbox, full reply with compact recording and production rules passed.')
 
+def verify_workshop(output):
+    """Check successive workshop samples against the live compact and full projections."""
+    client = LiveClient(output)
+    try:
+        deadline = time.monotonic() + 60
+        while True:
+            reply = client.send([{"op": "observe"}])["state"]["workshop"]
+            if reply["phaseName"] == "planning" and reply["completedWaves"] == 1:
+                break
+            if time.monotonic() >= deadline:
+                raise TimeoutError("First workshop wave did not complete")
+            time.sleep(1)
+        full = client.send([{"op": "observe"}], full_state=True)["state"]["workshop"]
+        assert full["cells"] and "cells" not in reply
+        assert all(full[key] == value for key, value in reply.items())
+    finally:
+        client.send([{"op": "quit"}])
+    records = (client.mailbox / "observations.jsonl").read_bytes().splitlines()
+    samples = [json.loads(line)["state"]["workshop"] for line in records]
+    assert all(sample.keys() == reply.keys() for sample in samples)
+    assault = [sample for sample in samples if sample["phaseName"] == "assault"]
+    assert len(assault) >= 2 and assault[-1]["energy"] > assault[0]["energy"]
+    assert all(sample["completedWaves"] == 0 and sample["plannedCount"] == 3 for sample in assault)
+    assert samples[-1] == reply
+    print("Workshop live replies and consecutive passive samples contain the same compact battle fields.")
+
+
 if __name__=='__main__':
-    verify(Path('build/clang-release/autotest/out/human_observation_contract'))
+    root = Path('build/clang-release/autotest/out')
+    if '--workshop' in sys.argv:
+        verify_workshop(root / 'human_workshop_observation_contract')
+    else:
+        verify(root / 'human_observation_contract')

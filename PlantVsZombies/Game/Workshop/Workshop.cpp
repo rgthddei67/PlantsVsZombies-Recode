@@ -219,9 +219,8 @@ bool World::FocusedLane(int row) const {
     const AssaultPlan plan{mCompletedWaves + 1, mDifficulty, mOldSchedule, mOptionalSiege};
     if (!plan.SiegeLanes() && !plan.Formation() && !plan.Breach()) return row == FocusRoute(AssaultStage());
     const int total = mPhase == Phase::Planning ? PlannedSpawnCount(mCompletedWaves + 1, mCommissions.ChallengeForWave(mCompletedWaves + 1)) : mRemainingSpawns + mSpawned;
-    for (int i = 0; i < std::max(1, plan.SiegeLanes()); ++i)
-        if (plan.AttackRow(std::min((mPhase == Phase::Planning ? 0 : mSpawned) + i, total - 1), total, FocusRoute(AssaultStage())) == row) return true;
-    return false;
+    const int ordinal = mPhase == Phase::Planning ? 0 : std::max(0, std::min(mSpawned, total - 1));
+    return plan.FocusedLane(row, ordinal, total, FocusRoute(AssaultStage()));
 }
 bool World::SetOptionalSiege(bool enabled) {
     if (mDifficulty != Difficulty::Easy || mPhase != Phase::Planning || mCompletedWaves + 1 < SiegeStartWave || mOldSchedule) return false;
@@ -231,8 +230,17 @@ bool World::SetOptionalSiege(bool enabled) {
 std::string World::AssaultForecast(int wave, Challenge challenge) const {
     const bool current = wave == mCompletedWaves + 1;
     const AssaultPlan plan{wave, mDifficulty, current && mOldSchedule, current && mOptionalSiege};
-    const auto routes = plan.Routes();
-    return plan.Brief(PlannedSpawnCount(wave, challenge)) + (routes.empty() ? "" : "\n" + routes);
+    return plan.Forecast(PlannedSpawnCount(wave, challenge));
+}
+std::string World::AssaultForecast(int wave, const CommissionAssault& schedule) const {
+    const AssaultPlan plan{wave, mDifficulty, schedule.oldSchedule, schedule.optionalSiege};
+    return plan.Forecast(schedule.spawnCount);
+}
+std::optional<CommissionAssault> World::CommissionSchedule(const Commission& c) const {
+    if (c.assault || !c.IsBattle() || c.targetWave <= mCompletedWaves) return c.assault;
+    const bool current = c.targetWave == mCompletedWaves + 1;
+    const int total = current && mPhase != Phase::Planning ? mSpawned + mRemainingSpawns : PlannedSpawnCount(c.targetWave, c.challenge);
+    return CommissionAssault{PlannedSpawnCount(c.targetWave, Challenge::None), total, current && mOldSchedule, current && mOptionalSiege};
 }
 bool World::AcceptCommission(int offer) { return mPhase != Phase::Dead && mCommissions.Accept(offer, NextCommissionWave()); }
 bool World::AbandonCommission(int active) { return mPhase != Phase::Dead && mCommissions.Abandon(active); }
@@ -410,11 +418,11 @@ void World::EnsureAmmoQuota(int row, Ammo type) {
 bool World::SetRecipe(int i, int recipe) {
     return Valid(i) && mCells[i].type == Machine::Cooler && SetPlan(i, recipe);
 }
-bool World::SpendEnergy(float amount) {
+bool World::SpendEnergy(double amount) {
     if (mPhase == Phase::Dead || !std::isfinite(amount) || amount < 0 || mEnergy < amount) return false;
     mEnergy -= amount; return true;
 }
-void World::RefundEnergy(float amount) {
+void World::RefundEnergy(double amount) {
     if (std::isfinite(amount) && amount > 0) mEnergy += amount;
 }
 void World::RecordKill(int zombieID) {
@@ -761,11 +769,12 @@ void World::CommitSpawn() {
 void World::CompleteAssault() {
     if (mPhase != Phase::Assault || mRemainingSpawns != 0) return;
     if (mTailRemaining > 0) for (const auto& cell : mCells) if (cell.volleyRemaining > 0) return;
+    const CommissionAssault schedule{PlannedSpawnCount(mCompletedWaves + 1, Challenge::None), mSpawned, mOldSchedule, mOptionalSiege};
     mPhase = Phase::Planning; ++mCompletedWaves;
     mOldSchedule = mOptionalSiege = false;
     for (auto& [index, r] : mReactors) { r.power = 0; r.boost = false; r.stopped = false; r.legacyCooling = false; }
     mCommissions.Record(CommissionGoal::Survive);
-    mCommissions.OnWaveCompleted(mCompletedWaves);
+    mCommissions.OnWaveCompleted(mCompletedWaves, schedule);
     mWaveChallenge = Challenge::None;
     mAssaultTypes.clear();
     mLegacyAssault = false;
@@ -941,7 +950,7 @@ void World::ReadState(const nlohmann::json& s) {
     mTransportClock = ReadFloat(s, "transportClock", 0, TransportPeriod);
     mSpawnClock = ReadFloat(s, "spawnClock", -1, 5); // 首波普通袭击的出兵间隔为 5 s，波前检查点也可能保留该倒计时。
     // 准备期的 spawned 可能仍保存上一波计数，按当前波最大合法组合校验。
-    const int maxScheduled = std::max(LegacyMaxAssaultSpawns, (BaseAssaultCount(mCompletedWaves + 1) + 1) * 8);
+    const int maxScheduled = AssaultSaveCountLimit(mCompletedWaves + 1);
     mRemainingSpawns = ReadInt(s, "remainingSpawns", 0, maxScheduled);
     mSpawned = ReadInt(s, "spawned", 0, maxScheduled);
     Require(s.at("spawnRandom").is_number_integer() && s.at("spawnRandom") > 0 && s.at("spawnRandom") <= UINT32_MAX, "出怪随机状态错误");
@@ -1175,13 +1184,19 @@ bool World::Load(const nlohmann::json& document, std::string& error) {
         *this = std::move(candidate); error.clear(); return true;
     } catch (const std::exception& e) { error = e.what(); return false; }
 }
+nlohmann::json World::InspectSummary() const {
+    const int wave = mCompletedWaves + 1;
+    const int count = mPhase == Phase::Planning ? PlannedSpawnCount(wave, mCommissions.ChallengeForWave(wave)) : mSpawned + mRemainingSpawns;
+    const char* phase = mPhase == Phase::Planning ? "planning" : mPhase == Phase::Assault ? "assault" : "dead";
+    return {{"phaseName", phase}, {"completedWaves", mCompletedWaves}, {"difficulty", static_cast<int>(mDifficulty)},
+        {"health", mHealth}, {"energy", mEnergy}, {"plannedCount", count},
+        {"forecast", AssaultPlan{wave, mDifficulty, mOldSchedule, mOptionalSiege}.Forecast(count)}};
+}
 nlohmann::json World::Inspect() const {
-    auto j = SaveState(); j["phaseName"] = mPhase == Phase::Planning ? "planning" : mPhase == Phase::Assault ? "assault" : "dead";
+    auto j = SaveState();
+    j.update(InspectSummary());
     const auto bonuses = mCommissions.Bonuses();
     j["traitBonuses"] = {{"damage", bonuses.damage}, {"health", bonuses.health}, {"production", bonuses.production}, {"power", bonuses.power}, {"sunshine", bonuses.sunshine}};
-    const int wave = mCompletedWaves + 1;
-    j["plannedCount"] = PlannedSpawnCount(wave, mPhase == Phase::Planning ? mCommissions.ChallengeForWave(wave) : mWaveChallenge);
-    j["forecast"] = AssaultForecast(wave, mPhase == Phase::Planning ? mCommissions.ChallengeForWave(wave) : mWaveChallenge);
     j["refreshWavesRemaining"] = Commissions::RefreshWavesRemaining(mCompletedWaves);
     j["challenge"] = {{"name", ChallengeRules().name}, {"count", ChallengeRules().count}, {"health", ChallengeRules().health},
         {"movement", ChallengeRules().movement}, {"power", ChallengeRules().power}, {"lockFormation", ChallengeRules().lockFormation}};

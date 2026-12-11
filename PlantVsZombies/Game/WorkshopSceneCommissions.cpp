@@ -30,8 +30,9 @@ std::string TaskReward(const Workshop::Commission& c) {
 // 左侧已接条目只保留冻结的挑战，目标波由右栏的正式任务持有。
 std::string BattleSummary(const Workshop::World& world, const Workshop::Commission& commission) {
     const auto& rules = Workshop::DescribeChallenge(commission.challenge);
-    auto text = commission.targetWave > 0
-        ? std::format("第{}波 · {}→{}只", commission.targetWave, world.PlannedSpawnCount(commission.targetWave, Workshop::Challenge::None), world.PlannedSpawnCount(commission.targetWave, commission.challenge))
+    const auto schedule = world.CommissionSchedule(commission);
+    auto text = schedule ? std::format("第{}波 · {}→{}只", commission.targetWave, schedule->baseCount, schedule->spawnCount)
+        : commission.targetWave > 0 ? std::format("第{}波 · 旧档无排期记录", commission.targetWave)
         : std::string("已接取");
     if (rules.movement > 1) text += std::format(" · 移速×{:g}", rules.movement);
     return text;
@@ -205,8 +206,8 @@ void WorkshopScene::OpenCommissionDetails(int index, bool active) {
             if (commission.blueprint != Workshop::Blueprint::Count) lines.emplace_back(Workshop::Text("commission.blueprint_free_use"));
             if (commission.IsBattle()) {
                 lines.push_back(BattleSummary(World(), commission));
-                if (commission.targetWave > 0) {
-                    const auto forecast = World().AssaultForecast(commission.targetWave, commission.challenge);
+                if (const auto schedule = World().CommissionSchedule(commission)) {
+                    const auto forecast = World().AssaultForecast(commission.targetWave, *schedule);
                     const auto split = forecast.find('\n');
                     lines.push_back(forecast.substr(0, split));
                     if (split != std::string::npos) lines.push_back(forecast.substr(split + 1));

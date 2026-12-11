@@ -1,5 +1,6 @@
 #include "WorkshopCommissions.h"
 #include "Workshop.h"
+#include "WorkshopRoster.h"
 #include <algorithm>
 #include <cmath>
 #include <numeric>
@@ -51,11 +52,14 @@ float Seconds(const nlohmann::json& j, const char* key, float maximum) {
     return static_cast<float>(number);
 }
 nlohmann::json SaveCommission(const Commission& c) {
-    return {{"id", c.id}, {"goal", static_cast<int>(c.goal)}, {"status", static_cast<int>(c.status)},
+    nlohmann::json saved = {{"id", c.id}, {"goal", static_cast<int>(c.goal)}, {"status", static_cast<int>(c.status)},
         {"difficulty", c.difficulty}, {"target", c.target}, {"progress", c.progress},
         {"sunReward", c.sunReward}, {"reactorKits", c.reactorKits}, {"remaining", c.remaining}, {"blueprint", static_cast<int>(c.blueprint)},
         {"challenge", static_cast<int>(c.challenge)}, {"targetWave", c.targetWave}, {"timeLimit", c.timeLimit},
         {"trait", static_cast<int>(c.trait)}, {"legacy", c.legacy}, {"startupDelivery", c.startupDelivery}};
+    if (c.assault) saved["assault"] = {{"baseCount", c.assault->baseCount}, {"spawnCount", c.assault->spawnCount},
+        {"oldSchedule", c.assault->oldSchedule}, {"optionalSiege", c.assault->optionalSiege}};
+    return saved;
 }
 Commission ReadCommission(const nlohmann::json& j, int waves) {
     Commission c;
@@ -76,6 +80,13 @@ Commission ReadCommission(const nlohmann::json& j, int waves) {
     c.trait = static_cast<Trait>(Integer(j, "trait", 0, TraitCount));
     Require(j.at("legacy").is_boolean(), "旧委托标记类型错误"); c.legacy = j.at("legacy").get<bool>();
     Require(c.IsBattle() == (c.goal == CommissionGoal::Battle), "战斗委托目标不一致");
+    if (auto it = j.find("assault"); it != j.end()) {
+        Require(c.IsBattle() && c.targetWave > 0 && c.targetWave <= waves
+            && (c.status == CommissionStatus::Ready || c.status == CommissionStatus::Expired), "委托排期记录与状态不符");
+        const int limit = AssaultSaveCountLimit(c.targetWave);
+        c.assault = CommissionAssault{Integer(*it, "baseCount", 1, limit), Integer(*it, "spawnCount", 0, limit),
+            it->at("oldSchedule").get<bool>(), it->at("optionalSiege").get<bool>()};
+    }
     if (c.IsBattle()) {
         const auto& challenge = DescribeChallenge(c.challenge);
         Require(!c.legacy && c.target == 1 && c.timeLimit == 0 && challenge.difficulty == c.difficulty
@@ -197,8 +208,11 @@ void Commissions::Tick(float seconds) {
         if (c.remaining == 0) c.status = CommissionStatus::Expired;
     }
 }
-void Commissions::OnWaveCompleted(int completedWaves) {
-    for (auto& c : mActive) if (c.status == CommissionStatus::Running && c.IsBattle() && c.targetWave == completedWaves) Complete(c);
+void Commissions::OnWaveCompleted(int completedWaves, std::optional<CommissionAssault> assault) {
+    for (auto& c : mActive) if (c.IsBattle() && c.targetWave == completedWaves) {
+        c.assault = assault;
+        if (c.status == CommissionStatus::Running) Complete(c);
+    }
     if (completedWaves > 0 && completedWaves % CommissionRefreshWaves == 0) Refresh(completedWaves);
 }
 /** 在达标边沿锁定结果；领奖和读档不再消费随机数，已满档位不改抽其他档位。 */

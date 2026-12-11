@@ -26,7 +26,7 @@ Vector WorkshopScene::WorkshopPointer() const {
 
 void WorkshopScene::RefreshTouchViewport() {
     SDL_FRect rect{};
-    if (!mLoadFailed && !mUIManager.GetTopActiveMessageBox())
+    if (!mLoadFailed && !mChoosingDifficulty && !mUIManager.GetTopActiveMessageBox())
         rect = mFrontView ? SDL_FRect{207, 88, SCENE_WIDTH - 207, 487} : SDL_FRect{kGridX, kGridY, kViewW, kViewH};
     GameAPP::GetInstance().GetInputHandler().SetTouchViewport(rect);
 }

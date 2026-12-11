@@ -58,19 +58,43 @@ struct AssaultPlan {
         // 后半程只换最后一路，其他路线保持火力压力。
         return (Lead() + slot + (switched && slot == SiegeLanes() - 1 ? 1 : 0)) % Rows;
     }
+    /** 返回当前围攻的前/后半段（0/1），其余出兵时段返回 -1。 */
+    int SiegeStage(float time) const {
+        const int lanes = SiegeLanes();
+        if (!lanes) return -1;
+        const float length = lanes == 3 ? HardSiegeSeconds : NormalSiegeSeconds;
+        const float start = std::clamp(Duration() - length, 0.f, Duration() * .20f);
+        if (time < start || time >= start + length) return -1;
+        return time >= start + length * .5f ? 1 : 0;
+    }
+    int BreachLane(int group, int slot) const { return (Lead() + group * 2 + slot) % Rows; }
+    /** 高亮当前阶段的主攻路线，单只骚扰兵不改变补弹提示。 */
+    bool FocusedLane(int row, int ordinal, int total, int regular) const {
+        if (!Formation() && !Breach() && !SiegeLanes()) return row == regular;
+        const float time = Arrival(ordinal, total);
+        if (Formation() && (ordinal <= 2 || (Rush() && time < 10)) && row == Lead()) return true;
+        const int stage = SiegeStage(time);
+        if (stage >= 0) {
+            for (int slot = 0; slot < SiegeLanes(); ++slot) if (row == SiegeLane(slot, stage == 1)) return true;
+            return false;
+        }
+        if (Breach()) {
+            const int group = ordinal >= FirstGroup(total) ? 1 : 0;
+            return row == BreachLane(group, 0) || row == BreachLane(group, 1);
+        }
+        return row == regular;
+    }
     int AttackRow(int ordinal, int total, int regular) const {
         const int lanes = SiegeLanes();
         if (!lanes && !Formation() && !Breach()) return regular;
         const float time = Arrival(ordinal, total);
         if (Formation() && (ordinal == 1 || ordinal == 2)) return Lead();
         if (Rush() && time < 10 && ordinal % 3 != 2) return Lead();
-        const float length = lanes == 3 ? HardSiegeSeconds : NormalSiegeSeconds;
-        const float start = std::clamp(Duration() - length, 0.f, Duration() * .20f);
-        if (lanes && time >= start && time < start + length)
-            return SiegeLane(ordinal % lanes, time >= start + length * .5f);
+        const int stage = SiegeStage(time);
+        if (stage >= 0) return SiegeLane(ordinal % lanes, stage == 1);
         if (Breach()) {
             const int group = ordinal >= FirstGroup(total) ? 1 : 0;
-            return ordinal % 4 == 3 ? regular : (Lead() + group * 2 + ordinal % 2) % Rows;
+            return ordinal % 4 == 3 ? regular : BreachLane(group, ordinal % 2);
         }
         return regular;
     }
@@ -118,10 +142,14 @@ struct AssaultPlan {
             result += std::format("{}路转{}路", SiegeLane(lanes - 1, false) + 1, SiegeLane(lanes - 1, true) + 1);
         }
         if (Breach()) result += std::format("{}攻坚 {}、{}路 → {}、{}路", result.empty() ? "" : "；",
-            Lead() + 1, (Lead() + 1) % Rows + 1, (Lead() + 2) % Rows + 1, (Lead() + 3) % Rows + 1);
+            BreachLane(0, 0) + 1, BreachLane(0, 1) + 1, BreachLane(1, 0) + 1, BreachLane(1, 1) + 1);
         if (Formation()) result += std::format("{}{}路{}", result.empty() ? "" : "；", Lead() + 1,
             Rush() ? "铁桶带橄榄球，前10秒快攻" : wave > 16 ? "扶梯带撑杆" : "铁桶带撑杆");
         return result;
+    }
+    std::string Forecast(int total) const {
+        const auto routes = Routes();
+        return Brief(total) + (routes.empty() ? "" : "\n" + routes);
     }
 };
 }

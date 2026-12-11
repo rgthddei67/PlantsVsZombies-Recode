@@ -1,0 +1,11 @@
+{
+  "interactive": true,
+  "humanObservation": true,
+  "commands": [
+    {"op": "wait_frames", "value": 80},
+    {"op": "click", "target": "main_menu_workshop", "hold_frames": 6},
+    {"op": "wait_frames", "value": 8},
+    {"op": "workshop", "action": "start"},
+    {"op": "set_timescale", "value": 3}
+  ]
+}

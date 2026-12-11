@@ -69,6 +69,11 @@ inline constexpr int BaseAssaultCount(int wave, bool legacyAssault = false) {
     return total;
 }
 
+/** 存档中可接受的排期规模，覆盖旧名单和当前波型、委托倍率的最大组合。 */
+inline constexpr int AssaultSaveCountLimit(int wave) {
+    return std::max(LegacyMaxAssaultSpawns, (BaseAssaultCount(wave) + 1) * 8);
+}
+
 struct Threat {
     int wave; ZombieType type; const char* name;
     int period, slot; // period 同时表达新池稀有度；slot 仅用于旧版定表迁移，零基序号

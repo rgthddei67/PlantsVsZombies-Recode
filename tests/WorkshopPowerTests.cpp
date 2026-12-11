@@ -230,6 +230,18 @@ SupplyResult CompareDispatch(int mode, int grid = 5, float focusDemand = 1.35f) 
 }
 
 void TestWorkshopPower() {
+    {
+        auto fractional = Fixture(0);
+        auto state = fractional->Save();
+        state["state"]["storedKwh"] = 0;
+        for (double sun : {12.1, 7.19}) {
+            state["state"]["energy"] = sun;
+            Load(*fractional, state);
+            const double quoted = fractional->Purchasable(1.0);
+            Check(fractional->BuyElectricity(1.0) && fractional->StoredElectricity() == quoted
+                && fractional->Energy() == 0, "balance-limited purchase spends the exact fractional balance");
+        }
+    }
     Check(UpgradeCost(75, 1) == 75 && UpgradeCost(150, 2) == 300 && GridCosts[1] == 225 && GridCosts[5] == 1500, "only grid upgrades cost 1.5 times; machines and plants unchanged");
     auto w = Fixture(2);
     Check(!w->BuyElectricity(.25) && w->Build(26, Machine::Battery, 0) && w->ConnectPower(MainPowerSource, 26)

@@ -299,8 +299,8 @@ public:
     /** 首次部署一种弹药消费者时，若当前配额为零，自动从其他配额拨出空间。 */
     void EnsureAmmoQuota(int row, Ammo type);
     bool SetRecipe(int index, int recipe);
-    bool SpendEnergy(float amount);
-    void RefundEnergy(float amount);
+    bool SpendEnergy(double amount);
+    void RefundEnergy(double amount);
     /** 真实战斗死亡；同一稳定 ID 在本波只领一次收益，匿名 ID 仅供独立模型夹具。 */
     void RecordKill(int zombieID = -1);
     int PendingScrap() const { return mPendingScrap; }
@@ -328,6 +328,9 @@ public:
     bool SetOptionalSiege(bool enabled);
     /** 接单和开波预告共用实际排期，含参与路线与两段攻坚的只数。 */
     std::string AssaultForecast(int wave, Challenge challenge) const;
+    /** 当前或未来委托返回排期预览，历史委托返回实际记录，缺失的历史返回空值。 */
+    std::optional<CommissionAssault> CommissionSchedule(const Commission& commission) const;
+    std::string AssaultForecast(int wave, const CommissionAssault& schedule) const;
     bool FocusedLane(int row) const;
     /** 工厂与前线共用的简短波型和当前攻坚段。 */
     std::string AssaultStatus() const;
@@ -353,6 +356,8 @@ public:
     /** 完整预检后提交；坏档/未来版本返回 false，保持当前对象不变。 */
     bool Load(const nlohmann::json& document, std::string& error);
     nlohmann::json Inspect() const;
+    /** 真人试玩每秒采样的基地与波次摘要，跳过工厂格子及完整存档序列化。 */
+    nlohmann::json InspectSummary() const;
     std::string Status(int index) const;
     /** 准备阶段也可检查线路；side 仅用于分流器相对右侧的出口。 */
     OutputInfo InspectOutput(int index, bool side = false) const;

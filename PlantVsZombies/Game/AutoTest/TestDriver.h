@@ -1,6 +1,7 @@
 #pragma once
 #ifndef _TESTDRIVER_H
 #define _TESTDRIVER_H
+#include <array>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -166,6 +167,7 @@ private:
 	bool mBackgroundCommander = false; // 性能夹具可显式启用；真人观察默认启用，批量训练默认同步
 	bool mHumanRecordingFailed = false;
 	int mHumanLastDecision = -1, mHumanLastBoardState = -1;
+	std::array<int, 3> mHumanLastWorkshop{-1, -1, -1}; // 阶段、守波数或生命变化时立即记录
 	bool mHumanLastTrophy = false;
 	std::chrono::steady_clock::time_point mNextHumanObservation{};
 	bool mInteractive = false;

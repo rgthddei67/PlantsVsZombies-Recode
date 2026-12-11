@@ -92,7 +92,55 @@ void CheckLateRewardOdds() {
 }
 }
 
+/** 同一波走正式出兵与收波入口，核对攻坚换路以及围攻委托结算后的历史。 */
+static void CheckAssaultDisplay() {
+    using namespace Workshop;
+    auto world = std::make_unique<World>();
+    std::string error;
+    world->SeedBase(1, Difficulty::Hard);
+    auto base = world->Save();
+    base["state"]["completedWaves"] = 49;
+    Check(world->Load(base, error), "load hard wave 50");
+    auto checkLanes = [&](int first, int second) {
+        for (int row = 0; row < Rows; ++row)
+            Check(world->FocusedLane(row) == (row == first || row == second), "highlight both breach lanes and only those lanes");
+    };
+    checkLanes(3, 4);
+    Check(world->StartAssault(), "start standalone breach");
+    for (int step = 0; world->Spawned() < 72 && step < 400; ++step) {
+        world->Tick(.25f);
+        while (world->NextSpawnRow() >= 0 && world->Spawned() < 72) {
+            checkLanes(3, 4);
+            world->CommitSpawn();
+        }
+    }
+    Check(world->Spawned() == 72, "reached second breach stage");
+    checkLanes(0, 1);
+
+    base["state"]["difficulty"] = static_cast<int>(Difficulty::Easy);
+    base["state"]["completedWaves"] = 24;
+    BattleOffer(base, Challenge::DoubleHorde);
+    Check(world->Load(base, error) && world->AcceptCommission(4) && world->SetOptionalSiege(true)
+        && world->StartAssault() && world->RemainingSpawns() == 122, "start optional signed siege after accepting offer");
+    const auto forecast = world->AssaultForecast(25, Challenge::DoubleHorde);
+    for (int step = 0; world->RemainingSpawns() && step < 400; ++step) {
+        world->Tick(.25f);
+        while (world->NextSpawnRow() >= 0) world->CommitSpawn();
+    }
+    world->CompleteAssault();
+    auto completed = world->Save();
+    Check(world->Load(completed, error), "reload completed optional siege");
+    const auto& task = world->Tasks().Active().at(0);
+    const auto history = world->CommissionSchedule(task);
+    Check(task.status == CommissionStatus::Ready && history && history->baseCount == 61 && history->spawnCount == 122
+        && world->AssaultForecast(25, *history) == forecast, "ready commission keeps actual size and routes");
+    completed["state"]["commissions"]["active"][0].erase("assault");
+    Check(world->Load(completed, error) && !world->CommissionSchedule(world->Tasks().Active().at(0))
+        && world->ClaimCommission(0), "historical reward without saved schedule stays claimable");
+}
+
 void TestWorkshopCommissions() {
+    CheckAssaultDisplay();
     {
         auto hard = std::make_unique<World>();
         hard->SeedBase(123, Difficulty::Hard);

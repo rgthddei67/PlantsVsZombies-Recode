@@ -45,13 +45,16 @@ double World::StorageCapacity() const {
 
 double World::Purchasable(double requested) const {
     if (mPhase != Phase::Planning || !std::isfinite(requested) || requested <= 0) return 0;
-    return std::clamp(std::min(requested, static_cast<double>(mEnergy) / ElectricityPrice()), 0.0,
+    return std::clamp(std::min(requested, mEnergy / ElectricityPrice()), 0.0,
         std::max(0.0, StorageCapacity() - mStoredKwh));
 }
 
 bool World::BuyElectricity(double requested) {
     const double amount = Purchasable(requested);
-    if (amount <= 0 || !SpendEnergy(static_cast<float>(amount * ElectricityPrice()))) return false;
+    // 报价受余额限制时全额结清，避免除后再乘的舍入让扣款超额或留下零头。
+    const double price = ElectricityPrice();
+    const double cost = amount == mEnergy / price ? mEnergy : std::min(mEnergy, amount * price);
+    if (amount <= 0 || !SpendEnergy(cost)) return false;
     mStoredKwh += amount;
     return true;
 }

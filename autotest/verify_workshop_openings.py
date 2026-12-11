@@ -144,7 +144,7 @@ def generate(style):
         op("workshop_snapshot", action="save", name=f"after{wave}")
     op("quit")
     script = ROOT / "generated" / f"workshop_hard_opening_{style}.json"
-    script.parent.mkdir(exist_ok=True)
+    script.parent.mkdir(parents=True, exist_ok=True)
     script.write_text(json.dumps(dict(workshopDifficultyDialog=True, commands=commands), indent=1), encoding="utf-8")
     print(script)
 

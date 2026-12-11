@@ -1,6 +1,7 @@
 #pragma once
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 #include <nlohmann/json.hpp>
@@ -26,6 +27,12 @@ const char* CommissionDifficultyName(int difficulty);
 /** 有候选蓝图时的抽取百分比，wave 为该批委托刷新后即将开始的波号。 */
 int BlueprintDropPercent(int difficulty, int wave);
 
+/** 本波实际采用的出兵数量及路线规则，随已接委托保留到领奖或放弃。 */
+struct CommissionAssault {
+    int baseCount, spawnCount;
+    bool oldSchedule, optionalSiege;
+};
+
 struct Commission {
     std::uint64_t id = 0;
     CommissionGoal goal = CommissionGoal::Produce;
@@ -36,6 +43,7 @@ struct Commission {
     Blueprint blueprint = Blueprint::Count;
     Challenge challenge = Challenge::None;
     int targetWave = 0;
+    std::optional<CommissionAssault> assault; // 收波时从本波名单取证；早期旧档可能没有记录
     float timeLimit = 0;
     Trait trait = Trait::Count;
     bool startupDelivery = false; // 困难基地头两批的戴夫急需配送单
@@ -51,7 +59,7 @@ public:
     void Reset(std::uint32_t seed = 0x4D595DF4u, int completedWaves = 0, bool hardBase = false);
     void Tick(float seconds);
     /** 仅在正式守波结算时调用一次；按累计波次刷新，保留已接任务。 */
-    void OnWaveCompleted(int completedWaves);
+    void OnWaveCompleted(int completedWaves, std::optional<CommissionAssault> assault = std::nullopt);
     void Record(CommissionGoal goal, int amount = 1);
     bool CanAccept(int offer) const;
     bool Accept(int offer, int nextWave = 1);

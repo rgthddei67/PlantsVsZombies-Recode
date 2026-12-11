@@ -916,6 +916,7 @@ void WorkshopScene::Update() {
     }
     if (mChoosingDifficulty) {
         if (!mUIManager.GetTopActiveMessageBox()) ChooseBaseDifficulty();
+        RefreshTouchViewport();
         return;
     }
     if (mFirstVisit) {
