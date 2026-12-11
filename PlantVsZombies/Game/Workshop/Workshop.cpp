@@ -1,3 +1,4 @@
+#include "WorkshopAssault.h"
 #include "Workshop.h"
 #include "WorkshopText.h"
 #include "WorkshopRoster.h"
@@ -163,6 +164,7 @@ int Capacity(Machine type, int level) {
 World::World() { Reset(); }
 
 void World::Reset() {
+    mDifficulty = Difficulty::Normal; mOldSchedule = mOptionalSiege = false;
     mCommissions.Reset();
     mWaveChallenge = Challenge::None;
     mSpawnRandom = 0xA341316Cu; mAssaultTypes.clear();
@@ -195,14 +197,48 @@ int World::BuildCost(Machine type) const {
     return type == Machine::PressureGrower && mCommissions.FreeUses(Blueprint::PressureGrower) > 0 ? 0 : Describe(type).cost;
 }
 int World::PlannedSpawnCount(int wave, Challenge challenge) const {
-    return BaseAssaultCount(wave, mLegacyAssault && wave == mCompletedWaves + 1) * DescribeChallenge(challenge).count;
+    const bool current = wave == mCompletedWaves + 1;
+    return AssaultPlan{wave, mDifficulty, current && mOldSchedule, current && mOptionalSiege}.Count(challenge, current && mLegacyAssault);
+}
+const char* World::DifficultyName() const {
+    constexpr std::array names{"简单", "普通", "困难"};
+    return names.at(static_cast<int>(mDifficulty));
+}
+std::string World::AssaultStatus() const {
+    const int wave = mCompletedWaves + 1;
+    const AssaultPlan plan{wave, mDifficulty, mOldSchedule, mOptionalSiege};
+    const int total = mPhase == Phase::Planning ? PlannedSpawnCount(wave, mCommissions.ChallengeForWave(wave)) : mSpawned + mRemainingSpawns;
+    if (plan.Breach() && mPhase == Phase::Assault)
+        return std::format("攻坚第{}段 · 已入场 {}/{}", mSpawned < plan.FirstGroup(total) ? 1 : 2, mSpawned, total);
+    if (plan.SiegeLanes() || plan.Formation() || plan.Breach()) return plan.Compact(total);
+    if (ChallengeRules().mechanisms) return std::format("{} · {}只", ChallengeRules().name, total);
+    if (FocusRoute(0) < 0) return std::format("五路来敌 · {}只", total);
+    return std::format("主攻 {} → {} → {} 路 · {}只", FocusRoute(0) + 1, FocusRoute(1) + 1, FocusRoute(2) + 1, total);
+}
+bool World::FocusedLane(int row) const {
+    const AssaultPlan plan{mCompletedWaves + 1, mDifficulty, mOldSchedule, mOptionalSiege};
+    if (!plan.SiegeLanes() && !plan.Formation() && !plan.Breach()) return row == FocusRoute(AssaultStage());
+    const int total = mPhase == Phase::Planning ? PlannedSpawnCount(mCompletedWaves + 1, mCommissions.ChallengeForWave(mCompletedWaves + 1)) : mRemainingSpawns + mSpawned;
+    for (int i = 0; i < std::max(1, plan.SiegeLanes()); ++i)
+        if (plan.AttackRow(std::min((mPhase == Phase::Planning ? 0 : mSpawned) + i, total - 1), total, FocusRoute(AssaultStage())) == row) return true;
+    return false;
+}
+bool World::SetOptionalSiege(bool enabled) {
+    if (mDifficulty != Difficulty::Easy || mPhase != Phase::Planning || mCompletedWaves + 1 < SiegeStartWave || mOldSchedule) return false;
+    mOptionalSiege = enabled;
+    return true;
+}
+std::string World::AssaultForecast(int wave, Challenge challenge) const {
+    const bool current = wave == mCompletedWaves + 1;
+    const AssaultPlan plan{wave, mDifficulty, current && mOldSchedule, current && mOptionalSiege};
+    const auto routes = plan.Routes();
+    return plan.Brief(PlannedSpawnCount(wave, challenge)) + (routes.empty() ? "" : "\n" + routes);
 }
 bool World::AcceptCommission(int offer) { return mPhase != Phase::Dead && mCommissions.Accept(offer, NextCommissionWave()); }
 bool World::AbandonCommission(int active) { return mPhase != Phase::Dead && mCommissions.Abandon(active); }
 bool World::ClaimCommission(int active) {
     if (mPhase == Phase::Dead) return false;
-    if (active < 0 || active >= static_cast<int>(mCommissions.Active().size())
-        || mCommissions.Active()[active].sunReward > EnergyLimit - mEnergy) return false;
+    if (active < 0 || active >= static_cast<int>(mCommissions.Active().size())) return false;
     const int kits = mCommissions.Active()[active].reactorKits;
     const int reward = mCommissions.Claim(active);
     if (reward < 0) return false;
@@ -256,7 +292,7 @@ bool World::Remove(int i) {
     if (!Valid(i) || mPhase == Phase::Dead || mCells[i].type == Machine::Empty) return false;
     if (mCells[i].type == Machine::Battery && mCells[i].powerSource == MainPowerSource
         && mStoredKwh > StorageCapacity() - BatteryStorage + 1e-8) return false;
-    mEnergy = std::min(EnergyLimit, mEnergy + RemoveRefund(i));
+    mEnergy += RemoveRefund(i);
     mReactors.erase(i);
     if (mCells[i].type == Machine::WellPump) for (auto& [owner, r] : mReactors)
         for (int p = 0; p < 2; ++p) if (r.pumps[p] == i) {
@@ -379,7 +415,7 @@ bool World::SpendEnergy(float amount) {
     mEnergy -= amount; return true;
 }
 void World::RefundEnergy(float amount) {
-    if (std::isfinite(amount) && amount > 0) mEnergy = std::min(EnergyLimit, mEnergy + amount);
+    if (std::isfinite(amount) && amount > 0) mEnergy += amount;
 }
 void World::RecordKill(int zombieID) {
     if (mPhase != Phase::Assault || (zombieID >= 0 && !mRewardedZombieIDs.insert(zombieID).second)) return;
@@ -413,13 +449,15 @@ bool World::StartAssault(bool reconnectPipes) {
     mWaveChallenge = mCommissions.ChallengeForWave(mCompletedWaves + 1);
     mRemainingSpawns = PlannedSpawnCount(mCompletedWaves + 1, mWaveChallenge);
     mAssaultTypes = RollAssaultTypes(mCompletedWaves + 1, mRemainingSpawns, mSpawnRandom, ChallengeRules().eliteWeight);
+    AssaultPlan{mCompletedWaves + 1, mDifficulty, mOldSchedule, mOptionalSiege}.Arrange(mAssaultTypes);
     mSpawnClock = 1; return true;
 }
-void World::SeedBase(std::uint32_t seed) {
+void World::SeedBase(std::uint32_t seed, Difficulty difficulty) {
     if (mCompletedWaves != 0 || mPhase != Phase::Planning) return;
     mSpawnRandom = seed ? seed : 1;
     mReactorRandom = (mSpawnRandom ^ 0xA5D76B91u) | 1u;
-    mCommissions.Reset(seed ^ 0x9E3779B9u);
+    mDifficulty = difficulty;
+    mCommissions.Reset(seed ^ 0x9E3779B9u, 0, difficulty == Difficulty::Hard);
 }
 bool World::Retry() {
     if (mPhase != Phase::Dead || mCheckpoint.is_null()) return false;
@@ -591,6 +629,7 @@ void World::Tick(float seconds) {
     // 准备期只允许施工，不能靠等待囤阳光、弹药或推进电路；保留所有周期余时到开波。
     if (mPhase != Phase::Assault || !std::isfinite(seconds) || seconds <= 0) return;
     // 有限子步避免游戏倍速改变物流/战斗结果，并允许纯逻辑测试推进长时间。
+    const float spawnCarry = std::min(seconds, 1.f);
     while (seconds > 0.000001f && mPhase == Phase::Assault) {
         const float dt = std::min(seconds, FactoryStep); seconds -= dt;
         mCommissions.Tick(dt);
@@ -613,7 +652,7 @@ void World::Tick(float seconds) {
             it->second = std::max(0.0f, it->second - dt);
             if (it->second <= 0) it = mPlantCooldowns.erase(it); else ++it;
         }
-        mEnergy = std::min(EnergyLimit, mEnergy + SolarProduction() * dt);
+        mEnergy += SolarProduction() * dt;
         for (int i = 0; i < CellCount; ++i) {
             auto& c = mCells[i];
             // 炮台 A 口只许可开火；待机时仍充能，已开始的一轮也不会被信号变化截断。
@@ -672,7 +711,7 @@ void World::Tick(float seconds) {
             if (c.type == Machine::Recycler && c.Inventory(Ammo::Scrap) > 0) {
                 const float period = ProductionPeriod(c.type, c.level);
                 c.clock = std::min(period, c.clock) + processingDt;
-                if (c.clock >= period && mEnergy < EnergyLimit) {
+                if (c.clock >= period) {
                     c.clock -= period; --c.Inventory(Ammo::Scrap); RefundEnergy(ScrapEnergy); ++mRecycled;
                 } else c.clock = std::min(period, c.clock);
             }
@@ -681,8 +720,8 @@ void World::Tick(float seconds) {
         mCommissions.Record(CommissionGoal::Recycle, mRecycled - recycledBefore);
         mTransportClock += dt;
         if (mTransportClock >= TransportPeriod) { mTransportClock -= TransportPeriod; TransportStep(); }
-        // 等待 Board 实际生成时只保留一个子步余差，生成重试或长 Tick 仍可安全存读。
-        if (mRemainingSpawns > 0) mSpawnClock = std::max(-dt, mSpawnClock - dt);
+        // 保留本步到期的同批出兵；对象创建失败或超长 Tick 最多积欠一秒。
+        if (mRemainingSpawns > 0) mSpawnClock = std::max(-spawnCarry, mSpawnClock - dt);
     }
 }
 
@@ -706,21 +745,24 @@ int World::NextSpawnRow() const {
     if (focus < 0) return mSpawned % Rows;
     const int local = mSpawned - (stage ? StageSpawnEnd(stage - 1) : 0);
     // 每五只约三只攻主路，其余轮流骚扰另外四路；总量、间隔和僵尸种类保持原规则。
-    if (local % 5 < 3) return focus;
-    return (focus + 1 + (local / 5 * 2 + local % 5 - 3) % (Rows - 1)) % Rows;
+    const int regular = local % 5 < 3 ? focus : (focus + 1 + (local / 5 * 2 + local % 5 - 3) % (Rows - 1)) % Rows;
+    return AssaultPlan{mCompletedWaves + 1, mDifficulty, mOldSchedule, mOptionalSiege}.AttackRow(mSpawned, mSpawned + mRemainingSpawns, regular);
 }
 void World::CommitSpawn() {
     if (NextSpawnRow() < 0) return;
-    const int pacingCount = AssaultPacingCount(mCompletedWaves + 1);
+    const AssaultPlan plan{mCompletedWaves + 1, mDifficulty, mOldSchedule, mOptionalSiege};
     const int totalCount = mSpawned + mRemainingSpawns;
     // 保留首尾到场时刻：前八波减量会拉开间隔，尸潮加量会缩短间隔；读档按已排好的名单推进。
-    mSpawnClock += std::max(0.8f, 2.5f - mCompletedWaves * 0.08f) * (pacingCount - 1.0f) / std::max(1, totalCount - 1);
+    if (mOldSchedule)
+        mSpawnClock += std::max(0.8f, 2.5f - mCompletedWaves * .08f) * (AssaultPacingCount(mCompletedWaves + 1) - 1.f) / std::max(1, totalCount - 1);
+    else mSpawnClock += plan.Arrival(mSpawned + 1, totalCount) - plan.Arrival(mSpawned, totalCount);
     ++mSpawned; --mRemainingSpawns;
 }
 void World::CompleteAssault() {
     if (mPhase != Phase::Assault || mRemainingSpawns != 0) return;
     if (mTailRemaining > 0) for (const auto& cell : mCells) if (cell.volleyRemaining > 0) return;
     mPhase = Phase::Planning; ++mCompletedWaves;
+    mOldSchedule = mOptionalSiege = false;
     for (auto& [index, r] : mReactors) { r.power = 0; r.boost = false; r.stopped = false; r.legacyCooling = false; }
     mCommissions.Record(CommissionGoal::Survive);
     mCommissions.OnWaveCompleted(mCompletedWaves);
@@ -728,7 +770,7 @@ void World::CompleteAssault() {
     mAssaultTypes.clear();
     mLegacyAssault = false;
     mPlantCooldowns.clear();
-    mEnergy = std::min(EnergyLimit, mEnergy + 150 + mCompletedWaves * 20.0f);
+    mEnergy += 150 + mCompletedWaves * 20.0f;
     mCheckpoint = nullptr;
 }
 void World::RecordBreach() {
@@ -784,12 +826,12 @@ std::string World::Status(int i) const {
         if (MachineSpeed(i) <= 0) return "未分到电 · 优先支路正在用电";
     }
     if (!Enabled(i)) return RatedPower(c.type, c.level) > 0 && !c.manual ? "手动断电 · 进度保留" : "运行口关闭";
-    if (c.type == Machine::Solar) return mEnergy >= EnergyLimit ? "储能已满" : "采集阳光";
+    if (c.type == Machine::Solar) return "采集阳光";
     const bool producer = c.type == Machine::Grower || c.type == Machine::PressureGrower || c.type == Machine::SporeGrower || c.type == Machine::MelonGrower;
     const float cost = c.type == Machine::SporeGrower ? SporeEnergy : c.type == Machine::MelonGrower ? MelonEnergy : GrowEnergy;
     if (producer && c.TotalStock() == 0 && mEnergy < cost) return "缺少能源";
     if (c.type == Machine::RepairAssembler) return c.Inventory(Ammo::Scrap) == 0 ? "等待残骸" : c.Inventory(Ammo::RepairKit) >= 5 ? "成品缓存已满" : mEnergy < RepairKitEnergy ? "阳光不足" : "加工维修包";
-    if (c.type == Machine::Recycler) return c.TotalStock() == 0 ? "等待残骸" : mEnergy >= EnergyLimit ? "储能已满" : "回收残骸中";
+    if (c.type == Machine::Recycler) return c.TotalStock() == 0 ? "等待残骸" : "回收残骸中";
     if (c.type == Machine::SalvagePort && c.TotalStock() == 0) return mPendingScrap > 0 ? "提取击杀残骸" : "等待击杀残骸";
     if (c.type == Machine::Cooler) {
         if (c.processing && c.recipe != ActivePlan(i)) return "完成当前一份后切换配方";
@@ -830,7 +872,8 @@ nlohmann::json World::SaveState() const {
     SaveReactors(cells);
     for (const auto& l : mLanes) lanes.push_back({{"ammo", l.ammo}, {"iceAmmo", l.iceAmmo}, {"plainQuota", l.plainQuota}, {"shooters", l.shooters},
         {"iceQuota", l.iceQuota}, {"extraAmmo", l.extraAmmo}, {"extraQuota", l.extraQuota}});
-    return {{"phase", static_cast<int>(mPhase)}, {"columns", mColumns}, {"rows", mRows}, {"health", mHealth}, {"completedWaves", mCompletedWaves},
+    return {{"difficulty", static_cast<int>(mDifficulty)}, {"oldSchedule",mOldSchedule}, {"optionalSiege",mOptionalSiege},
+        {"phase", static_cast<int>(mPhase)}, {"columns", mColumns}, {"rows", mRows}, {"health", mHealth}, {"completedWaves", mCompletedWaves},
         {"energy", mEnergy}, {"transportClock", mTransportClock}, {"spawnClock", mSpawnClock}, {"remainingSpawns", mRemainingSpawns},
         {"spawned", mSpawned}, {"spawnRandom", mSpawnRandom}, {"assaultTypes", mAssaultTypes},
         {"produced", mProduced}, {"fired", mFired}, {"delivered", mDelivered},
@@ -855,13 +898,18 @@ void World::ReadState(const nlohmann::json& s) {
     mHealth = ReadInt(s, "health", 0, BaseMaxHealth); Require((mHealth == 0) == (mPhase == Phase::Dead), "死亡状态不一致");
     mCompletedWaves = ReadInt(s, "completedWaves", 0, 100000);
     const auto& rewarded = s.at("rewardedZombies");
-    Require(rewarded.is_array() && rewarded.size() <= 100000, "击杀收益记录错误");
+    // 同波召唤和前一波留场对象也可能取得正式 ID，不能用计划入场数裁剪击杀记录。
+    Require(rewarded.is_array(), "击杀收益记录错误");
     mRewardedZombieIDs.clear();
     for (const auto& id : rewarded) {
         Require(id.is_number_integer() && id >= 0 && id <= 2147483647, "击杀收益实体 ID 错误");
         Require(mRewardedZombieIDs.insert(id.get<int>()).second, "重复击杀收益记录");
     }
-    mCommissions.Load(s.at("commissions"), mCompletedWaves);
+    mDifficulty = static_cast<Difficulty>(ReadInt(s, "difficulty", 0, 2));
+    mOldSchedule = ReadBool(s, "oldSchedule");
+    mOptionalSiege = ReadBool(s, "optionalSiege");
+    Require(!mOptionalSiege || (mDifficulty == Difficulty::Easy && mCompletedWaves + 1 >= SiegeStartWave), "围攻选择与基地难度不符");
+    mCommissions.Load(s.at("commissions"), mCompletedWaves, mDifficulty == Difficulty::Hard);
     mWaveChallenge = static_cast<Challenge>(ReadInt(s, "waveChallenge", 0, static_cast<int>(Challenge::Count) - 1));
     Require(mPhase != Phase::Planning || mWaveChallenge == Challenge::None, "准备期不能残留已生效挑战");
     const auto& waveRules = DescribeChallenge(mWaveChallenge);
@@ -887,15 +935,19 @@ void World::ReadState(const nlohmann::json& s) {
         Require(mPhase != Phase::Planning || seconds == 0, "准备阶段不应有种植冷却");
         if (seconds > 0) mPlantCooldowns.emplace(entry.key(), seconds);
     }
-    mEnergy = ReadFloat(s, "energy", 0, EnergyLimit);
+    Require(s.at("energy").is_number(), "阳光余额类型错误");
+    mEnergy = s.at("energy").get<double>();
+    Require(std::isfinite(mEnergy) && mEnergy >= 0, "阳光余额错误");
     mTransportClock = ReadFloat(s, "transportClock", 0, TransportPeriod);
     mSpawnClock = ReadFloat(s, "spawnClock", -1, 5); // 首波普通袭击的出兵间隔为 5 s，波前检查点也可能保留该倒计时。
-    mRemainingSpawns = ReadInt(s, "remainingSpawns", 0, MaxAssaultSpawns);
-    mSpawned = ReadInt(s, "spawned", 0, MaxAssaultSpawns);
+    // 准备期的 spawned 可能仍保存上一波计数，按当前波最大合法组合校验。
+    const int maxScheduled = std::max(LegacyMaxAssaultSpawns, (BaseAssaultCount(mCompletedWaves + 1) + 1) * 8);
+    mRemainingSpawns = ReadInt(s, "remainingSpawns", 0, maxScheduled);
+    mSpawned = ReadInt(s, "spawned", 0, maxScheduled);
     Require(s.at("spawnRandom").is_number_integer() && s.at("spawnRandom") > 0 && s.at("spawnRandom") <= UINT32_MAX, "出怪随机状态错误");
     mSpawnRandom = s.at("spawnRandom").get<std::uint32_t>();
     const auto& types = s.at("assaultTypes");
-    Require(types.is_array() && types.size() <= MaxAssaultSpawns, "本波出怪名单错误");
+    Require(types.is_array() && types.size() <= static_cast<size_t>(maxScheduled), "本波出怪名单错误");
     Require(mPhase == Phase::Planning ? types.empty() : types.size() == mSpawned + mRemainingSpawns, "本波出怪名单与进度不符");
     mAssaultTypes.clear();
     for (const auto& value : types) {
@@ -1102,12 +1154,22 @@ bool World::Load(const nlohmann::json& document, std::string& error) {
                     if (ReadInt(task, "blueprint", 0, oldCount) == oldCount) task["blueprint"] = BlueprintCount;
             }
         }
+        if (version <= 14) {
+            const bool started = upgraded.at("state").at("phase") != 0;
+            for (const char* key : {"state", "checkpoint"}) if (auto& state = upgraded[key]; state.is_object()) {
+                state["difficulty"] = static_cast<int>(Difficulty::Normal);
+                state["optionalSiege"] = false;
+                state["oldSchedule"] = started || state.value("legacyAssault", false);
+            }
+        }
         World candidate; candidate.ReadState(upgraded.at("state"));
         candidate.mCheckpoint = upgraded.at("checkpoint");
         if (candidate.mPhase != Phase::Planning) {
             World checkpoint; checkpoint.ReadState(candidate.mCheckpoint);
             Require(checkpoint.mPhase == Phase::Planning && checkpoint.mCompletedWaves == candidate.mCompletedWaves, "袭击检查点不一致");
             Require(checkpoint.mLegacyAssault == candidate.mLegacyAssault, "袭击电网规则与检查点不一致");
+            Require(checkpoint.mDifficulty == candidate.mDifficulty && checkpoint.mOptionalSiege == candidate.mOptionalSiege
+                && checkpoint.mOldSchedule == candidate.mOldSchedule, "袭击难度或排期与检查点不符");
             candidate.mCheckpoint = checkpoint.SaveState();
         } else Require(candidate.mCheckpoint.is_null(), "准备阶段不应带检查点");
         *this = std::move(candidate); error.clear(); return true;
@@ -1117,6 +1179,9 @@ nlohmann::json World::Inspect() const {
     auto j = SaveState(); j["phaseName"] = mPhase == Phase::Planning ? "planning" : mPhase == Phase::Assault ? "assault" : "dead";
     const auto bonuses = mCommissions.Bonuses();
     j["traitBonuses"] = {{"damage", bonuses.damage}, {"health", bonuses.health}, {"production", bonuses.production}, {"power", bonuses.power}, {"sunshine", bonuses.sunshine}};
+    const int wave = mCompletedWaves + 1;
+    j["plannedCount"] = PlannedSpawnCount(wave, mPhase == Phase::Planning ? mCommissions.ChallengeForWave(wave) : mWaveChallenge);
+    j["forecast"] = AssaultForecast(wave, mPhase == Phase::Planning ? mCommissions.ChallengeForWave(wave) : mWaveChallenge);
     j["refreshWavesRemaining"] = Commissions::RefreshWavesRemaining(mCompletedWaves);
     j["challenge"] = {{"name", ChallengeRules().name}, {"count", ChallengeRules().count}, {"health", ChallengeRules().health},
         {"movement", ChallengeRules().movement}, {"power", ChallengeRules().power}, {"lockFormation", ChallengeRules().lockFormation}};

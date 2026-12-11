@@ -29,7 +29,7 @@ void Practice::Reset(int lesson) {
     mWorld.Reset(); mWorld.Remove(0); mWorld.Remove(MaxColumns);
     // 练习统一开放已用于课程的电路；此副本没有正式基地的布局或奖励进度。
     auto setup = mWorld.Save(); setup["state"]["completedWaves"] = 3;
-    setup["state"]["energy"] = EnergyLimit;
+    setup["state"]["energy"] = 50000;
     if (mLesson == 1 || mLesson == 2) setup["state"]["storedKwh"] = 0;
     std::string error;
     if (!mWorld.Load(setup, error)) throw std::logic_error("Invalid workshop practice fixture: " + error);
@@ -184,7 +184,7 @@ bool Practice::StartVerification() {
         state["cells"][index]["stock"] = 0; state["cells"][index]["clock"] = 0;
     }
     state["lanes"][kPracticeRoute]["ammo"] = kPracticeStockGoal;
-    state["lanes"][1]["ammo"] = 0; state["energy"] = EnergyLimit;
+    state["lanes"][1]["ammo"] = 0; state["energy"] = 50000;
     std::string error;
     if (!mWorld.Load(setup, error)) { mNotice = Text("practice.notice.verification_unavailable"); return false; }
     mStep = 0; mVerificationTime = 0; mVerifying = mRunning = true;

@@ -105,7 +105,7 @@ bool World::CanProcess(int index) const {
             && c.Inventory(recipe ? Ammo::IceMelon : Ammo::Ice) < 5 && mEnergy >= (recipe ? IceMelonEnergy : CoolingEnergy);
     }
     case Machine::RepairAssembler: return c.Inventory(Ammo::Scrap) > 0 && c.Inventory(Ammo::RepairKit) < 5 && mEnergy >= RepairKitEnergy;
-    case Machine::Recycler: return c.Inventory(Ammo::Scrap) > 0 && mEnergy < EnergyLimit;
+    case Machine::Recycler: return c.Inventory(Ammo::Scrap) > 0;
     default: return false;
     }
 }
@@ -220,6 +220,7 @@ bool World::SpendRepair(int row, float sunCost) {
 }
 
 int World::AssaultStage() const {
+    if (mPhase == Phase::Planning) return 0;
     return mSpawned < StageSpawnEnd(0) ? 0 : mSpawned < StageSpawnEnd(1) ? 1 : 2;
 }
 

@@ -59,6 +59,8 @@
 
 电网参数集中在 `Workshop.h` 与 `WorkshopPower.cpp`。当前工坊 schema v9 保留 v8 已存在委托的期限/奖励，并接受 v7 基地的原袭击编成、补入委托；v7 以前仍明确拒绝。拒绝旧档时必须由玩家确认后才按原始字节备份并建立新版基地，空档和非法 JSON 同样保留。普通读取、返回和拒绝加载不应覆盖旧档。供需对照夹具跨波保留库存，禁止用清空库存制造电网压力；独立教学验收会明确告知并只重置练习副本的测试物料。
 
+工坊连续守波用 `wait_workshop_wave`（字段 `wave`）等待真实结算，基地生命归零立即报告失败。仅观察实战结果时可加 `allowDefeat: true`，随后导出状态区分守成与失守。预算随实战变化的开局回放可用 `try_workshop_purchase` 尝试普通购买、接线或配置，拒绝会写入日志；必须成功的操作继续用 `workshop` 断言。
+
 `smoke_workshop_recovery` 使用 `workshop_snapshot` 的 `rawContent` 只损坏本脚本隔离档，覆盖取消、确认、空档/截断/内嵌 NUL 原字节备份和编号避让。保存失败段用 `workshop` 动作 `test_block_save` 暂将隔离存档指向文件 `run.log` 的子路径，验证保存返回失败后留场、持续自动保存失败只提示一次，以及恢复写入后能保存退出并重进。
 
 `smoke_workshop_healer` 在同一 Board 上让两名急救员分别治疗两次，防止工坊提前返回跳过共享决策冷却。两者由 `verify_workshop_regressions.py` 校验。工坊生产夹具必须显式连接配电箱；初始格位与机器数以 `World::Reset` 为准。

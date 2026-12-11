@@ -70,6 +70,7 @@ private:
     int mMaterialNoticeCount = 0;
     std::array<int, static_cast<size_t>(Workshop::Machine::Count)> mBuildDirections{};
     bool mPaused = false, mDeathShown = false, mLoadFailed = false, mResourcesReady = false;
+    bool mChoosingDifficulty = false;
     bool mFirstVisit = false, mFrontView = false, mSaveFailed = false;
     float mSaveClock = 0, mVisualTime = 0;
     int mLastBaseHealth = Workshop::BaseMaxHealth;
@@ -144,6 +145,8 @@ private:
     void LayoutWaveToolbar();
     void LocateScheduledReactors();
     void RequestWaveStart();
+    void ConfirmReactorStart();
+    void ChooseBaseDifficulty();
     std::shared_ptr<Button> MakeButton(const std::string& text, float x, float y, float w,
         std::function<void()> callback, float h = 30, int font = 16);
     void HandleGridClick(int index, Vector point);

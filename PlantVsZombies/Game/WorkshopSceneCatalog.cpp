@@ -157,7 +157,7 @@ void WorkshopScene::DrawCatalog(Graphics* g) {
         g->FillCircle(x - 1, y - 1, 2, glm::vec4(198, 183, 133, 255));
     }
     Label("戴夫的施工图册", 75, 49, 27, kCatalogGreen);
-    Label("阳光 " + std::to_string(static_cast<int>(World().Energy())), 770, 55, 18);
+    Label("阳光 " + Workshop::CompactSun(World().Energy()), 770, 55, 18);
     Label(std::format("第 {} 页", mCatalogPage + 1), 380, 59, 16);
     for (int i = 0; i < 5; ++i) mCatalog->GetButton(i)->Draw(g);
     mCatalogPowerBoxButton->Draw(g);

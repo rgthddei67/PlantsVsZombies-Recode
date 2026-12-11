@@ -859,6 +859,7 @@ bool TestDriver::LoadScript(const std::string& path) {
 	mDefaultColdStorageBonusSelection = mColdStorageBonusSelection;
 	mAdventureEntryNotices = j.value("adventureEntryNotices", false);
 	mRendererStartupNotice = j.value("rendererStartupNotice", false);
+	mWorkshopDifficultyDialog = j.value("workshopDifficultyDialog", false);
 	mWorkshopTutorials = j.value("workshopTutorials", false);
 	mBackgroundCommander = j.value("backgroundCommander",mHumanObservation);
 	mCommanderForecastTrace = j.value("commanderForecastTrace",false);
@@ -1135,10 +1136,20 @@ bool TestDriver::ExecuteCurrent() {
 		return true;
 	}
 
-	if (op == "workshop") {
+	if (op == "workshop" || op == "try_workshop_purchase") {
 		auto* scene = dynamic_cast<WorkshopScene*>(SceneManager::GetInstance().GetCurrentScene());
 		if (!scene) { Fail("workshop: 当前不在工坊场景"); return false; }
-		const bool success = scene->Act(cmd.at("action").get<std::string>(), cmd.value("index", -1), cmd.value("type", ""), cmd.value("value", 0));
+		const auto action = cmd.at("action").get<std::string>();
+		const bool optional = op == "try_workshop_purchase";
+		if (optional && action != "build" && action != "plant" && action != "upgrade_machine" && action != "fill_power"
+			&& action != "wire_power" && action != "route" && action != "filter") {
+			Fail("try_workshop_purchase 仅允许正常购买和配套接线配置"); return false;
+		}
+		const bool success = scene->Act(action, cmd.value("index", -1), cmd.value("type", ""), cmd.value("value", 0));
+		if (optional && !success) {
+			Log(std::format("跳过当前无法执行的工坊操作 {} [{}]", action, cmd.value("index", -1)));
+			return true;
+		}
 		if (success != cmd.value("expectedSuccess", true)) { Fail("workshop: 操作结果不符"); return false; }
 		return true;
 	}
@@ -1553,8 +1564,25 @@ bool TestDriver::ExecuteCurrent() {
 	}
 	if (op == "commander_episode") return ExecuteCommanderEpisode(cmd);
 	if (op == "wait_seconds") {
+		// 失守界面冻结游戏时间，这个等待再也无法达标。
+		if (auto* scene = dynamic_cast<WorkshopScene*>(SceneManager::GetInstance().GetCurrentScene());
+			scene && scene->GetBoard() && scene->GetBoard()->GetWorkshop().State() == Workshop::Phase::Dead) {
+			Fail("工坊基地已失守，不能继续等待游戏时间"); return false;
+		}
 		mWaitAccum += DeltaTime::GetDeltaTime();
 		return mWaitAccum >= cmd.value("value", 0.0f);
+	}
+	// 工坊可以提前失守。只读正式波次字段，避免等待已不可能到达的胜利状态以及逐帧序列化全厂。
+	if (op == "wait_workshop_wave") {
+		auto* scene = dynamic_cast<WorkshopScene*>(SceneManager::GetInstance().GetCurrentScene());
+		if (!scene || !scene->GetBoard()) { Fail("wait_workshop_wave 需要工坊基地"); return false; }
+		const auto& world = scene->GetBoard()->GetWorkshop();
+		if (world.State() == Workshop::Phase::Dead) {
+			if (cmd.value("allowDefeat", false)) return true;
+			Fail(std::format("工坊第{}波失守，剩余生命为零", world.CompletedWaves() + 1));
+			return false;
+		}
+		return world.CompletedWaves() >= cmd.at("wave").get<int>();
 	}
 	if (op == "wait_value") {
 		// 只等待正式状态到达断言边沿，不推进动画、不直接触发能力。

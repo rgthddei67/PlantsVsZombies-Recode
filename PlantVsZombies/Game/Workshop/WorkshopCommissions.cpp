@@ -15,7 +15,7 @@ constexpr int kRewardStageWaves = 5, kRewardStageLimit = 10; // 每守住五波�
 constexpr int kLateQuotaStart = 30, kLateQuotaLimit = 5; // 第35波刷新起额外提高生产/配送目标，每五波一档，至55波封顶
 constexpr std::array<int, 3> kBlueprintBase{0, 5, 25}; // 简单、中等、困难委托的基础蓝图概率，百分比
 constexpr std::array<int, 3> kTraitBase{25, 4, 1}; // 普通、史诗、传奇的基础绝对百分比，也决定新增概率的分配比例
-constexpr int kTraitTotal = std::accumulate(kTraitBase.begin(), kTraitBase.end(), 0); // 困难词条基础总概率，百分比
+constexpr std::array<int, 3> kHardBaseTraits{35, 8, 2}; // 困难基地普通、史诗、传奇的基础掉率，百分比
 constexpr int kFirstBonusWave = 36, kBonusInterval = 5; // 首次提高掉率的目标波及之后的波次间隔
 constexpr int kBonusStep = 2, kBonusCap = 10; // 每档新增及最大额外掉率，单位为百分点
 constexpr std::array<std::array<int, 2>, 3> kTargets{{
@@ -27,10 +27,11 @@ int RewardBonus(int wave) {
     return std::min(kBonusCap, (1 + (wave - kFirstBonusWave) / kBonusInterval) * kBonusStep);
 }
 
-/** 每个百分点细分为 kTraitTotal 份，使每一档新增概率都能按原比例精确分配。 */
-std::array<int, 3> TraitTickets(int wave) {
-    auto tickets = kTraitBase;
-    for (int& count : tickets) count *= kTraitTotal + RewardBonus(wave);
+/** 每个百分点按对应基地的基础总概率细分，使每一档新增概率都能按原比例精确分配。 */
+std::array<int, 3> TraitTickets(int wave, bool hardBase) {
+    auto tickets = hardBase ? kHardBaseTraits : kTraitBase;
+    const int total = std::accumulate(tickets.begin(), tickets.end(), 0);
+    for (int& count : tickets) count *= total + RewardBonus(wave);
     return tickets;
 }
 
@@ -54,12 +55,13 @@ nlohmann::json SaveCommission(const Commission& c) {
         {"difficulty", c.difficulty}, {"target", c.target}, {"progress", c.progress},
         {"sunReward", c.sunReward}, {"reactorKits", c.reactorKits}, {"remaining", c.remaining}, {"blueprint", static_cast<int>(c.blueprint)},
         {"challenge", static_cast<int>(c.challenge)}, {"targetWave", c.targetWave}, {"timeLimit", c.timeLimit},
-        {"trait", static_cast<int>(c.trait)}, {"legacy", c.legacy}};
+        {"trait", static_cast<int>(c.trait)}, {"legacy", c.legacy}, {"startupDelivery", c.startupDelivery}};
 }
 Commission ReadCommission(const nlohmann::json& j, int waves) {
     Commission c;
     Require(j.at("id").is_number_integer() && j.at("id") > 0 && j.at("id") < 1000000000000ULL, "委托身份错误");
     c.id = j.at("id").get<std::uint64_t>();
+    c.startupDelivery = j.value("startupDelivery", false);
     c.goal = static_cast<CommissionGoal>(Integer(j, "goal", 0, static_cast<int>(CommissionGoal::Count) - 1));
     c.status = static_cast<CommissionStatus>(Integer(j, "status", 0, static_cast<int>(CommissionStatus::Taken)));
     c.difficulty = Integer(j, "difficulty", 0, 2);
@@ -122,13 +124,13 @@ int BlueprintDropPercent(int difficulty, int wave) {
 }
 
 std::array<double, 3> Commissions::TraitDropPercents(int targetWave) const {
-    const auto tickets = TraitTickets(targetWave);
+    const auto tickets = TraitTickets(targetWave, mHardBase);
     std::array<double, 3> chances{};
     for (int i = 0; i < TraitCount; ++i) {
         const auto trait = static_cast<Trait>(i);
         if (mTraits[i] >= TraitLimit(trait)) continue;
         const int rarity = DescribeTrait(trait).rarity;
-        chances[rarity] = static_cast<double>(tickets[rarity]) / kTraitTotal;
+        chances[rarity] = static_cast<double>(tickets[rarity]) / (mHardBase ? 45 : 30);
     }
     return chances;
 }
@@ -136,7 +138,8 @@ std::uint32_t Commissions::Random() {
     mRandom ^= mRandom << 13; mRandom ^= mRandom >> 17; mRandom ^= mRandom << 5;
     return mRandom;
 }
-void Commissions::Reset(std::uint32_t seed, int completedWaves) {
+void Commissions::Reset(std::uint32_t seed, int completedWaves, bool hardBase) {
+    mHardBase = hardBase;
     mBlueprints = {}; mFreeUses = {}; mTraits = {}; mActive.clear();
     mRandom = seed ? seed : 1; mNextId = 1;
     Refresh(completedWaves);
@@ -154,7 +157,7 @@ void Commissions::Refresh(int waves) {
     const int stage = std::min(kRewardStageLimit, waves / kRewardStageWaves);
     for (int i = 0; i < CommissionOfferCount; ++i) {
         auto& c = mOffers[i]; c = {}; c.id = mNextId++;
-        c.difficulty = i < 2 ? 0 : i < 4 ? 1 : Random() % 100 < HardCommissionChance ? 2 : Random() % 2;
+        c.difficulty = i < 2 ? 0 : i < 4 ? 1 : Random() % 100 < static_cast<unsigned>(HardOfferChance()) ? 2 : Random() % 2;
         if (i == 3 || c.difficulty == 2) {
             auto challenges = ChallengeCandidates(c.difficulty, waves);
             // 同批不同困难尽量展示不同机制，不影响是否出现困难的独立抽取。
@@ -173,6 +176,13 @@ void Commissions::Refresh(int waves) {
             c.sunReward = kSunRewards[c.difficulty] * (stage + 1);
             if (i == 2 && waves >= ReactorUnlockWave) c.reactorKits = 2;
             c.remaining = c.timeLimit = CommissionDeadlines[c.difficulty];
+        }
+        if (mHardBase && c.difficulty == 2) c.sunReward = c.sunReward * 5 / 4;
+        if (mHardBase && i == 0 && (waves == 0 || waves == CommissionRefreshWaves)) {
+            c.startupDelivery = true;
+            c.goal = CommissionGoal::Deliver;
+            c.target = waves == 0 ? 20 : 45;
+            c.sunReward += 75;
         }
         if (Random() % 100 < static_cast<unsigned>(BlueprintDropPercent(c.difficulty, waves + 1)) && !candidates.empty()) {
             const auto at = Random() % candidates.size();
@@ -195,10 +205,11 @@ void Commissions::OnWaveCompleted(int completedWaves) {
 void Commissions::Complete(Commission& c) {
     c.progress = c.target; c.status = CommissionStatus::Ready;
     if (!c.IsBattle() || c.difficulty != 2) return;
-    const auto tickets = TraitTickets(c.targetWave);
+    const auto tickets = TraitTickets(c.targetWave, mHardBase);
+    const int base = mHardBase ? 45 : 30;
     const auto draw = Random();
     // 保留原百分骰所在区间，再用同一随机数细分区间；早期旧存档的确定性结果与随机序列均延续。
-    int roll = (draw % 100) * kTraitTotal + (draw / 100) % kTraitTotal;
+    int roll = (draw % 100) * base + (draw / 100) % base;
     for (int rarity = 0; rarity < 3; ++rarity) {
         if (roll >= tickets[rarity]) { roll -= tickets[rarity]; continue; }
         std::vector<Trait> candidates;
@@ -283,8 +294,9 @@ nlohmann::json Commissions::Save() const {
     return {{"offers", offers}, {"active", active}, {"blueprints", mBlueprints}, {"freeUses", mFreeUses}, {"traits", mTraits},
         {"random", mRandom}, {"nextId", mNextId}};
 }
-void Commissions::Load(const nlohmann::json& j, int waves) {
+void Commissions::Load(const nlohmann::json& j, int waves, bool hardBase) {
     Commissions candidate;
+    candidate.mHardBase = hardBase;
     Require(j.at("random").is_number_integer() && j.at("random") > 0 && j.at("random") <= UINT32_MAX, "委托随机状态错误");
     candidate.mRandom = j.at("random").get<std::uint32_t>();
     Require(j.at("nextId").is_number_integer() && j.at("nextId") > 0 && j.at("nextId") < 1000000000000ULL, "委托序号错误");

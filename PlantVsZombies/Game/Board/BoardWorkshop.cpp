@@ -224,10 +224,11 @@ void Board::UpdateWorkshop()
     mWorkshop->Tick(dt);
     mBoardFrameAccum += dt / DeltaTime::GetFixedStep();
     while (mBoardFrameAccum >= 1) { mBoardFrameAccum -= 1; ++mBoardFrame; }
-    const int row = mWorkshop->NextSpawnRow();
-    if (row >= 0) {
+    // 高密度波允许多路同一步入场；创建失败保留序号，交给下一逻辑步重试。
+    for (int row = mWorkshop->NextSpawnRow(); row >= 0; row = mWorkshop->NextSpawnRow()) {
         const auto type = static_cast<ZombieType>(mWorkshop->NextSpawnType());
-        if (CreateZombie(type, row, kWorkshopSpawnX)) mWorkshop->CommitSpawn();
+        if (!CreateZombie(type, row, kWorkshopSpawnX)) break;
+        mWorkshop->CommitSpawn();
     }
     UpdateWorkshopCannons();
     bool anyZombie = false;

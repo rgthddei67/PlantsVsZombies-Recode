@@ -18,6 +18,7 @@ std::string TimeLabel(float seconds) {
 }
 std::string TaskName(const Workshop::Commission& c) {
     std::string name = Workshop::CommissionDifficultyName(c.difficulty);
+    if (c.startupDelivery) return "戴夫急需 · 配送补贴";
     if (!c.IsBattle()) return name + " · " + Workshop::CommissionGoalName(c.goal);
     const auto& rules = Workshop::DescribeChallenge(c.challenge);
     return name + rules.stageName + " · " + rules.name;
@@ -30,7 +31,7 @@ std::string TaskReward(const Workshop::Commission& c) {
 std::string BattleSummary(const Workshop::World& world, const Workshop::Commission& commission) {
     const auto& rules = Workshop::DescribeChallenge(commission.challenge);
     auto text = commission.targetWave > 0
-        ? std::format("第{}波 · 预计新出{}只", commission.targetWave, world.PlannedSpawnCount(commission.targetWave, commission.challenge))
+        ? std::format("第{}波 · {}→{}只", commission.targetWave, world.PlannedSpawnCount(commission.targetWave, Workshop::Challenge::None), world.PlannedSpawnCount(commission.targetWave, commission.challenge))
         : std::string("已接取");
     if (rules.movement > 1) text += std::format(" · 移速×{:g}", rules.movement);
     return text;
@@ -115,9 +116,7 @@ void WorkshopScene::RefreshCommissions() {
     }
     for (int i = 0; i < Workshop::CommissionActiveLimit; ++i) {
         const bool exists = i < static_cast<int>(tasks.Active().size());
-        const bool enough = exists && Workshop::EnergyLimit - World().Energy() >= tasks.Active()[i].sunReward;
-        mCommissionsDialog->GetButton(7 + i * 2)->SetText(exists && tasks.Active()[i].status == Workshop::CommissionStatus::Ready && !enough ? "阳光容量不足" : "领取奖励");
-        mCommissionsDialog->GetButton(7 + i * 2)->SetEnabled(enough && tasks.Active()[i].status == Workshop::CommissionStatus::Ready && World().State() != Workshop::Phase::Dead);
+        mCommissionsDialog->GetButton(7 + i * 2)->SetEnabled(exists && tasks.Active()[i].status == Workshop::CommissionStatus::Ready && World().State() != Workshop::Phase::Dead);
         mCommissionsDialog->GetButton(8 + i * 2)->SetEnabled(exists && World().State() != Workshop::Phase::Dead);
         mCommissionsDialog->GetButton(17 + i)->SetEnabled(exists);
     }
@@ -129,7 +128,7 @@ void WorkshopScene::DrawCommissions(Graphics* g) {
     g->FillRect(48, 28, 1004, 544, kTaskPaper);
     TaskText("戴夫委托", 65, 42, 25, kTaskGreen);
     TaskText(std::format("距刷新还需守住 {} 波 · 每 {} 波更新", tasks.RefreshWavesRemaining(World().CompletedWaves()), Workshop::CommissionRefreshWaves), 295, 48, 17, kTaskGreen);
-    TaskText(Workshop::FormatText("commission.limits", Workshop::EnergyLimit - World().Energy(), Workshop::EnergyLimit), 65, 83, 14);
+    TaskText(Workshop::FormatText("commission.limits", std::floor(World().Energy())), 65, 83, 14);
     TaskText(std::format("已接取 {}/{}", tasks.ActiveCount(), Workshop::CommissionActiveLimit), 728, 110, 17, kTaskGreen);
     for (int i = 0; i < Workshop::CommissionOfferCount; ++i) {
         const auto c = tasks.Offers()[i].ForTargetWave(World().NextCommissionWave());
@@ -173,7 +172,7 @@ void WorkshopScene::DrawCommissions(Graphics* g) {
         mCommissionsDialog->GetButton(17 + i)->Draw(g);
     }
     const int nextBatch = World().CompletedWaves() + tasks.RefreshWavesRemaining(World().CompletedWaves()) + 1;
-    TaskText(Workshop::FormatText("commission.odds", Workshop::HardCommissionChance, nextBatch,
+    TaskText(Workshop::FormatText("commission.odds", tasks.HardOfferChance(), nextBatch,
         Workshop::BlueprintDropPercent(0, nextBatch), Workshop::BlueprintDropPercent(1, nextBatch), Workshop::BlueprintDropPercent(2, nextBatch)), 65, 520, 13);
     TaskText(mCommissionNotice.empty() ? Workshop::Text("commission.blueprint_hint") : mCommissionNotice, 65, 545, 13, kTaskGreen);
     mCommissionsDialog->GetButton(0)->Draw(g);
@@ -206,6 +205,12 @@ void WorkshopScene::OpenCommissionDetails(int index, bool active) {
             if (commission.blueprint != Workshop::Blueprint::Count) lines.emplace_back(Workshop::Text("commission.blueprint_free_use"));
             if (commission.IsBattle()) {
                 lines.push_back(BattleSummary(World(), commission));
+                if (commission.targetWave > 0) {
+                    const auto forecast = World().AssaultForecast(commission.targetWave, commission.challenge);
+                    const auto split = forecast.find('\n');
+                    lines.push_back(forecast.substr(0, split));
+                    if (split != std::string::npos) lines.push_back(forecast.substr(split + 1));
+                }
                 const auto effects = Workshop::ChallengeEffects(commission.challenge);
                 lines.insert(lines.end(), effects.begin(), effects.end());
                 lines.emplace_back(Workshop::Text("commission.battle_duration"));
@@ -216,7 +221,7 @@ void WorkshopScene::OpenCommissionDetails(int index, bool active) {
                 lines.emplace_back(Workshop::Text("commission.economy_clock"));
             }
             if (commission.trait != Workshop::Trait::Count) lines.push_back(std::string("已抽中：") + Workshop::DescribeTrait(commission.trait).name);
-            lines.push_back(std::format("阳光剩余容量：{:.0f} / {:.0f}", Workshop::EnergyLimit - World().Energy(), Workshop::EnergyLimit));
+
         } else {
             const auto b = World().Tasks().Bonuses();
             lines = {std::format("当前火力×{:.2f} · 植物生命×{:.2f}", b.damage, b.health),

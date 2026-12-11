@@ -38,6 +38,7 @@ struct Commission {
     int targetWave = 0;
     float timeLimit = 0;
     Trait trait = Trait::Count;
+    bool startupDelivery = false; // 困难基地头两批的戴夫急需配送单
     bool legacy = false; // v8 未完成委托保留原目标/期限，不追溯新增战斗或词条奖励
     /** 预览与接单共用同一目标波和挑战档位，已绑定的任务保持原条款。 */
     Commission ForTargetWave(int wave) const;
@@ -47,7 +48,7 @@ struct Commission {
 /** 持有委托、随机序列和本基地奖励；只接受已提交的经营/战斗事件，独立于玩家教程档。 */
 class Commissions {
 public:
-    void Reset(std::uint32_t seed = 0x4D595DF4u, int completedWaves = 0);
+    void Reset(std::uint32_t seed = 0x4D595DF4u, int completedWaves = 0, bool hardBase = false);
     void Tick(float seconds);
     /** 仅在正式守波结算时调用一次；按累计波次刷新，保留已接任务。 */
     void OnWaveCompleted(int completedWaves);
@@ -72,7 +73,8 @@ public:
     TraitBonuses Bonuses() const { return AggregateTraits(mTraits); }
     nlohmann::json Save() const;
     /** 严格验证后提交；错误抛出，由 World 的临时对象事务边界处理。 */
-    void Load(const nlohmann::json& document, int completedWaves);
+    void Load(const nlohmann::json& document, int completedWaves, bool hardBase = false);
+    int HardOfferChance() const { return mHardBase ? 75 : HardCommissionChance; }
 private:
     std::array<Commission, CommissionOfferCount> mOffers{};
     std::vector<Commission> mActive;
@@ -82,6 +84,7 @@ private:
     std::uint32_t mRandom = 1;
     std::uint64_t mNextId = 1;
     std::uint32_t Random();
+    bool mHardBase = false; // 基地难度由工坊所有者保存
     void Refresh(int completedWaves);
     void Complete(Commission& commission);
 };

@@ -93,6 +93,78 @@ void CheckLateRewardOdds() {
 }
 
 void TestWorkshopCommissions() {
+    {
+        auto hard = std::make_unique<World>();
+        hard->SeedBase(123, Difficulty::Hard);
+        const auto& first = hard->Tasks().Offers()[0];
+        Check(first.startupDelivery && first.target == 20 && first.sunReward == 150, "starter delivery supplement");
+        const auto rates = hard->Tasks().TraitDropPercents(1);
+        Check(rates == std::array<double, 3>{35, 8, 2}, "hard base trait rates differ from commission rank");
+        auto late = hard->Tasks().TraitDropPercents(56);
+        Near(static_cast<float>(late[0] + late[1] + late[2]), 55, "hard base late trait odds");
+        hard->Tasks().OnWaveCompleted(5);
+        Check(hard->Tasks().Offers()[0].startupDelivery && hard->Tasks().Offers()[0].sunReward == 225, "second delivery supplement");
+        Check(hard->PlannedSpawnCount(40, Challenge::None) == 179 && hard->PlannedSpawnCount(40, Challenge::TripleHorde) == 538,
+            "round once after multiplying siege, breach and commission");
+        Check(BaseAssaultCount(44) == 95 && BaseAssaultCount(60) == 153 && BaseAssaultCount(100) == 413, "all-mode late growth");
+        auto fixture = hard->Save();
+        fixture["state"]["completedWaves"] = 39;
+        BattleOffer(fixture, Challenge::TripleHorde);
+        std::string why;
+        Check(hard->Load(fixture, why) && hard->AcceptCommission(4) && hard->StartAssault(), "stacked assault starts");
+        const auto started = hard->Save();
+        Check(hard->RemainingSpawns() == 538 && hard->Load(started, why) && hard->Save() == started,
+            "full stacked roster and hard retry checkpoint survive reload");
+        hard->RecordBreach(); hard->RecordBreach(); hard->RecordBreach();
+        Check(hard->Retry() && hard->StartAssault() && hard->Save() == started, "retry reproduces the same schedule and roster");
+
+        auto easy = std::make_unique<World>();
+        easy->SeedBase(555, Difficulty::Easy);
+        auto base = easy->Save(); base["state"]["completedWaves"] = 49;
+        Check(easy->Load(base, why) && easy->PlannedSpawnCount(50, Challenge::None) == 113 && easy->SetOptionalSiege(true)
+            && easy->PlannedSpawnCount(50, Challenge::None) == 130, "easy siege is opt-in for one wave");
+        base = easy->Save(); base["schemaVersion"] = 14;
+        Check(easy->Load(base, why) && easy->BaseDifficulty() == Difficulty::Normal && !easy->OptionalSiege(), "old planning base migrates to normal");
+
+        for (int wave = 5; wave <= 8; ++wave) {
+            auto early = hard->Save();
+            early["state"] = early["checkpoint"]; early["checkpoint"] = nullptr;
+            early["state"]["completedWaves"] = wave - 1;
+            early["state"]["commissions"] = World().Save()["state"]["commissions"];
+            Check(easy->Load(early, why) && easy->StartAssault(), "early hard assault starts");
+            const auto roster = easy->Save()["state"]["assaultTypes"].get<std::vector<int>>();
+            Check(roster.size() == static_cast<size_t>(BaseAssaultCount(wave) + 1) && roster.back() == 0, "one additional ordinary attacker");
+            for (auto type : {ZombieType::ZOMBIE_NEWSPAPER, ZombieType::ZOMBIE_BUCKET})
+                Check(std::ranges::count(roster, static_cast<int>(type)) <= 1, "opening special budget counts each arrival only once");
+        }
+        auto old = base;
+        old["schemaVersion"] = SaveVersion;
+        old["state"]["difficulty"] = 1; old["state"]["optionalSiege"] = false;
+        old["state"]["completedWaves"] = 59; old["state"]["oldSchedule"] = true;
+        Check(easy->Load(old, why) && easy->StartAssault() && easy->RemainingSpawns() == 105, "legacy wave uses original base count");
+        auto oldActive = easy->Save(); oldActive["schemaVersion"] = 14;
+        for (const char* key : {"state", "checkpoint"}) {
+            oldActive[key].erase("difficulty"); oldActive[key].erase("oldSchedule"); oldActive[key].erase("optionalSiege");
+        }
+        Check(easy->Load(oldActive, why) && easy->Save()["state"]["assaultTypes"] == oldActive["state"]["assaultTypes"],
+            "v14 in-flight roster survives migration");
+        easy->RecordBreach(); easy->RecordBreach(); easy->RecordBreach();
+        Check(easy->Retry() && easy->StartAssault() && easy->Save()["state"]["assaultTypes"] == oldActive["state"]["assaultTypes"],
+            "v14 retry reproduces original roster and count");
+        int hardOffers = 0;
+        for (int seed = 1; seed <= 400; ++seed) {
+            Commissions board; board.Reset(seed, 50, true);
+            for (int i = 4; i < CommissionOfferCount; ++i) {
+                const auto& task = board.Offers()[i];
+                if (task.difficulty != 2) continue;
+                ++hardOffers;
+                const int baseSun = 900 * (1 + DescribeChallenge(task.challenge).mechanisms);
+                Check(task.sunReward == baseSun * 11 * 5 / 4, "late hard rewards include base and contract bonuses");
+            }
+        }
+        Check(hardOffers > 550 && hardOffers < 650, "both optional slots independently draw from hard-base offer odds");
+    }
+
     using namespace Workshop;
     CheckLateRewardOdds();
     CheckSavedChallengeTiers();
@@ -257,7 +329,7 @@ void TestWorkshopCommissions() {
     auto world = std::make_unique<World>(); auto document = world->Save();
     document["state"]["completedWaves"] = 50; document["state"]["energy"] = 0; BattleOffer(document, Challenge::TripleHorde);
     std::string error; Check(world->Load(document, error), "triple horde fixture");
-    Check(world->AcceptCommission(4) && world->StartAssault() && world->RemainingSpawns() == MaxAssaultSpawns, "threefold wave expands full schedule to315");
+    Check(world->AcceptCommission(4) && world->StartAssault() && world->RemainingSpawns() == 351, "threefold wave expands updated wave 51 schedule");
     Check(world->AbandonCommission(0) && world->ChallengeRules().count == 3, "abandon cannot withdraw live modifiers");
     auto checkpoint = world->Save(); Check(world->Load(checkpoint, error) && world->ChallengeRules().count == 3, "abandoned challenge remains in save");
     world->RecordBreach(); world->RecordBreach(); world->RecordBreach();
@@ -286,10 +358,10 @@ void TestWorkshopCommissions() {
         && world->Tasks().Bonuses().damage == 1, "migration preserves remaining time without retroactive rewards");
     world->Tasks().OnWaveCompleted(15);
     Check(world->Tasks().Active()[0].id == accepted["id"] && !world->Tasks().Offers()[0].legacy, "next fifth-wave refresh replaces only offers");
-    world->Tasks().Record(CommissionGoal::Produce, 10); world->RefundEnergy(EnergyLimit);
-    Check(!world->ClaimCommission(0) && world->Tasks().Active()[0].status == CommissionStatus::Ready, "insufficient storage retains entire reward");
-    const int reward = world->Tasks().Active()[0].sunReward; world->SpendEnergy(static_cast<float>(reward));
-    Check(world->ClaimCommission(0) && world->Energy() == EnergyLimit, "reward claims in full after making space");
+    world->Tasks().Record(CommissionGoal::Produce, 10); world->RefundEnergy(50000);
+    const double beforeReward = world->Energy();
+    const int reward = world->Tasks().Active()[0].sunReward;
+    Check(world->ClaimCommission(0) && world->Energy() == beforeReward + reward, "full reward credited above former sun cap");
 
     auto allOwned = world->Tasks().Save();
     for (int i = 0; i < TraitCount; ++i) allOwned["traits"][i] = TraitLimit(static_cast<Trait>(i));

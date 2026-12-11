@@ -179,9 +179,9 @@ int main() {
         Check(RollAssaultTypes(31, 65, first) != RollAssaultTypes(31, 65, third), "later waves use genuinely different compositions");
         for (std::uint32_t seed = 1; seed <= 30; ++seed) {
             auto random = seed;
-            const auto roster = RollAssaultTypes(60, MaxAssaultSpawns, random, 3);
+            const auto roster = RollAssaultTypes(60, LegacyMaxAssaultSpawns, random, 3);
             const auto normalCount = std::count(roster.begin(), roster.end(), static_cast<int>(ZombieType::ZOMBIE_NORMAL));
-            Check(normalCount >= MaxAssaultSpawns / 3 && normalCount < MaxAssaultSpawns / 2,
+            Check(normalCount >= LegacyMaxAssaultSpawns / 3 && normalCount < LegacyMaxAssaultSpawns / 2,
                 "mature challenge preserves ordinary slots while most of the expanded pool stays special");
             for (const auto& threat : Threats)
                 Check(std::count(roster.begin(), roster.end(), static_cast<int>(threat.type)) <= ThreatWaveLimit(threat.type), "elite cumulative wave caps hold even in triple hordes");
@@ -368,7 +368,7 @@ int main() {
     Check(upgrades.Cells()[2].stock == beforeUpgrade["state"]["cells"][2]["stock"], "upgrade does not create ammo");
     Check(!upgrades.Upgrade(2), "third level locked before wave five");
     Check(upgrades.Upgrade(0) && upgrades.Upgrade(3), "solar and storage level two");
-    const float solarBefore = upgrades.Energy();
+    const double solarBefore = upgrades.Energy();
     Check(upgrades.Remove(2), "remove grower before measuring solar");
     Step(upgrades, 10);
     Check(std::abs(upgrades.Energy() - solarBefore - 150 - 10 * (2.7f + 1.8f)) < 0.1f, "level two and level one collectors earn the wave-three rate");
@@ -377,7 +377,7 @@ int main() {
     fixture["state"]["cells"][3]["stock"] = 120;
     Check(upgrades.Load(fixture, error) && upgrades.Upgrade(3), "full level two warehouse upgrades without losing stock");
     Check(upgrades.Cells()[3].stock == 120 && Capacity(Machine::Store, 3) == 200, "warehouse capacity and stock");
-    const float refundBefore = upgrades.Energy();
+    const double refundBefore = upgrades.Energy();
     Check(!upgrades.Upgrade(3), "max level cannot charge again");
     Check(upgrades.Remove(3) && std::abs(upgrades.Energy() - refundBefore - 160) < 0.001f, "refund building plus both upgrades");
     fixture = upgrades.Save(); fixture["state"]["energy"] = 0;
@@ -417,7 +417,7 @@ int main() {
     Check(outletProbe.SetFilter(143, 0) && outletProbe.InspectOutput(142).message == "右侧目标不接收此弹种",
         "output preview identifies incompatible receiver filters");
     Check(cold.StartAssault(), "run cold production");
-    const float coldEnergy = cold.Energy(); Step(cold, 13.25f);
+    const double coldEnergy = cold.Energy(); Step(cold, 13.25f);
     Check(cold.Lanes()[4].iceAmmo == 5 && cold.Lanes()[4].ammo == 0 && cold.Cells()[142].TotalStock() == 0, "one pea becomes one ice pea");
     Check(std::abs(cold.Energy() - coldEnergy - (13.25f * 2 * SolarCollectorRate(1, cold.CompletedWaves()) - 5 * CoolingEnergy)) < 0.1f, "cold energy accounting");
     Check(cold.SetQuota(4, 80) && cold.Lanes()[4].iceAmmo == 5, "quota change preserves existing inventory");
@@ -518,7 +518,7 @@ int main() {
         && Build(recycling, start + 1, Machine::Belt, 0) && Build(recycling, start + 2, Machine::Recycler, 0), "parallel recycling lines");
     recycling.RecordKill(); Check(recycling.PendingScrap() == 0, "preparation cannot award kills");
     Check(recycling.StartAssault(), "run recycling");
-    const float salvageBudget = recycling.Energy();
+    const double salvageBudget = recycling.Energy();
     for (int n = 0; n < 100; ++n) recycling.RecordKill();
     Check(recycling.PendingScrap() == 40 && recycling.WaveScrap() == 40 && recycling.Energy() == salvageBudget, "kills enqueue bounded salvage without immediate income");
     Step(recycling, 4); Check(restored.Load(recycling.Save(), error), "inflight salvage round trip");

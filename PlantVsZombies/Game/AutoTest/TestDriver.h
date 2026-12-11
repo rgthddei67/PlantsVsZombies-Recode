@@ -85,6 +85,7 @@ public:
 	/** 显式验收启动时的渲染器提示，普通脚本默认不弹窗。 */
 	bool RendererStartupNotice() const { return mRendererStartupNotice; }
 	/** 显式走工坊首次自动练习；普通交互专项沿用无自动练习的起点。 */
+	bool WorkshopDifficultyDialog() const { return mWorkshopDifficultyDialog; }
 	bool WorkshopTutorials() const { return mWorkshopTutorials; }
 	int  ExitCode() const { return mExitCode; }
 	/** 渲染终止时把进行中的脚本标为失败，避免留下 running 状态或误报通过。 */
@@ -160,7 +161,7 @@ private:
 	bool mColdStorageBonusSelection = false;
 	bool mAdventureEntryNotices = false;
 	bool mRendererStartupNotice = false;
-	bool mWorkshopTutorials = false;
+	bool mWorkshopTutorials = false, mWorkshopDifficultyDialog = false;
 	bool mDefaultColdStorageBonusSelection = false; // 脚本默认值；单场 goto_level 覆盖不泄漏到下一场
 	bool mBackgroundCommander = false; // 性能夹具可显式启用；真人观察默认启用，批量训练默认同步
 	bool mHumanRecordingFailed = false;

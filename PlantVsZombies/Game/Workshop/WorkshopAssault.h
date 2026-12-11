@@ -1,0 +1,127 @@
+#pragma once
+#include "WorkshopRoster.h"
+#include <cmath>
+#include <format>
+#include <utility>
+
+namespace Workshop {
+inline constexpr int SiegeStartWave = 25; // 三档围攻的首个可用波次
+inline constexpr int HardSiegeCycle = 3, NormalSiegeCycle = 5; // 两档强制围攻间隔，单位：波
+inline constexpr int FormationStartWave = 9, FormationCycle = 4; // 困难编队的首波与间隔，快攻和掩护交替
+inline constexpr int BreachStartWave = 40, BreachCycle = 10; // 两段攻坚的首波与间隔
+inline constexpr float HardSiegeSeconds = 38.f, NormalSiegeSeconds = 23.f; // 三路/双路持续供弹压力，游戏秒
+
+/** 同一份波次参数驱动预告、接单倍率、路线与出兵时钟。序号均从零开始。 */
+struct AssaultPlan {
+    int wave;
+    Difficulty difficulty;
+    bool oldSchedule, optionalSiege;
+
+    bool Formation() const { return !oldSchedule && difficulty == Difficulty::Hard && wave >= FormationStartWave && (wave - FormationStartWave) % FormationCycle == 0; }
+    bool Rush() const { return Formation() && (wave - FormationStartWave) % (2 * FormationCycle) == 0; }
+    bool Breach() const { return !oldSchedule && difficulty == Difficulty::Hard && wave >= BreachStartWave && wave % BreachCycle == 0; }
+    int SiegeLanes() const {
+        if (oldSchedule || wave < SiegeStartWave) return 0;
+        if (difficulty == Difficulty::Hard) return (wave - SiegeStartWave) % HardSiegeCycle == 0 ? 3 : 0;
+        return (difficulty == Difficulty::Easy ? optionalSiege : wave % NormalSiegeCycle == 0) ? 2 : 0;
+    }
+    /** 所有数量因子按百分比连乘，最终四舍五入一次；legacyGrid 保留最早一代前八波排期。 */
+    int Count(Challenge challenge, bool legacyGrid) const {
+        const int base = oldSchedule && !legacyGrid && wave > 8 ? AssaultPacingCount(wave) : BaseAssaultCount(wave, legacyGrid);
+        const int extra = !oldSchedule && difficulty == Difficulty::Hard && wave >= 5 && wave <= 8 ? 1 : 0;
+        const int lanes = SiegeLanes();
+        const int siegePercent = lanes == 3 ? 135 : lanes == 2 ? 115 : 100; // 双路/三路围攻的数量百分比
+        const auto scaled = static_cast<std::int64_t>(base + extra) * DescribeChallenge(challenge).count
+            * (Rush() ? 110 : 100) * siegePercent * (Breach() ? 160 : 100);
+        return static_cast<int>((scaled + 500000) / 1000000);
+    }
+    int FirstGroup(int total) const { return (total * 2 + 2) / 5; }
+    int Lead() const { return ((wave - 1) * 2) % Rows; }
+    /** 后期延长部分出兵时长，其余增量由同时在不同路线持续推进的部队承担。 */
+    float Duration() const {
+        const float spacing = std::max(0.8f, 2.5f - (wave - 1) * 0.08f);
+        // 早期按正常攻速留出补弹和采光时间；新增一只普通兵仍会完整入场。
+        const float opening = !oldSchedule && wave >= 5 && wave <= 8 ? 2.f * (wave - 1) : 0.f;
+        const float extension = oldSchedule ? 0.f : opening + 8.f * std::log2(std::max(1.f, wave / 50.f));
+        return spacing * (AssaultPacingCount(wave) - 1) + extension;
+    }
+    /** 前十秒快攻压缩间隔，余下名单仍在承诺的总时长内进场。 */
+    float Arrival(int ordinal, int total) const {
+        const float duration = Duration();
+        const float time = duration * ordinal / std::max(1, total - 1);
+        if (!Rush()) return time;
+        constexpr float burst = 10.f; // 快攻的游戏秒数，出兵频率为平时的1.5倍
+        if (time <= burst * 1.5f) return time / 1.5f;
+        return burst + (time - burst * 1.5f) * (duration - burst) / (duration - burst * 1.5f);
+    }
+    int SiegeLane(int slot, bool switched) const {
+        // 后半程只换最后一路，其他路线保持火力压力。
+        return (Lead() + slot + (switched && slot == SiegeLanes() - 1 ? 1 : 0)) % Rows;
+    }
+    int AttackRow(int ordinal, int total, int regular) const {
+        const int lanes = SiegeLanes();
+        if (!lanes && !Formation() && !Breach()) return regular;
+        const float time = Arrival(ordinal, total);
+        if (Formation() && (ordinal == 1 || ordinal == 2)) return Lead();
+        if (Rush() && time < 10 && ordinal % 3 != 2) return Lead();
+        const float length = lanes == 3 ? HardSiegeSeconds : NormalSiegeSeconds;
+        const float start = std::clamp(Duration() - length, 0.f, Duration() * .20f);
+        if (lanes && time >= start && time < start + length)
+            return SiegeLane(ordinal % lanes, time >= start + length * .5f);
+        if (Breach()) {
+            const int group = ordinal >= FirstGroup(total) ? 1 : 0;
+            return ordinal % 4 == 3 ? regular : (Lead() + group * 2 + ordinal % 2) % Rows;
+        }
+        return regular;
+    }
+
+    /** 编队仅使用已经首发过的常规兵种，跳过本波固定首发位。 */
+    void Arrange(std::vector<int>& types) const {
+        if (Formation() && types.size() >= 3) {
+            types[1] = static_cast<int>(Rush() || wave <= 16 ? ZombieType::ZOMBIE_BUCKET : ZombieType::ZOMBIE_LADDER);
+            types[2] = static_cast<int>(Rush() ? ZombieType::ZOMBIE_FOOTBALL : wave > 10 ? ZombieType::ZOMBIE_POLEVAULTER : ZombieType::ZOMBIE_NORMAL);
+        }
+        if (!oldSchedule && wave >= 5 && wave <= 8) {
+            // 短波的上波残兵仍在场。每波每类只保留一名报纸和铁桶，避免早期随机混编反复集中重兵。
+            bool newspaper = false, bucket = false;
+            for (int& type : types) {
+                if (type == static_cast<int>(ZombieType::ZOMBIE_NEWSPAPER) && std::exchange(newspaper, true))
+                    type = static_cast<int>(ZombieType::ZOMBIE_NORMAL);
+                if (type == static_cast<int>(ZombieType::ZOMBIE_BUCKET) && std::exchange(bucket, true))
+                    type = static_cast<int>(ZombieType::ZOMBIE_NORMAL);
+            }
+            if (difficulty == Difficulty::Hard && !types.empty()) types.back() = static_cast<int>(ZombieType::ZOMBIE_NORMAL);
+        }
+    }
+    std::string Brief(int total) const {
+        std::string summary = std::format("第{}波 · {}只", wave, total);
+        if (Formation()) summary += std::format(" · {}路{}", Lead() + 1, Rush() ? "快攻" : "编队");
+        if (SiegeLanes()) summary += SiegeLanes() == 3 ? " · 三路围攻" : " · 双路围攻";
+        if (Breach()) summary += std::format(" · 攻坚{}＋{}", FirstGroup(total), total - FirstGroup(total));
+        return summary;
+    }
+    std::string Compact(int total) const {
+        std::string status;
+        if (Formation()) status += Rush() ? "快攻 " : "编队 ";
+        if (SiegeLanes()) status += SiegeLanes() == 3 ? "三路围攻 " : "双路围攻 ";
+        if (Breach()) status += "攻坚 ";
+        return status + std::format("· {}只", total);
+    }
+    std::string Routes() const {
+        std::string result;
+        if (const int lanes = SiegeLanes()) {
+            for (int i = 0; i < lanes; ++i) {
+                if (i) result += "、";
+                result += std::to_string(SiegeLane(i, false) + 1);
+            }
+            result += "路围攻，后半";
+            result += std::format("{}路转{}路", SiegeLane(lanes - 1, false) + 1, SiegeLane(lanes - 1, true) + 1);
+        }
+        if (Breach()) result += std::format("{}攻坚 {}、{}路 → {}、{}路", result.empty() ? "" : "；",
+            Lead() + 1, (Lead() + 1) % Rows + 1, (Lead() + 2) % Rows + 1, (Lead() + 3) % Rows + 1);
+        if (Formation()) result += std::format("{}{}路{}", result.empty() ? "" : "；", Lead() + 1,
+            Rush() ? "铁桶带橄榄球，前10秒快攻" : wave > 16 ? "扶梯带撑杆" : "铁桶带撑杆");
+        return result;
+    }
+};
+}

@@ -20,8 +20,24 @@ void WorkshopScene::SelectPowerStation() {
     mNotice = "总站已选：点发电设施、电池或配电箱接线。选中配电箱后可接生产机。";
 }
 
-/** 全厂脱管合并提示一次；资金或温度阻止启动时优先展示原有的解决入口。 */
+/** 特殊袭击开波前展示与接单相同的已排定兵力。取消后可以回厂调整。 */
 void WorkshopScene::RequestWaveStart() {
+    const int wave = World().CompletedWaves() + 1;
+    const auto forecast = World().AssaultForecast(wave, World().Tasks().ChallengeForWave(wave));
+    const bool optional = wave >= 25 && World().BaseDifficulty() == Workshop::Difficulty::Easy;
+    if (forecast.find('\n') == std::string::npos && !optional) { ConfirmReactorStart(); return; }
+    auto dialog = GameMessageBox::Builder(Vector(550, 290)).Title("袭击预告").Message(forecast);
+    dialog.Button("返回准备", Vector(), Vector(135, 44), 17, [] {});
+    if (optional) dialog.Button(World().OptionalSiege() ? "关闭围攻" : "参加围攻", Vector(), Vector(145, 44), 17, [this] {
+        if (World().SetOptionalSiege(!World().OptionalSiege())) SaveBase();
+        RequestWaveStart();
+    });
+    dialog.Button("开波", Vector(), Vector(135, 44), 17, [this] { ConfirmReactorStart(); });
+    mErrorDialog = dialog.Show();
+}
+
+/** 全厂脱管合并提示一次；资金或温度阻止启动时优先展示原有的解决入口。 */
+void WorkshopScene::ConfirmReactorStart() {
     const auto pipes = World().LooseReactorPipes();
     if (pipes.empty() || World().BlockedReactorStart() >= 0 || World().Energy() < World().ReactorStartTotal()) {
         SubmitAction("start");

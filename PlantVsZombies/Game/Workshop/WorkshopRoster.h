@@ -4,6 +4,7 @@
 #include "Game/Zombie/ZombieType.h"
 #include "Game/Board/WaveSpawnRules.h"
 #include <string_view>
+#include <limits>
 
 namespace Workshop {
 /** 工坊独立购买表；不读取冒险解锁，价格只用于本模式。 */
@@ -60,7 +61,12 @@ inline constexpr int AssaultPacingCount(int wave) {
 inline constexpr int BaseAssaultCount(int wave, bool legacyAssault = false) {
     constexpr std::array earlyCounts{3, 4, 6, 8, 10, 12, 15, 18}; // 第 1～8 波的普通袭击只数，给开局产线留出补弹时间
     if (!legacyAssault && wave >= 1 && wave <= static_cast<int>(earlyCounts.size())) return earlyCounts[wave - 1];
-    return AssaultPacingCount(wave);
+    if (legacyAssault || wave <= 40) return AssaultPacingCount(wave);
+    // 第41波每波加3只，之后每十波再多加1只，直到每波加8只。
+    int total = 83 + 3 * (wave - 40);
+    for (int threshold = 50; threshold <= 90; threshold += 10)
+        total += std::max(0, wave - threshold);
+    return total;
 }
 
 struct Threat {
@@ -123,7 +129,7 @@ inline int ThreatWaveLimit(ZombieType type) {
     case ZombieType::ZOMBIE_ADAPTIVE_HELMET: return kAdaptiveHelmetMaxPerWave;
     case ZombieType::ZOMBIE_POLAR_CLOCKMAKER: return ClockmakerPerWave;
     case ZombieType::ZOMBIE_GILDED_ZAMBONI: return kGildedZamboniMaxPerWave;
-    default: return MaxAssaultSpawns;
+    default: return std::numeric_limits<int>::max();
     }
 }
 

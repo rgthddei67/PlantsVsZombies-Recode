@@ -149,7 +149,9 @@ def generate():
         act("commission_accept", 4)
         check("commissions.active.0.targetWave", wave)
         act("start")
-        check("remainingSpawns", (5 + 2 * (wave - 1)) * 2)
+        base_count = 5 + 2 * (wave - 1) if wave <= 40 else 83 + 3 * (wave - 40) + max(0, wave - 50)
+        siege = 1.15 if wave >= 25 and wave % 5 == 0 else 1
+        check("remainingSpawns", math.floor(base_count * 2 * siege + .5))
         op("spawn_zombie", type="ZOMBIE_TRAFFIC_CONE", row=2, x=900)
         wait(3)
         act("pause")

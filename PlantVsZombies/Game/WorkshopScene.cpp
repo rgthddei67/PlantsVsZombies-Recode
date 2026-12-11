@@ -151,6 +151,21 @@ void WorkshopScene::DrawGameObjects(Graphics* g) {
     }
 }
 
+void WorkshopScene::ChooseBaseDifficulty() {
+    auto dialog = GameMessageBox::Builder(Vector(550, 290)).Title("选择基地难度")
+        .Message("简单 · 自由经营，可主动参加围攻\n普通 · 后期双路围攻\n困难 · 编队快攻、三路围攻与两段攻坚，戴夫委托奖励更高");
+    for (const auto& [label, difficulty] : std::array{
+        std::pair{"简单", Workshop::Difficulty::Easy}, std::pair{"普通", Workshop::Difficulty::Normal},
+        std::pair{"困难", Workshop::Difficulty::Hard}}) {
+        dialog.Button(label, Vector(), Vector(140, 46), 18, [this, difficulty] {
+            World().SeedBase(static_cast<std::uint32_t>(GameRandom::Range(1, 2147483647)), difficulty);
+            mChoosingDifficulty = false;
+            SaveBase();
+        });
+    }
+    dialog.Show();
+}
+
 void WorkshopScene::OnEnter() {
     Workshop::LoadText(FileManager::LoadFileAsString("./resources/info.txt"));
 #if defined(__ANDROID__)
@@ -171,6 +186,7 @@ void WorkshopScene::OnEnter() {
         mFirstVisit = !FileManager::FileExists(mSavePath);
         if (!mFirstVisit) ReloadBase();
     }
+    mChoosingDifficulty = mFirstVisit && (!GameAPP::mAutoTestMode || TestDriver::GetInstance().WorkshopDifficultyDialog());
     auto& resources = ResourceManager::GetInstance();
     mResourcesReady = resources.HasReanimation("NormalZombie") && resources.HasReanimation("PeaShooter") && resources.HasReanimation("SnowPeaShooter") && resources.HasReanimation("FirePea");
     for (const auto& threat : Workshop::Threats)
@@ -228,7 +244,7 @@ void WorkshopScene::OnExit() {
 }
 
 bool WorkshopScene::SaveBase(bool explicitSave) {
-    if (mLoadFailed || mSavePath.empty()) return false;
+    if (mChoosingDifficulty || mLoadFailed || mSavePath.empty()) return false;
     const auto directory = FileManager::GetDirectory(mSavePath);
     auto document = mBoard->SaveWorkshopDocument();
     if (document.is_object()) {
@@ -707,6 +723,7 @@ bool WorkshopScene::Act(const std::string& action, int index, const std::string&
         }
         CancelTool(); result = RebuildFrontline(nullptr); mDeathShown = false; mPaused = false;
         mSelected = -1; mSelectedShooter = -1; mGuideSeenWave = 0; mPowerGuideSeen = true; mFirstVisit = true;
+        mChoosingDifficulty = !GameAPP::mAutoTestMode || TestDriver::GetInstance().WorkshopDifficultyDialog();
         mRecentMachines = {Workshop::Machine::Grower, Workshop::Machine::Belt, Workshop::Machine::Feeder, Workshop::Machine::Solar};
         SetFrontView(false); FitFactory(); DeltaTime::SetPaused(false);
     }
@@ -760,7 +777,7 @@ bool WorkshopScene::SubmitAction(const std::string& action, int index, const std
     else if (action == "buy_power" || action == "fill_power")
         ShowError("请在准备阶段购电，并确认有可用阳光和空余储电容量。", "无法购电");
     else if (action.starts_with("commission_"))
-        ShowError("请检查委托名额、任务进度和阳光剩余容量。同时最多接取一条战斗委托。", "委托操作未完成");
+        ShowError("请检查委托名额和任务进度。同时最多接取一条战斗委托。", "委托操作未完成");
     else if (action == "start") ShowError("无法保存开波前的基地状态，请重新尝试。", "未能开波");
     else ShowError("操作未完成，请检查所需资源和目标设备的配置。");
     return false;
@@ -895,6 +912,10 @@ void WorkshopScene::Update() {
             builder.Button("返回主菜单", Vector(0, 0), Vector(200, 50), 20, [this] { mPending = Pending::Back; }).Show();
         }
         RefreshTouchViewport();
+        return;
+    }
+    if (mChoosingDifficulty) {
+        if (!mUIManager.GetTopActiveMessageBox()) ChooseBaseDifficulty();
         return;
     }
     if (mFirstVisit) {
@@ -1309,9 +1330,9 @@ void WorkshopScene::DrawFront(Graphics* g) {
             const auto* info = Workshop::FindPlant(selected->mPlantType);
             Text(info ? info->name : "植物", 25, y + 42, 13, kGreen);
             Text(std::format("HP {}", selected->mPlantHealth), 123, y + 44, 10);
-        } else Text(World().FocusRoute(World().AssaultStage()) == row ? "主攻路线 · 优先补弹" : "点击格子种植 / 选择", 25, y + 43, 12,
-            World().FocusRoute(World().AssaultStage()) == row ? glm::vec4(171, 61, 29, 255) : kGreen);
-        if (World().FocusRoute(World().AssaultStage()) == row) g->DrawRect(12, y + 4, 195, 98, glm::vec4(197, 76, 32, 255));
+        } else Text(World().FocusedLane(row) ? "主攻路线 · 优先补弹" : "点击格子种植 / 选择", 25, y + 43, 12,
+            World().FocusedLane(row) ? glm::vec4(171, 61, 29, 255) : kGreen);
+        if (World().FocusedLane(row)) g->DrawRect(12, y + 4, 195, 98, glm::vec4(197, 76, 32, 255));
 
     }
 }
@@ -1457,7 +1478,7 @@ void WorkshopScene::DrawWorkshop(Graphics* g) {
     g->FillRect(0, 0, 1100, mFrontView ? 44.0f : 124.0f, glm::vec4(232, 220, 168, 245));
     if (mDisplayedReactorFee > 0) {
         const float y = mStartButton->GetDrawBounds().y;
-        const int shortfall = mDisplayedReactorFee - static_cast<int>(World().Energy());
+        const int shortfall = static_cast<int>(std::max(0.0, mDisplayedReactorFee - std::floor(World().Energy())));
         Text(std::format("核电需 {} 阳光", mDisplayedReactorFee), 208, y + 1, 14);
         Text(shortfall > 0 ? std::format("还缺 {} 阳光", shortfall) : "已备齐", 208, y + 18, 14,
             shortfall > 0 ? glm::vec4(152, 49, 26, 255) : kGreen);
@@ -1466,7 +1487,7 @@ void WorkshopScene::DrawWorkshop(Graphics* g) {
     g->FillRect(780, 44, 300, 4, glm::vec4(89, 84, 64, 255));
     g->FillRect(780, 44, 300 * fill, 4, fill < .1f ? glm::vec4(196, 81, 42, 255) : kGreen);
     if (mFrontView) {
-        const auto weather = WorkshopWeatherText();
+        const auto weather = WorkshopWeatherText() + " · " + World().AssaultStatus();
         g->FillRect(216, 81, 13 + g->MeasureTextWidth(weather, ResourceKeys::Fonts::FONT_FZCQ, 14), 22, glm::vec4(232, 220, 168, 235));
         Text(weather, 222, 83, 14, kGreen);
         g->FillRect(867, 44, 233, 44, glm::vec4(232, 220, 168, 238));
@@ -1475,20 +1496,19 @@ void WorkshopScene::DrawWorkshop(Graphics* g) {
         DrawBaseHealth(g, 12, 46, 195);
         const char* status = World().State() == Workshop::Phase::Dead ? "已失守"
             : mSaveFailed ? "保存失败" : mPaused ? "暂停" : World().State() == Workshop::Phase::Assault ? "袭击中" : "准备中";
-        Text(std::format("阳光 {} · 第{}波 {}", static_cast<int>(World().Energy()), World().CompletedWaves() + 1,
+        Text(std::format("阳光 {} · 第{}波 {}", Workshop::CompactSun(World().Energy()), World().CompletedWaves() + 1,
             status), 18, 71, 13, kGreen);
         DrawFront(g); return;
     }
-    Text("戴夫工坊", 20, 14, 27, kGreen);
-    Text("阳光 " + std::to_string(static_cast<int>(World().Energy())), 185, 19, 19);
+    Text(mChoosingDifficulty ? "戴夫工坊" : std::format("工坊 · {}", World().DifficultyName()), 20, 14, 25, kGreen);
+    Text("阳光 " + Workshop::CompactSun(World().Energy()), 185, 19, 19);
     Text(std::format("采光 {:.1f}/秒 · 超6台×25%", World().SolarProduction()), 185, 40, 11, kGreen);
     DrawBaseHealth(g, 321, 5, 145);
     Text(Workshop::Text("base.rule_short"), 325, 32, 12, kInk);
     const auto phase = World().State();
     Text("第 " + std::to_string(World().CompletedWaves() + 1) + " 波 · "
         + (phase == Workshop::Phase::Assault ? "袭击中" : phase == Workshop::Phase::Dead ? "防线失守" : "准备中"), 475, 7, 17);
-    Text(World().ChallengeRules().mechanisms > 0 ? std::string("委托：") + World().ChallengeRules().name
-        : World().FocusRoute(0) < 0 ? "五路来敌 · 逐路供弹" : std::format("主攻 {} → {} → {} 路", World().FocusRoute(0) + 1, World().FocusRoute(1) + 1, World().FocusRoute(2) + 1), 475, 30, 13, kGreen);
+    Text(World().AssaultStatus(), 475, 30, 13, kGreen);
     Text(std::format("倍速 ×{:.1f}", DeltaTime::GetSelectedTimeScale()), 877, 99, 13, kGreen);
     if (const auto preview = Workshop::NextThreatPreview(World().CompletedWaves()); preview.wave) {
         Text(std::format("第{}波预告", preview.wave), 655, 7, 12, kGreen);

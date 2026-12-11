@@ -121,7 +121,9 @@ void CheckReactorRecovery() {
         origin.erase("reactorShockLeft");
     }
     Load(*w, legacy);
-    Check(w->Save() == accident, "v12 migrates active and checkpoint shock timers");
+    auto migrated = accident;
+    migrated["state"]["oldSchedule"] = migrated["checkpoint"]["oldSchedule"] = true;
+    Check(w->Save() == migrated, "v12 migrates active and checkpoint shock timers and retains their original schedule");
     Check(w->Remove(reactor + 1) && !w->Enabled(grower), "removing wreck by its right tile keeps stun");
     w->Tick(2);
     const auto cleared = w->Save(); Load(*w, cleared);
@@ -198,7 +200,7 @@ SupplyResult CompareDispatch(int mode, int grid = 5, float focusDemand = 1.35f) 
         w->RefundEnergy(5000);
         if (w->Build(i, Machine::Photovoltaic, 0)) { w->ConnectPower(MainPowerSource, i); ++pv; }
     }
-    auto save = w->Save(); save["state"]["energy"] = EnergyLimit; save["state"]["storedKwh"] = 0.;
+    auto save = w->Save(); save["state"]["energy"] = 50000; save["state"]["storedKwh"] = 0.;
     for (auto& lane : save["state"]["lanes"]) { lane["ammo"] = 20; lane["extraAmmo"][2] = 60; }
     Load(*w, save);
     SupplyResult result; std::array<float, Rows> pea{}, ice{};
@@ -299,7 +301,7 @@ void TestWorkshopPower() {
     Check(w->Lanes()[2].Inventory(Ammo::RepairKit) == 2 && w->Cells()[2].Inventory(Ammo::Scrap) == 0, "scrap becomes kits and reaches the configured lane");
     const auto resources = w->Save();
     Check(!w->SpendRepair(1, 100) && w->Save() == resources, "wrong lane repair cannot charge sun");
-    const float sun = w->Energy();
+    const double sun = w->Energy();
     Check(w->SpendRepair(2, 100) && w->Energy() == sun - 100 && w->Lanes()[2].Inventory(Ammo::RepairKit) == 1, "repair atomically spends one kit and sun");
     Load(*replay, w->Save()); Check(replay->Save() == w->Save(), "kit and power wires persist exactly");
     repair = w->Save(); repair["state"]["energy"] = 99; Load(*w, repair);
@@ -327,7 +329,7 @@ void TestWorkshopPower() {
     auto plant = Fixture(17);
     Check(!plant->Build(9, Machine::Reactor, 0) && plant->Build(5, Machine::Reactor, 0) && !plant->Build(6, Machine::Battery, 0), "two-cell nuclear footprint");
     plant->ConnectPower(MainPowerSource, 5); plant->SetMachineRunning(5, true);
-    const auto beforeNuclear = plant->Save(); const float initialSun = plant->Energy();
+    const auto beforeNuclear = plant->Save(); const double initialSun = plant->Energy();
     Check(plant->StartAssault() && plant->Energy() == initialSun - ReactorStartCost && !plant->SetMachineRunning(5, false), "nuclear fee atomic and locked");
     plant->Tick(2); const auto active = plant->Save(); Load(*plant, active);
     Check(plant->Save() == active && plant->WaveGeneration() > 0 && plant->WaveSpill() > 0, "nuclear charge ledger round trip");

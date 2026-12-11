@@ -29,7 +29,7 @@ inline constexpr int ExpansionCost = 250; // 工厂宽、高各扩建两格的�
 inline constexpr float GrowPeriod = 2.5f; // 基础育豆机制造一颗豌豆的间隔，单位：秒
 inline constexpr float GrowEnergy = 1.0f; // 每颗豌豆消耗的阳光能源
 inline constexpr float SolarRate = 1.2f; // 基础集光器每秒产生的阳光能源
-inline constexpr float EnergyLimit = 50000.0f; // 全基地阳光池上限，容纳三倍困难奖励；容量不足时保留待领奖任务
+enum class Difficulty { Easy, Normal, Hard };
 inline constexpr float TransportPeriod = 0.25f; // 基础物流与电路节拍，单位：秒
 inline constexpr int MaxUpgradeLevel = 3; // 每台机器或每株射手的等级上限
 inline constexpr std::array<float, 3> GrowPeriods{GrowPeriod, 2.0f, 1.6f}; // 各级育豆机与冷凝机生产间隔，单位：秒/颗
@@ -61,7 +61,7 @@ inline constexpr float RepairKitEnergy = 10; // 每份维修包加工消耗的�
 inline constexpr std::array<float, 3> RepairKitPeriods{4, 3.2f, 2.5f}; // 维修机各级生产周期，游戏秒/包
 inline constexpr int MainPowerSource = -2; // 固定总站身份，不占工厂格；-1 表示未接电
 inline constexpr int StarterPowerBox = 2 * MaxColumns; // 开局配电箱格位，位于两台集光器下方
-inline constexpr int SaveVersion = 14; // v14 扩展委托蓝图库存并迁移旧版无奖励编号
+inline constexpr int SaveVersion = 15; // v15 保存基地难度、围攻选择和旧袭击排期
 inline constexpr float SpringSquashRearm = 20.0f; // 弹簧倭瓜领到维修包后重新上弦所需的袭击秒数
 inline constexpr int DeepMelonCycle = 4; // 每株深寒冰瓜实际投出几发触发一次强化
 inline constexpr float DeepMelonFreeze = 1.5f; // 强化冰瓜命中可冻结目标的定身秒数
@@ -86,7 +86,7 @@ void to_json(nlohmann::json& j, const ReactorState& r);
 inline constexpr float TailDuration = 20; // 最后一只计划僵尸进场后至携敌收波的秒数
 bool IsPowerFacility(Machine type);
 bool HasSignalOutput(Machine type);
-inline constexpr int MaxAssaultSpawns = 315; // 原105只波次上限乘最大三倍尸潮，不含僵尸自身召唤
+inline constexpr int LegacyMaxAssaultSpawns = 315; // v14 及更早版本每波累计最多排入的僵尸数
 inline constexpr float PressureGrowerRate = 3, PressureGrowerPower = 2; // 相同等级的产能与耗电倍率
 inline constexpr int HeavyGatlingCost = 600, BlazeTorchCost = 350; // 蓝图解锁后改造/种植费用，阳光
 inline constexpr int HeavyGatlingVolley = 4; // 每轮预留普通弹数与实际发射数
@@ -323,7 +323,16 @@ public:
     int Spawned() const { return mSpawned; }
     int NextSpawnType() const { return mSpawned < static_cast<int>(mAssaultTypes.size()) ? mAssaultTypes[mSpawned] : 0; }
     /** 新基地设置独立随机流，恢复档案不调用。 */
-    void SeedBase(std::uint32_t seed);
+    void SeedBase(std::uint32_t seed, Difficulty difficulty = Difficulty::Normal);
+    Difficulty BaseDifficulty() const { return mDifficulty; }
+    bool SetOptionalSiege(bool enabled);
+    /** 接单和开波预告共用实际排期，含参与路线与两段攻坚的只数。 */
+    std::string AssaultForecast(int wave, Challenge challenge) const;
+    bool FocusedLane(int row) const;
+    /** 工厂与前线共用的简短波型和当前攻坚段。 */
+    std::string AssaultStatus() const;
+    bool OptionalSiege() const { return mOptionalSiege; }
+    const char* DifficultyName() const;
     void Tick(float seconds);
     /** 同种植物共享补种冷却，单位游戏秒；准备阶段返回零且不启动冷却。 */
     float PlantCooldown(const std::string& key) const;
@@ -385,7 +394,7 @@ public:
     int Columns() const { return mColumns; }
     int FactoryRows() const { return mRows; }
     int Health() const { return mHealth; }
-    float Energy() const { return mEnergy; }
+    double Energy() const { return mEnergy; }
     int Produced() const { return mProduced; }
     int Fired() const { return mFired; }
     int Delivered() const { return mDelivered; }
@@ -408,6 +417,9 @@ private:
     void ReadReactors(const nlohmann::json& cells);
     bool Shocked(int index) const;
     std::set<int> mRewardedZombieIDs; // 本波已结算击杀收益的实体，时间锚复活不返还奖励资格
+    Difficulty mDifficulty = Difficulty::Normal;
+    bool mOldSchedule = false; // 迁移时保留已开始袭击及波前重试的编成和时序
+    bool mOptionalSiege = false; // 简单基地仅本波主动选择围攻
     Commissions mCommissions;
     Challenge mWaveChallenge = Challenge::None;
     Phase mPhase = Phase::Planning;
@@ -423,7 +435,8 @@ private:
     int mProduced = 0, mFired = 0, mDelivered = 0;
     int mProcessed = 0, mIceFired = 0;
     int mPendingScrap = 0, mWaveScrap = 0, mRecycled = 0;
-    float mEnergy = 300, mTransportClock = 0, mSpawnClock = 0;
+    double mEnergy = 300;
+    float mTransportClock = 0, mSpawnClock = 0;
     nlohmann::json mCheckpoint;
     bool Valid(int index) const;
     bool CanProcess(int index) const;
