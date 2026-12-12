@@ -22,6 +22,8 @@ public:
 
 	/** 按鼠标在格内的可见区域选择待铲层，并持续高亮同一目标。 */
 	void CheckPlant();
+	/** 已定位格位后，按中心开口和外圈区分内层与南瓜。仅解析目标，不检查铲除资格。 */
+	static Plant* TargetAt(const Board& board, int row, int column, const Vector& position);
 	/** 按正式鼠标命中规则铲除目标并归位；交互试玩复用，不绕过分层和冰封限制。 */
 	bool TryShovelAtPosition(const Vector& position);
 	void Activate();

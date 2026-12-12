@@ -11,6 +11,21 @@ void Check(bool value, const char* message) {
     if (!value) { std::cerr << "FAILED commissions: " << message << '\n'; std::exit(1); }
 }
 void Near(float value, float expected, const char* message) { Check(std::abs(value - expected) < .001f, message); }
+/** 还原 v14/v15 的八格库存与无奖励编号，波前检查点也使用旧格式。 */
+nlohmann::json BeforePumpkin(nlohmann::json save, int version) {
+    save["schemaVersion"] = version;
+    for (const char* key : {"state", "checkpoint"}) if (save[key].is_object()) {
+        auto& tasks = save[key].at("commissions");
+        for (const char* inventory : {"blueprints", "freeUses"}) {
+            auto& values = tasks.at(inventory);
+            values.erase(values.begin() + 8, values.end());
+        }
+        for (const char* group : {"offers", "active"}) for (auto& task : tasks.at(group))
+            if (task["blueprint"] == BlueprintCount) task["blueprint"] = 8;
+    }
+    return save;
+}
+
 void BattleOffer(nlohmann::json& document, Challenge challenge) {
     auto& c = document["state"]["commissions"]["offers"][4];
     c["difficulty"] = DescribeChallenge(challenge).difficulty; c["goal"] = static_cast<int>(CommissionGoal::Battle);
@@ -171,8 +186,8 @@ void TestWorkshopCommissions() {
         auto base = easy->Save(); base["state"]["completedWaves"] = 49;
         Check(easy->Load(base, why) && easy->PlannedSpawnCount(50, Challenge::None) == 113 && easy->SetOptionalSiege(true)
             && easy->PlannedSpawnCount(50, Challenge::None) == 130, "easy siege is opt-in for one wave");
-        base = easy->Save(); base["schemaVersion"] = 14;
-        Check(easy->Load(base, why) && easy->BaseDifficulty() == Difficulty::Normal && !easy->OptionalSiege(), "old planning base migrates to normal");
+        base = easy->Save();
+        Check(easy->Load(BeforePumpkin(base, 14), why) && easy->BaseDifficulty() == Difficulty::Normal && !easy->OptionalSiege(), "old planning base migrates to normal");
 
         for (int wave = 5; wave <= 8; ++wave) {
             auto early = hard->Save();
@@ -186,11 +201,10 @@ void TestWorkshopCommissions() {
                 Check(std::ranges::count(roster, static_cast<int>(type)) <= 1, "opening special budget counts each arrival only once");
         }
         auto old = base;
-        old["schemaVersion"] = SaveVersion;
         old["state"]["difficulty"] = 1; old["state"]["optionalSiege"] = false;
         old["state"]["completedWaves"] = 59; old["state"]["oldSchedule"] = true;
         Check(easy->Load(old, why) && easy->StartAssault() && easy->RemainingSpawns() == 105, "legacy wave uses original base count");
-        auto oldActive = easy->Save(); oldActive["schemaVersion"] = 14;
+        auto oldActive = BeforePumpkin(easy->Save(), 14);
         for (const char* key : {"state", "checkpoint"}) {
             oldActive[key].erase("difficulty"); oldActive[key].erase("oldSchedule"); oldActive[key].erase("optionalSiege");
         }
@@ -242,8 +256,22 @@ void TestWorkshopCommissions() {
         const auto before = oldWorld->Save(); old["state"]["commissions"]["offers"][0]["blueprint"] = 4;
         Check(!oldWorld->Load(old, error) && oldWorld->Save() == before, "invalid old blueprint identity is rejected atomically");
     }
+    {
+        auto world = std::make_unique<World>();
+        auto base = world->Save();
+        base["state"]["completedWaves"] = 25;
+        base["state"]["commissions"]["blueprints"][7] = true;
+        base["state"]["commissions"]["freeUses"][7] = 1;
+        std::string error;
+        Check(world->Load(base, error) && world->AcceptCommission(0) && world->StartAssault(), "v15 active commission fixture");
+        const auto current = world->Save();
+        auto old = BeforePumpkin(current, 15);
+        Check(world->Load(old, error) && world->Save() == current, "v15 preserves eight rewards and migrates none in both snapshots");
+        old["checkpoint"]["commissions"]["active"][0]["blueprint"] = 9;
+        Check(!world->Load(old, error) && world->Save() == current, "invalid legacy checkpoint is rejected atomically");
+    }
     Commissions tasks; tasks.Reset(42, 15);
-    for (const auto blueprint : {Blueprint::SpringSquash, Blueprint::DeepWinterMelon}) {
+    for (const auto blueprint : {Blueprint::SpringSquash, Blueprint::DeepWinterMelon, Blueprint::Pumpkin}) {
         const int threshold = BlueprintUnlockWaves[static_cast<int>(blueprint)];
         bool offered = false;
         for (unsigned seed = 1; seed <= 300; ++seed) {

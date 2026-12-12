@@ -1,6 +1,7 @@
 #include "WorkshopScene.h"
 #include "Workshop/WorkshopText.h"
 #include "Board/Board.h"
+#include "Shovel.h"
 #include "Plant/Plant.h"
 #include "Plant/GameDataManager.h"
 #include "Workshop/WorkshopGuide.h"
@@ -63,7 +64,7 @@ int WorkshopScene::FrontCellAt(Vector point) const {
 }
 Plant* WorkshopScene::FrontPlantAt(Vector point) const {
     const int cell = FrontCellAt(point);
-    return cell >= 0 ? mBoard->GetNormalPlantAt(cell / mBoard->mColumns, cell % mBoard->mColumns) : nullptr;
+    return cell >= 0 ? Shovel::TargetAt(*mBoard, cell / mBoard->mColumns, cell % mBoard->mColumns, point) : nullptr;
 }
 void WorkshopScene::SelectFrontPlant(PlantType type) {
     const auto* definition = Workshop::FindPlant(type);
@@ -112,19 +113,19 @@ void WorkshopScene::UpdateFrontInput() {
     else if (!input.IsMouseButtonDown(SDL_BUTTON_LEFT)) CancelMapGesture();
 }
 
-void WorkshopScene::HandleFrontClick(int cell) {
+void WorkshopScene::HandleFrontClick(int cell, Vector point) {
     const int row = cell / mBoard->mColumns, col = cell % mBoard->mColumns;
     if (mFrontTool == FrontTool::Plant) {
         const auto* definition = Workshop::FindPlant(mFrontBuildType);
-        if (SubmitAction("plant", row, definition->key, col)) {
-            if (auto* plant = mBoard->GetNormalPlantAt(row, col)) mSelectedShooter = plant->mPlantID;
-        }
+        if (SubmitAction("plant", row, definition->key, col)) Act("select_shooter", row, definition->key, col);
     } else if (mFrontTool == FrontTool::Remove) {
-        if (mBoard->GetNormalPlantAt(row, col) && SubmitAction("remove_plant", row, "", col)) {
+        const auto* plant = FrontPlantAt(point);
+        const auto* info = plant ? Workshop::FindPlant(plant->mPlantType) : nullptr;
+        if (info && SubmitAction("remove_plant", row, info->key, col)) {
             if (!ContinuousTool()) CancelTool();
             mNotice = "植物已铲除，不返还阳光。";
         }
-    } else if (auto* plant = mBoard->GetNormalPlantAt(row, col)) mSelectedShooter = plant->mPlantID;
+    } else if (auto* plant = FrontPlantAt(point)) mSelectedShooter = plant->mPlantID;
     else mSelectedShooter = -1;
     UpdateUpgradeControls();
 }
@@ -306,7 +307,7 @@ void WorkshopScene::DrawFrontOverlay(Graphics* g) {
     if (cell >= 0 && !mLeftPanning && mFrontTool != FrontTool::Plant) {
         const int row = cell / mBoard->mColumns, col = cell % mBoard->mColumns;
         const auto center = mBoard->GetCellCenterPosition(row, col);
-        const auto* plant = mBoard->GetNormalPlantAt(row, col);
+        const auto* plant = FrontPlantAt(mouse);
         const bool remove = mFrontTool == FrontTool::Remove;
         const auto color = remove ? kFrontRed : kFrontGreen;
         g->DrawRect(center.x - 38, center.y - 48, 76, 96, color);
@@ -316,13 +317,20 @@ void WorkshopScene::DrawFrontOverlay(Graphics* g) {
         }
         if (remove) {
             const float x = std::clamp(mouse.x + 16, 210.0f, 780.0f), y = std::clamp(mouse.y + 25, 90.0f, 540.0f);
-            g->FillRect(x, y, 305, 31, color); FrontText("铲除植物 · 不返还阳光", x + 9, y + 7, 15, glm::vec4(255, 247, 217, 255));
+            const auto* info = plant ? Workshop::FindPlant(plant->mPlantType) : nullptr;
+            g->FillRect(x, y, 305, 31, color);
+            FrontText(std::format("铲除{} · 不返还阳光", info ? info->name : "植物"), x + 9, y + 7, 15, glm::vec4(255, 247, 217, 255));
         }
     }
     const char* cancel = TouchControls() ? " · 点取消收起" : " · Esc / 右键取消";
     std::string status = mFrontTool == FrontTool::Remove ? (TouchControls() ? "点植物铲除 · 再点铲除收起" : "铲除中 · 点一株后退出，Shift 连铲 · Esc / 右键取消")
         : mFrontTool == FrontTool::Plant ? std::string("种植中：") + Workshop::FindPlant(mFrontBuildType)->name + " · 选格放置" + cancel
         : "打开植物图册 · 点植物查看升级与能力 · 左侧按钮配置本路弹药";
+    if (mFrontTool != FrontTool::Plant && cell >= 0 && mBoard->GetPumpkinAt(cell / mBoard->mColumns, cell % mBoard->mColumns)
+        && mBoard->GetNormalPlantAt(cell / mBoard->mColumns, cell % mBoard->mColumns)) {
+        status = mFrontTool == FrontTool::Remove ? "铲除中 · 点中心铲内层，点外圈铲南瓜头" + std::string(cancel)
+            : "点中心选中内层植物，点外圈查看南瓜头";
+    }
     if (mFrontTool == FrontTool::Plant && cell >= 0) {
         const auto reason = mBoard->WorkshopPlantPlacementReason(mFrontBuildType, cell / mBoard->mColumns, cell % mBoard->mColumns);
         if (!reason.empty()) status = reason + cancel;

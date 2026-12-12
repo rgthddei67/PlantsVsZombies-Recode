@@ -1199,8 +1199,8 @@ bool World::Load(const nlohmann::json& document, std::string& error) {
         }
         // v7 的委托已按当前格式生成。之后各版以各自的蓝图数代表“无奖励”，新 ID 不能接管旧承诺。
         const int version = document.at("schemaVersion").get<int>();
-        if (version >= 8 && version <= 13) {
-            const int oldCount = version <= 9 ? 3 : 6;
+        if (version >= 8 && version <= 15) {
+            const int oldCount = version <= 9 ? 3 : version <= 13 ? 6 : 8;
             for (const char* key : {"state", "checkpoint"}) if (upgraded[key].is_object()) {
                 auto& tasks = upgraded[key].at("commissions");
                 for (const char* inventory : {"blueprints", "freeUses"}) {

@@ -129,6 +129,15 @@ Lesson Explain(int topic, bool circuits) {
     if (topic >= Workshop::PlantGuideBase) {
         const auto& plant = Workshop::Plants[topic - Workshop::PlantGuideBase];
         lesson.purpose = plant.Role();
+        if (plant.type == PlantType::PLANT_PUMPKINSHELL) {
+            lesson.steps = {FormatText("guide.pumpkin.step1", plant.cost), Text("guide.pumpkin.step2"), Text("guide.pumpkin.step3")};
+            lesson.tip = Text("guide.pumpkin.tip");
+            lesson.example = Text("guide.pumpkin.example");
+            Chain(lesson, {Topic(M::SporeGrower), Topic(M::Feeder), PlantTopic(PlantType::PLANT_ELITE_SCAREDYSHROOM), topic});
+            lesson.edges.pop_back(); // 孢子供给内层，南瓜只与它同格，不消耗物料。
+            lesson.nodes.back().label = Text("guide.pumpkin.shell");
+            return lesson;
+        }
         if (plant.type == PlantType::PLANT_UMBRELLA) {
             lesson.steps = GuideSteps("guide.umbrella");
             lesson.tip = Text("guide.umbrella.tip");

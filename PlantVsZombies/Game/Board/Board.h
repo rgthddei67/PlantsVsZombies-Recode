@@ -273,7 +273,8 @@ public:
     float GetWorkshopZombieHealthMultiplier() const;
     /** 出生/领奖使用，读档植物直接恢复已保存生命，不能重复调用。 */
     void ScaleWorkshopPlantHealth(Plant* plant, float multiplier);
-    bool RemoveWorkshopPlant(int row, int column);
+    /** 只铲除选中的实体，保留同格另一层与其升级进度。 */
+    bool RemoveWorkshopPlant(int plantID);
     void RecordWorkshopPlantShot(PlantType type);
     void RecordWorkshopKill(const Zombie& zombie);
     bool BeginWorkshopAssault(bool reconnectPipes = false);

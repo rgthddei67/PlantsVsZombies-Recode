@@ -19,7 +19,7 @@ struct PlantDefinition {
     bool upgrades;
     Blueprint blueprint = Blueprint::Count;
 };
-inline constexpr std::array<PlantDefinition, 16> Plants{{
+inline constexpr std::array<PlantDefinition, 17> Plants{{
     {PlantType::PLANT_PEASHOOTER, "pea", "豌豆射手", ShooterCost, 0, Ammo::Pea, true},
     {PlantType::PLANT_SNOWPEA, "snowpea", "寒冰射手", IceShooterCost, 3, Ammo::Ice, true},
     {PlantType::PLANT_WALLNUT, "wallnut", "坚果", 50, 2, Ammo::Count, false},
@@ -35,8 +35,9 @@ inline constexpr std::array<PlantDefinition, 16> Plants{{
     {PlantType::PLANT_MENDINGCOTTON, "emergency_cotton", "急救棉花", 250, BlueprintUnlockWaves[static_cast<int>(Blueprint::EmergencyCotton)], Ammo::RepairKit, false, Blueprint::EmergencyCotton},
     {PlantType::PLANT_UMBRELLA, "umbrella", "叶子保护伞", 100, 21, Ammo::Count, false}, // 投篮车第 20 波首发，留出两波无伞防守
     {PlantType::PLANT_SQUASH, "spring_squash", "弹簧倭瓜", 200, BlueprintUnlockWaves[static_cast<int>(Blueprint::SpringSquash)], Ammo::RepairKit, false, Blueprint::SpringSquash},
-    {PlantType::PLANT_DEEPWINTERMELON, "deep_wintermelon", "深寒冰瓜", 350, BlueprintUnlockWaves[static_cast<int>(Blueprint::DeepWinterMelon)], Ammo::IceMelon, true, Blueprint::DeepWinterMelon}
-}}; // cost 单位阳光，unlockWave 为必须守住的波数；同时部署只受 5×6 格位约束
+    {PlantType::PLANT_DEEPWINTERMELON, "deep_wintermelon", "深寒冰瓜", 350, BlueprintUnlockWaves[static_cast<int>(Blueprint::DeepWinterMelon)], Ammo::IceMelon, true, Blueprint::DeepWinterMelon},
+    {PlantType::PLANT_PUMPKINSHELL, "pumpkin", "南瓜头", 100, BlueprintUnlockWaves[static_cast<int>(Blueprint::Pumpkin)], Ammo::Count, false, Blueprint::Pumpkin}
+}}; // cost 单位阳光，unlockWave 为必须守住的波数；5×6 格内每格同时允许一株主植物和一个南瓜头
 inline const PlantDefinition* FindPlant(PlantType type) {
     for (const auto& plant : Plants) if (plant.type == type) return &plant;
     return nullptr;

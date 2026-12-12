@@ -51,7 +51,7 @@ void WorkshopScene::EndGridPress(Vector point) {
         && mPressTool == mTool && mFrontPressTool == mFrontTool;
     mLeftPending = mLeftPanning = false; mPressCell = -1;
     if (tap) {
-        if (mFrontView) HandleFrontClick(cell);
+        if (mFrontView) HandleFrontClick(cell, point);
         else HandleGridClick(cell, point);
     }
 }

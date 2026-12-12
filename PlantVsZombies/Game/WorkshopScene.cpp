@@ -659,10 +659,17 @@ bool WorkshopScene::Act(const std::string& action, int index, const std::string&
         if (index < 0 || index >= Workshop::CellCount) return false;
         mTracedWire.reset(); mSelected = index; mTool = Tool::Inspect; UpdateUpgradeControls(); return true;
     }
-    else if (action == "select_shooter") {
-        auto* plant = mBoard->GetNormalPlantAt(index, value);
-        if (!plant) return false;
-        mSelectedShooter = plant->mPlantID; UpdateUpgradeControls(); return SelectedFrontPlant() != nullptr;
+    else if (action == "select_shooter" || action == "remove_plant") {
+        // 指定植物时精确命中对应层；旧的按格操作优先选主植物，空壳可单独操作。
+        const auto* info = Workshop::FindPlant(type);
+        auto* plant = info && info->type == PlantType::PLANT_PUMPKINSHELL
+            ? mBoard->GetPumpkinAt(index, value) : mBoard->GetNormalPlantAt(index, value);
+        if (!plant && type.empty()) plant = mBoard->GetPumpkinAt(index, value);
+        if (!plant || (!type.empty() && (!info || info->type != plant->mPlantType))) return false;
+        if (action == "select_shooter") {
+            mSelectedShooter = plant->mPlantID; UpdateUpgradeControls(); return SelectedFrontPlant() != nullptr;
+        }
+        result = mBoard->RemoveWorkshopPlant(plant->mPlantID);
     }
     else if (action == "upgrade_machine") result = World().Upgrade(index);
     else if (action == "clear_cargo") result = World().ClearObsoleteCargo(index);
@@ -683,7 +690,6 @@ bool WorkshopScene::Act(const std::string& action, int index, const std::string&
     else if (action == "counter_reset" && index >= 0 && index < Workshop::CellCount) result = World().SetCounterMode(index, World().Cells()[index].counterMode);
     else if (action == "fire_cannon") result = mBoard->FireWorkshopCannon(index);
     else if (action == "plant") { const auto* info = Workshop::FindPlant(type); result = info && mBoard->PlaceWorkshopPlant(info->type, index, value); }
-    else if (action == "remove_plant") result = mBoard->RemoveWorkshopPlant(index, value);
     else if (action == "plant_ability") { if (auto* plant = SelectedFrontPlant()) result = plant->TryActivateManualAbility(); }
     else if (action == "plant_auto") { if (auto* plant = SelectedFrontPlant(); plant && plant->HasManualAbility()) { plant->SetAbilityAutomatic(!plant->IsAbilityAutomatic()); result = true; } }
     else if (action == "ammo_quota") {
@@ -1627,6 +1633,7 @@ nlohmann::json WorkshopScene::Inspect() const {
     j["nativeFrontline"] = true;
     j["nativePlants"] = nlohmann::json::array();
     j["nativePlantsByCell"] = nlohmann::json::object();
+    j["nativePumpkinsByCell"] = nlohmann::json::object();
     j["selectedShooter"] = SelectedFrontPlant() ? mSelectedShooter : -1;
     j["upgradeEnabled"] = GetControlButton("upgrade") && GetControlButton("upgrade")->IsEnabled();
     j["nativeZombies"] = nlohmann::json::array();
@@ -1653,6 +1660,10 @@ nlohmann::json WorkshopScene::Inspect() const {
                 nlohmann::json extra; p->SaveExtraData(extra);
                 plant["reservedShots"] = extra.value("workshopReservedShots", 0);
             }
+            if (const auto* elite = dynamic_cast<const EliteScaredyShroom*>(p)) {
+                plant["fearState"] = elite->GetFearStateName();
+                plant["growthProgressTenths"] = elite->GetGrowthProgressTenths();
+            }
             if (const auto* squash = dynamic_cast<const Squash*>(p)) {
                 plant["springState"] = squash->GetSquashStateName();
                 const auto* body = p->GetAnimatorInternal()->GetTrackImageOverride("Squash_body");
@@ -1668,7 +1679,8 @@ nlohmann::json WorkshopScene::Inspect() const {
                 nlohmann::json extra; p->SaveExtraData(extra); plant["extra"] = std::move(extra);
             }
             j["nativePlants"].push_back(plant);
-            j["nativePlantsByCell"][std::to_string(p->mRow) + "_" + std::to_string(p->mColumn)] = plant;
+            const auto layer = p->mPlantType == PlantType::PLANT_PUMPKINSHELL ? "nativePumpkinsByCell" : "nativePlantsByCell";
+            j[layer][std::to_string(p->mRow) + "_" + std::to_string(p->mColumn)] = plant;
         }
     }
     for (int id : mBoard->mEntityRegistry.GetAllZombieIDs()) {

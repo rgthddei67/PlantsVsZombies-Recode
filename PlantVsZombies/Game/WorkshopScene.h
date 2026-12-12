@@ -150,7 +150,7 @@ private:
     std::shared_ptr<Button> MakeButton(const std::string& text, float x, float y, float w,
         std::function<void()> callback, float h = 30, int font = 16);
     void HandleGridClick(int index, Vector point);
-    void HandleFrontClick(int cell);
+    void HandleFrontClick(int cell, Vector point);
     /** 提交界面操作；失败时在当前面板之上说明原因，保留工具与选择。 */
     bool SubmitAction(const std::string& action, int index = -1, const std::string& type = "", int value = 0);
     void ShowError(const std::string& message, const std::string& title = "工坊提示");

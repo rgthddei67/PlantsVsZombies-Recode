@@ -113,24 +113,23 @@ bool Shovel::TryShovelAtPosition(const Vector& position)
 	return removed;
 }
 
+Plant* Shovel::TargetAt(const Board& board, int row, int column, const Vector& position)
+{
+	Plant* pumpkin = board.GetPumpkinAt(row, column);
+	Plant* normal = board.GetNormalPlantAt(row, column);
+	// 空壳仍可点整格，避免主植物被铲走后还要对准外圈。
+	if (pumpkin && (!normal || IsPumpkinShellHit(board, row, column, position))) return pumpkin;
+	if (normal) return normal;
+	if (Plant* under = board.GetUnderPlantAt(row, column)) return under;
+	return board.GetFoundationPlantAt(row, column);
+}
+
 void Shovel::CheckPlant()
 {
 	for (auto& rowCells : mBoard->mCells) {
 		for (auto& cell : rowCells) {
 			if (cell && cell->ContainsPoint(mPosition) && !cell->IsEmpty()) {
-				Plant* pumpkin = mBoard->GetPumpkinAt(cell->mRow, cell->mColumn);
-				Plant* normal = mBoard->GetNormalPlantAt(cell->mRow, cell->mColumn);
-				Plant* under = mBoard->GetUnderPlantAt(cell->mRow, cell->mColumn);
-				if (!under) under = mBoard->GetFoundationPlantAt(cell->mRow, cell->mColumn);
-
-				// 有内层普通植物时，中心开口选内层、可见外圈选南瓜；空壳仍整格易于铲除。
-				if (pumpkin && normal) {
-					mPlant = IsPumpkinShellHit(*mBoard, cell->mRow,
-						cell->mColumn, mPosition) ? pumpkin : normal;
-				}
-				else {
-					mPlant = pumpkin ? pumpkin : (normal ? normal : under);
-				}
+				mPlant = TargetAt(*mBoard, cell->mRow, cell->mColumn, mPosition);
 				if (mPlant && !mPlant->IsIceSealed()) {
 					mPlant->SetGlowingTimer(0.1f);
 					return;

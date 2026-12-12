@@ -1012,6 +1012,21 @@ B 口触发后清除开启状态
 首跳已上弦 · 用维修包再跳
 [WORKSHOP.plant.deep_wintermelon.role]
 冰瓜原位改造 · 周期性范围冻结
+[WORKSHOP.plant.pumpkin.role]
+同格套壳挡啃咬 · 不占主植物位
+
+[WORKSHOP.guide.pumpkin.step1]
+1. 领到委托蓝图后，首个南瓜头免费，之后每个花费 {} 阳光。
+[WORKSHOP.guide.pumpkin.step2]
+2. 点已有植物套壳，也能先种空壳，再往里种植物。每格限一个壳。
+[WORKSHOP.guide.pumpkin.step3]
+3. 选中或铲除时，点中心选内层，点外圈选南瓜头。空壳可点整格。
+[WORKSHOP.guide.pumpkin.tip]
+僵尸会先啃南瓜头。小心扶梯僵尸搭梯翻过外壳，普通小丑的爆炸也能连壳带芯一起炸掉。
+[WORKSHOP.guide.pumpkin.example]
+把南瓜头套在精英胆小菇上。只要壳还在，僵尸贴脸也不会吓掉它积累的火力。
+[WORKSHOP.guide.pumpkin.shell]
+同格外层 · 南瓜头
 
 [WORKSHOP.guide.spring_squash.step1]
 1. 领到委托蓝图后，把倭瓜种在僵尸会走近的格子。第一次砸击已就绪。
@@ -2104,7 +2119,7 @@ A 口接入机器时检测该机器库存；A 口未接时检测所选路线的�
 严格选路：仅从选定出口输出，堵塞时等待。
 
 [WORKSHOP.frontline.planting]
-选中植物后点击左侧 6 列空格种植 · 点「图解」查看供弹与站位建议
+选中植物后点击左侧 6 列种植 · 点「图解」查看供弹与站位建议
 
 [WORKSHOP.frontline.quota.all]
 各路线独立配额，互不复制；调高某项配额时，会从该路占比最大的其他配额中扣减。
