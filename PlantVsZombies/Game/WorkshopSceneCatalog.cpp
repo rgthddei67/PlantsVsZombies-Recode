@@ -235,18 +235,23 @@ void WorkshopScene::DrawCatalog(Graphics* g) {
 void WorkshopScene::DrawQuickBuild(Graphics* g) {
     Label("常用 / 最近选择", 815, 185, 12, kCatalogGreen);
     for (size_t i = 0; i < mRecentMachines.size(); ++i) {
-        const auto center = mQuickButtons[i]->GetCenter();
-        const float x = center.x - 43, y = center.y - 28;
+        const auto [x, y, w, h] = mQuickButtons[i]->GetDrawBounds();
+        const float center = x + w / 2;
         const auto type = mRecentMachines[i];
         const bool unlocked = World().Unlocked(type), hover = mQuickButtons[i]->IsHovered();
-        g->FillRect(x, y, 86, 56, hover ? glm::vec4(253, 242, 199, 255) : glm::vec4(216, 210, 164, 255));
-        g->DrawRect(x, y, 86, 56, glm::vec4(139, 126, 77, 255));
-        if (!unlocked) {
-            DrawLockedItem(g, x + 43, y + 3, 25);
-            Label(std::to_string(Workshop::Describe(type).unlockWave) + " 波解锁", x + 15, y + 36, 12); continue;
-        }
-        DrawMachineImage(g, type, x + 29, y + 2, 0.55f);
-        Label(Workshop::Describe(type).name, x + 15, y + 36, 13, unlocked ? kCatalogGreen : kCatalogRed);
+        g->FillRect(x, y, w, h, hover ? glm::vec4(253, 242, 199, 255) : glm::vec4(216, 210, 164, 255));
+        g->DrawRect(x, y, w, h, glm::vec4(139, 126, 77, 255));
+        // 双格核电站在 DrawMachineImage 内已缩放一次，这里保留它的宽高比和单格机器的图标高度。
+        if (!unlocked) DrawLockedItem(g, center, y + 3, 25);
+        else if (type == Workshop::Machine::Reactor) DrawMachineImage(g, type, center - 30, y + 2, 1.f);
+        else DrawMachineImage(g, type, center - 14, y + 2, .55f);
+        const auto& info = Workshop::Describe(type);
+        const std::string caption = unlocked ? info.name : std::to_string(info.unlockWave) + " 波解锁";
+        int size = unlocked ? 13 : 12;
+        auto width = g->MeasureTextWidth(caption, ResourceKeys::Fonts::FONT_FZCQ, size);
+        while (width > w - 6 && size > 10)
+            width = g->MeasureTextWidth(caption, ResourceKeys::Fonts::FONT_FZCQ, --size);
+        Label(caption, center - width / 2.f, y + 36, size, unlocked ? kCatalogGreen : kCatalogInk);
     }
 }
 

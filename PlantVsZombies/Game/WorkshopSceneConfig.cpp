@@ -46,8 +46,11 @@ void WorkshopScene::OpenMachineConfig(int index) {
         add("cfg_upgrade", "升级", 480, 48, 170, [action] { action("upgrade_machine"); });
     if (type == M::PowerBox || Workshop::IsPowerFacility(type) || Workshop::RatedPower(type) > 0)
         add("cfg_disconnect_power", "断开供电", 140, 173, 165, [action] { action("disconnect_power"); });
-    if (type == M::Feeder)
-        add("cfg_cleanup", "清理旧料…", 755, 468, 190, [this] { ConfirmCargoCleanup(); });
+    if (type == M::Feeder) {
+        // 方案卡下方左侧保留两行配送说明，右侧两项操作各自占一行。
+        add("cfg_enabled", "手动开关", 755, 433, 190, [action] { action("configure"); });
+        add("cfg_cleanup", "清理旧料…", 755, 473, 190, [this] { ConfirmCargoCleanup(); });
+    }
     if (World().Unlocked(M::Switch)) {
         add("cfg_disconnect_a", "断开 A", 699, 124, 120, [action] { action("disconnect_a"); });
         add("cfg_disconnect_b", "断开 B", 835, 124, 120, [action] { action("disconnect_b"); });
@@ -140,7 +143,7 @@ void WorkshopScene::OpenMachineConfig(int index) {
             });
     }
     if (Workshop::CanSwitchMachine(type) && !Workshop::IsFieldDevice(type) && type != M::Switch && type != M::PowerBox
-        && type != M::Cannon && type != M::Reactor && Workshop::RatedPower(type) == 0)
+        && type != M::Feeder && type != M::Cannon && type != M::Reactor && Workshop::RatedPower(type) == 0)
         add("cfg_enabled","手动开关",140,455,190,[action] { action("configure"); });
     if (type == M::Switch || type == M::Cannon || type == M::PowerBox)
         add("cfg_manual", "自动 / 待机", type == M::Cannon ? 628.0f : type == M::PowerBox ? 565.0f : 140.0f, type == M::Cannon ? 458.0f : type == M::PowerBox ? 253.0f : 190.0f, 150, [action] { action("configure"); });

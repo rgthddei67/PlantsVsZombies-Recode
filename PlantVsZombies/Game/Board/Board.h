@@ -265,8 +265,8 @@ public:
     bool AddWorkshopShooter(int row, bool ice = false);
     /** 配置面板的手动齐射入口；暂停时只预留，恢复运行后发射。 */
     bool FireWorkshopCannon(int machineIndex);
-    /** 预览与正式种植共用资格检查，空串表示可以种植。 */
-    std::string WorkshopPlantPlacementReason(PlantType type, int row, int column);
+    /** 预览与正式种植共用资格检查。空串表示可种植，totalCost 返回含继承等级补差的阳光总价。 */
+    std::string WorkshopPlantPlacementReason(PlantType type, int row, int column, int* totalCost = nullptr);
     bool PlaceWorkshopPlant(PlantType type, int row, int column);
     /** 正式领奖入口：提交本基地奖励，并按原比例同步现存植物生命上限。 */
     bool ClaimWorkshopCommission(int index);

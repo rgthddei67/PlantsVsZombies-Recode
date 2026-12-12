@@ -4,6 +4,7 @@
 #include "Shovel.h"
 #include "Plant/Plant.h"
 #include "Plant/GameDataManager.h"
+#include "Plant/PlantUpgradeRules.h"
 #include "Workshop/WorkshopGuide.h"
 #include "../GameApp.h"
 #include <algorithm>
@@ -218,7 +219,12 @@ void WorkshopScene::DrawPlantCatalog(Graphics* g) {
             continue;
         }
         FrontText(info.name, pos.x + 12, pos.y + 10, 17, unlocked ? kFrontGreen : kFrontInk);
-        FrontText((Workshop::PlantCost(World(), info) == 0 ? "免费" : std::to_string(info.cost)), pos.x + 139, pos.y + 14, 12, World().Energy() >= Workshop::PlantCost(World(), info) ? kFrontInk : kFrontRed);
+        const int cost = Workshop::PlantCost(World(), info);
+        const auto* base = Workshop::FindPlant(mBoard->UpgradeBasePlantType(info.type));
+        const bool variablePrice = base && base->cost < info.cost;
+        const std::string price = cost == 0 ? (variablePrice ? "免改造费" : "免费") : std::to_string(cost) + (variablePrice ? "起" : "");
+        FrontText(price, pos.x + 174 - g->MeasureTextWidth(price, ResourceKeys::Fonts::FONT_FZCQ, 12),
+            pos.y + 14, 12, World().Energy() >= cost ? kFrontInk : kFrontRed);
         DrawPlantPicture(g, info.type, pos.x + 32, pos.y + 38, 120, 78);
         FrontText(info.Role(), pos.x + 9, pos.y + 120, 10);
         const float remaining = World().PlantCooldown(info.key);
@@ -351,9 +357,18 @@ void WorkshopScene::DrawFrontOverlay(Graphics* g) {
         status = mFrontTool == FrontTool::Remove ? "铲除中 · 点中心铲内层，点外圈铲南瓜头" + std::string(cancel)
             : "点中心选中内层植物，点外圈查看南瓜头";
     }
-    if (mFrontTool == FrontTool::Plant && cell >= 0) {
-        const auto reason = mBoard->WorkshopPlantPlacementReason(mFrontBuildType, cell / mBoard->mColumns, cell % mBoard->mColumns);
+    if (mFrontTool == FrontTool::Plant) {
+        const auto& info = *Workshop::FindPlant(mFrontBuildType);
+        int total = 0;
+        const auto reason = cell < 0 ? std::string{} : mBoard->WorkshopPlantPlacementReason(
+            mFrontBuildType, cell / mBoard->mColumns, cell % mBoard->mColumns, &total);
         if (!reason.empty()) status = reason + cancel;
+        else if (IsUpgradePlantType(mFrontBuildType)) {
+            const int cost = Workshop::PlantCost(World(), info);
+            if (cell < 0) status = std::format("{} · {}原株查看改造总价", info.name, TouchControls() ? "按住" : "指向") + cancel;
+            else if (total == cost) status = std::format("{} · 共 {} 阳光 · 保留等级，无需补差", info.name, total) + cancel;
+            else status = std::format("{} · 共 {} 阳光（改造 {} + 等级补差 {}）", info.name, total, cost, total - cost) + cancel;
+        }
     }
     if (mFrontTool == FrontTool::Bind) status = "指定前线目标 · 点中心选内层，点外圈选南瓜头 · 点工厂取消";
     if (mFrontTool == FrontTool::Inspect && World().ChallengeRules().mechanisms > 0)

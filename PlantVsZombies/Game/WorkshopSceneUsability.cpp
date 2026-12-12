@@ -58,7 +58,7 @@ void WorkshopScene::DrawProfileCards(Graphics* g) {
             } else Text(std::format("库存 {} / {} · 一轮消耗 3 颗", c.Inventory(static_cast<Workshop::Ammo>(filter)), Workshop::CannonBufferPerAmmo), x + 18, 361, 14);
         }
     }
-    if (c.type == M::Cooler) Text(c.processing ? Workshop::Text("config.plan.cooler_busy") : Workshop::Text("config.plan.cooler_idle"), 140, 445, 16, kGreen);
+    if (c.type == M::Cooler) Text(c.processing ? Workshop::Text("config.plan.cooler_busy") : Workshop::Text("config.plan.cooler_idle"), 140, 431, 16, kGreen);
     else if (c.type == M::Feeder) {
         Text(Workshop::Text("config.plan.feeder_delivery"), 140, 445, 17, kGreen);
         Text(Workshop::Text("config.plan.quotas"), 140, 477, 14);

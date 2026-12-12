@@ -66,9 +66,10 @@ void IceStorageNut::PlantUpdate()
 
 bool IceStorageNut::IsReadyToActivate() const
 {
+	// 工坊袭击暂停时仍可手动维修。自动修复和冷却由战斗更新驱动，暂停时不推进。
 	return mBoard && mBoard->GetState() == BoardState::GAME && !mBoard->mTrophySpawned
-        && (!mBoard->IsWorkshop() || mBoard->GetWorkshop().State() == Workshop::Phase::Assault)
-		&& !DeltaTime::IsPaused() && !mIsPreview && IsActive() && !IsSquished()
+		&& (mBoard->IsWorkshop() ? mBoard->GetWorkshop().State() == Workshop::Phase::Assault : !DeltaTime::IsPaused())
+		&& !mIsPreview && IsActive() && !IsSquished()
 		&& !IsBungeeTargeted() && !IsActionPaused() && mPlantHealth > 0
 		&& mPlantHealth < mPlantMaxHealth && mCooldownRemaining <= 0.0f;
 }

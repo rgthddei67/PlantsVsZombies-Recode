@@ -77,7 +77,7 @@ void Board::RefreshWorkshopObservation()
     ObserveWorkshopProbes();
 }
 
-std::string Board::WorkshopPlantPlacementReason(PlantType type, int row, int column) {
+std::string Board::WorkshopPlantPlacementReason(PlantType type, int row, int column, int* totalCost) {
     const auto* info = Workshop::FindPlant(type);
     if (!mWorkshop || !info) return "工坊尚未开放此植物";
     if (mWorkshop->State() == Workshop::Phase::Dead) return "基地已失守";
@@ -87,16 +87,32 @@ std::string Board::WorkshopPlantPlacementReason(PlantType type, int row, int col
     if (!Workshop::PlantUnlocked(*mWorkshop, *info)) return "尚未获得本基地的委托蓝图";
     if (const float seconds = mWorkshop->PlantCooldown(info->key); seconds > 0)
         return std::format("{}补种冷却：还需 {:.1f} 秒", info->name, seconds);
-    if (mWorkshop->Energy() < Workshop::PlantCost(*mWorkshop, *info)) return "阳光不足";
     if (type == PlantType::PLANT_PUMPKINSHELL && GetPumpkinAt(row, column)) return "这格已有南瓜头，不能重复套壳";
     if (!CanPlantAt(type, row, column)) return type == PlantType::PLANT_WINTERMELON ? "请选一株可升级的西瓜投手"
         : type == PlantType::PLANT_DEEPWINTERMELON ? "请选一株冰瓜原位改造"
         : type == PlantType::PLANT_GATLINGPEA ? "请选一株普通豌豆射手原位改造" : "此格已有植物或暂时不能种植";
+    const int planting = Workshop::PlantCost(*mWorkshop, *info);
+    int difference = 0;
+    if (IsUpgradePlantType(type)) {
+        const auto* base = GetNormalPlantAt(row, column);
+        const auto* original = base ? Workshop::FindPlant(base->mPlantType) : nullptr;
+        if (!original) return "无法确认原株的升级费用";
+        // 抵扣原株已买的攻速等级，保证先升级与先改造同价。蓝图首免只抵改造费。
+        for (int level = 1; level < base->GetWorkshopUpgradeLevel(); ++level)
+            difference += Workshop::UpgradeCost(info->cost, level) - Workshop::UpgradeCost(original->cost, level);
+    }
+    const int cost = planting + std::max(0, difference);
+    if (mWorkshop->Energy() < cost) {
+        if (difference > 0) return std::format("阳光不足，需 {} 阳光（改造 {} + 等级补差 {}）", cost, planting, difference);
+        return std::format("阳光不足，需 {} 阳光", cost);
+    }
+    if (totalCost) *totalCost = cost;
     return {};
 }
 
 bool Board::PlaceWorkshopPlant(PlantType type, int row, int column) {
-    if (!WorkshopPlantPlacementReason(type, row, column).empty()) return false;
+    int cost = 0;
+    if (!WorkshopPlantPlacementReason(type, row, column, &cost).empty()) return false;
     const auto& info = *Workshop::FindPlant(type);
     const bool isUpgrade = IsUpgradePlantType(type);
     int inheritedLevel = 1, oldHealth = 1, oldMaximum = 1;
@@ -108,11 +124,10 @@ bool Board::PlaceWorkshopPlant(PlantType type, int row, int column) {
         oldHealth = base->mPlantHealth;
         oldMaximum = base->mPlantMaxHealth;
     }
-    const int cost = Workshop::PlantCost(*mWorkshop, info);
     if (cost > 0 && !mWorkshop->SpendEnergy(static_cast<float>(cost))) return false;
     auto* plant = CreatePlayerPlant(type, row, column);
     if (!plant) { mWorkshop->RefundEnergy(static_cast<float>(cost)); return false; }
-    if (cost == 0) mWorkshop->Tasks().ConsumeFreeUse(info.blueprint);
+    if (info.blueprint != Workshop::Blueprint::Count) mWorkshop->Tasks().ConsumeFreeUse(info.blueprint);
     if (type == PlantType::PLANT_GATLINGPEA) {
         static_cast<GatlingPea*>(plant)->InheritWorkshopLevel(inheritedLevel);
     } else if (type == PlantType::PLANT_WINTERMELON || type == PlantType::PLANT_DEEPWINTERMELON) {

@@ -38,6 +38,8 @@
 
 ### 工坊补种与配置图卡
 
+原位改造时，`Workshop::PlantCost` 只给出图册基础价。预览和扣款都从 `Board::WorkshopPlantPlacementReason` 成功返回的 `totalCost` 取含等级补差的总价。即使总价大于零也可能用掉蓝图首免，创建成功后才消耗。用 `verify_workshop_frontline_payments.py` 对照两种升级顺序和余额不足时的完整快照。
+
 自动补种复用 `Board::WorkshopPlantPlacementReason / PlaceWorkshopPlant`。新增原位改造时核对 `Board::UpgradeBasePlantType` 的完整前置链。空位信号在基础株落地后就会消失，后续步骤由补种机保存的 `pending` 接续。主动铲除撤销同格同层委托，阵亡后的新株不继承购买的等级和改装。用 `autotest/verify_workshop_automation.py --generate` 检查中途读档、分层选格和人工接管。
 
 前线和冒险共用 `Shovel::TargetAt`，按格内落点区分主植物与南瓜头。触屏抬指后指针可能已消失，提交须传入释放坐标。工坊 `nativePlantsByCell` 只投影主植物，外壳用 `nativePumpkinsByCell`，同格两层分开验证；旧档 `lanes[].shooters` 只计主植物占位。专项见 `verify_workshop_pumpkin.py`。
