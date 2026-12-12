@@ -72,6 +72,27 @@ void CheckLateAssaults() {
     Check(world.Load(wave, error) && world.Save() == wave, "dense roster survives reload");
     world.RecordBreach(); world.RecordBreach(); world.RecordBreach();
     Check(world.Retry() && world.StartAssault() && world.Save() == wave, "retry reproduces dense roster");
+
+    auto previous = wave;
+    auto& saved = previous["state"]["assaultTypes"];
+    // 模拟扩池前的旧档，整波只能排一名钟匠。
+    bool found = false;
+    for (auto& type : saved) if (type == static_cast<int>(ZombieType::ZOMBIE_POLAR_CLOCKMAKER)) {
+        if (found) type = static_cast<int>(ZombieType::ZOMBIE_NORMAL);
+        found = true;
+    }
+    Check(world.Load(previous, error), "load pre-expansion dense roster");
+    for (int attempt = 0; attempt < 2; ++attempt) {
+        world.RecordBreach(); world.RecordBreach(); world.RecordBreach();
+        Check(world.Retry() && world.Load(world.Save(), error) && world.StartAssault() && world.Save() == previous,
+            "repeated retries keep the original dense roster even after a planning reload");
+    }
+    previous["state"]["difficulty"] = previous["checkpoint"]["difficulty"] = static_cast<int>(Difficulty::Easy);
+    Check(world.Load(previous, error), "load an earlier easy assault with a different roster");
+    world.RecordBreach(); world.RecordBreach(); world.RecordBreach();
+    Check(world.Retry() && world.SetOptionalSiege(true) && world.StartAssault()
+        && world.RemainingSpawns() == world.PlannedSpawnCount(100, Challenge::None)
+        && world.Save()["state"]["assaultTypes"] != saved, "an explicit siege change replaces the saved plan");
 }
 
 // 两个料仓各剩一格，三条带同拍送货；同种物料争一个空位，异种物料各占自己的空位。

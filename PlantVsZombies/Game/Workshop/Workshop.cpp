@@ -7,6 +7,7 @@
 #include <stdexcept>
 #include <string_view>
 #include <unordered_set>
+#include <utility>
 
 namespace Workshop {
 namespace {
@@ -167,7 +168,7 @@ void World::Reset() {
     mDifficulty = Difficulty::Normal; mOldSchedule = mOptionalSiege = false;
     mCommissions.Reset();
     mWaveChallenge = Challenge::None;
-    mSpawnRandom = 0xA341316Cu; mAssaultTypes.clear();
+    mSpawnRandom = 0xA341316Cu; mAssaultTypes.clear(); mRetryRoster.reset();
     mRewardedZombieIDs.clear();
     mCells = {}; mLanes = {}; mEnemyCounts = {};
     mPlantCooldowns.clear();
@@ -196,8 +197,13 @@ bool World::Unlocked(Machine type) const {
 int World::BuildCost(Machine type) const {
     return type == Machine::PressureGrower && mCommissions.FreeUses(Blueprint::PressureGrower) > 0 ? 0 : Describe(type).cost;
 }
+// 允许调整产线和阵地；变更本波挑战或围攻选择时按新条件排兵。
+bool World::CanReuseRoster(Challenge challenge) const {
+    return mRetryRoster && mRetryRoster->challenge == challenge && mRetryRoster->optionalSiege == mOptionalSiege;
+}
 int World::PlannedSpawnCount(int wave, Challenge challenge) const {
     const bool current = wave == mCompletedWaves + 1;
+    if (current && CanReuseRoster(challenge)) return static_cast<int>(mRetryRoster->types.size());
     return AssaultPlan{wave, mDifficulty, current && mOldSchedule, current && mOptionalSiege}.Count(challenge, current && mLegacyAssault);
 }
 const char* World::DifficultyName() const {
@@ -441,6 +447,13 @@ bool World::Expand() {
     if (mPhase == Phase::Dead || (mColumns >= MaxColumns && mRows >= MaxRows) || mCompletedWaves < 3 || mEnergy < ExpansionCost) return false;
     mEnergy -= ExpansionCost; mColumns = std::min(MaxColumns, mColumns + 2); mRows = std::min(MaxRows, mRows + 2); return true;
 }
+/** 正式开波和重试兼容检查共用排兵规则，调用方决定是否推进正式随机序列。 */
+std::vector<int> World::RollRoster(Challenge challenge, int count, std::uint32_t& random) const {
+    const int wave = mCompletedWaves + 1;
+    auto types = RollAssaultTypes(wave, count, random, DescribeChallenge(challenge).eliteWeight);
+    AssaultPlan{wave, mDifficulty, mOldSchedule, mOptionalSiege}.Arrange(types);
+    return types;
+}
 bool World::StartAssault(bool reconnectPipes) {
     if (mPhase != Phase::Planning || BlockedReactorStart() >= 0) return false;
     const int startCost = ReactorStartTotal();
@@ -448,6 +461,7 @@ bool World::StartAssault(bool reconnectPipes) {
     if (reconnectPipes)
         for (const auto& [index, pipe] : LooseReactorPipes()) ServicePipe(index, pipe);
     mCheckpoint = SaveState();
+    mCheckpoint.erase("retryRoster"); // 战中仅保留一份正式名单，下一次失守再从该名单恢复。
     mEnergy -= startCost;
     mUsedKwh = mGeneratedKwh = mSpilledKwh = 0;
     mTailRemaining = TailDuration;
@@ -456,8 +470,11 @@ bool World::StartAssault(bool reconnectPipes) {
     mRewardedZombieIDs.clear();
     mWaveChallenge = mCommissions.ChallengeForWave(mCompletedWaves + 1);
     mRemainingSpawns = PlannedSpawnCount(mCompletedWaves + 1, mWaveChallenge);
-    mAssaultTypes = RollAssaultTypes(mCompletedWaves + 1, mRemainingSpawns, mSpawnRandom, ChallengeRules().eliteWeight);
-    AssaultPlan{mCompletedWaves + 1, mDifficulty, mOldSchedule, mOptionalSiege}.Arrange(mAssaultTypes);
+    if (CanReuseRoster(mWaveChallenge)) {
+        mAssaultTypes = std::move(mRetryRoster->types);
+        mSpawnRandom = mRetryRoster->randomAfter;
+    } else mAssaultTypes = RollRoster(mWaveChallenge, mRemainingSpawns, mSpawnRandom);
+    mRetryRoster.reset();
     mSpawnClock = 1; return true;
 }
 void World::SeedBase(std::uint32_t seed, Difficulty difficulty) {
@@ -467,9 +484,23 @@ void World::SeedBase(std::uint32_t seed, Difficulty difficulty) {
     mDifficulty = difficulty;
     mCommissions.Reset(seed ^ 0x9E3779B9u, 0, difficulty == Difficulty::Hard);
 }
+nlohmann::json World::RetryDocument() const {
+    if (mPhase != Phase::Dead || mCheckpoint.is_null()) return nullptr;
+    auto state = mCheckpoint;
+    // 新兵种或名额规则变动后，同一随机种子可能抽出不同名单。仅在无法重建时保存兼容数据。
+    auto random = state.at("spawnRandom").get<std::uint32_t>();
+    const int count = PlannedSpawnCount(mCompletedWaves + 1, mWaveChallenge);
+    if (!mAssaultTypes.empty() && (std::cmp_not_equal(mAssaultTypes.size(), count)
+        || RollRoster(mWaveChallenge, count, random) != mAssaultTypes || random != mSpawnRandom)) {
+        state["retryRoster"] = {{"challenge", static_cast<int>(mWaveChallenge)}, {"optionalSiege", mOptionalSiege},
+            {"spawnRandom", mSpawnRandom}, {"assaultTypes", mAssaultTypes}};
+    }
+    return {{"schemaVersion", SaveVersion}, {"state", std::move(state)}, {"checkpoint", nullptr}};
+}
 bool World::Retry() {
-    if (mPhase != Phase::Dead || mCheckpoint.is_null()) return false;
-    ReadState(mCheckpoint); mCheckpoint = nullptr; return true;
+    const auto retry = RetryDocument();
+    if (retry.is_null()) return false;
+    ReadState(retry.at("state")); mCheckpoint = nullptr; return true;
 }
 int World::Neighbor(int i, int direction) const {
     const int row = i / MaxColumns + (direction == 1 ? 1 : direction == 3 ? -1 : 0);
@@ -881,7 +912,7 @@ nlohmann::json World::SaveState() const {
     SaveReactors(cells);
     for (const auto& l : mLanes) lanes.push_back({{"ammo", l.ammo}, {"iceAmmo", l.iceAmmo}, {"plainQuota", l.plainQuota}, {"shooters", l.shooters},
         {"iceQuota", l.iceQuota}, {"extraAmmo", l.extraAmmo}, {"extraQuota", l.extraQuota}});
-    return {{"difficulty", static_cast<int>(mDifficulty)}, {"oldSchedule",mOldSchedule}, {"optionalSiege",mOptionalSiege},
+    nlohmann::json state = {{"difficulty", static_cast<int>(mDifficulty)}, {"oldSchedule",mOldSchedule}, {"optionalSiege",mOptionalSiege},
         {"phase", static_cast<int>(mPhase)}, {"columns", mColumns}, {"rows", mRows}, {"health", mHealth}, {"completedWaves", mCompletedWaves},
         {"energy", mEnergy}, {"transportClock", mTransportClock}, {"spawnClock", mSpawnClock}, {"remainingSpawns", mRemainingSpawns},
         {"spawned", mSpawned}, {"spawnRandom", mSpawnRandom}, {"assaultTypes", mAssaultTypes},
@@ -893,6 +924,9 @@ nlohmann::json World::SaveState() const {
         {"spilledKwh", mSpilledKwh}, {"tailRemaining", mTailRemaining},
         {"gridLevel", mGridLevel}, {"legacyAssault", mLegacyAssault}, {"commissions", mCommissions.Save()}, {"waveChallenge", static_cast<int>(mWaveChallenge)},
         {"cells", cells}, {"lanes", lanes}, {"plantCooldowns", mPlantCooldowns}};
+    if (mRetryRoster) state["retryRoster"] = {{"challenge", static_cast<int>(mRetryRoster->challenge)},
+        {"optionalSiege", mRetryRoster->optionalSiege}, {"spawnRandom", mRetryRoster->randomAfter}, {"assaultTypes", mRetryRoster->types}};
+    return state;
 }
 nlohmann::json World::Save() const { return {{"schemaVersion", SaveVersion}, {"state", SaveState()}, {"checkpoint", mCheckpoint}}; }
 
@@ -953,18 +987,34 @@ void World::ReadState(const nlohmann::json& s) {
     const int maxScheduled = AssaultSaveCountLimit(mCompletedWaves + 1);
     mRemainingSpawns = ReadInt(s, "remainingSpawns", 0, maxScheduled);
     mSpawned = ReadInt(s, "spawned", 0, maxScheduled);
-    Require(s.at("spawnRandom").is_number_integer() && s.at("spawnRandom") > 0 && s.at("spawnRandom") <= UINT32_MAX, "出怪随机状态错误");
-    mSpawnRandom = s.at("spawnRandom").get<std::uint32_t>();
-    const auto& types = s.at("assaultTypes");
-    Require(types.is_array() && types.size() <= static_cast<size_t>(maxScheduled), "本波出怪名单错误");
-    Require(mPhase == Phase::Planning ? types.empty() : types.size() == mSpawned + mRemainingSpawns, "本波出怪名单与进度不符");
-    mAssaultTypes.clear();
-    for (const auto& value : types) {
-        Require(value.is_number_integer(), "出怪类型不是整数");
-        bool valid = value == static_cast<int>(ZombieType::ZOMBIE_NORMAL);
-        for (const auto& threat : Threats) if (threat.wave <= mCompletedWaves + 1 && value == static_cast<int>(threat.type)) valid = true;
-        Require(valid, "出怪名单包含未开放品种");
-        mAssaultTypes.push_back(value.get<int>());
+    auto readRoster = [&](const nlohmann::json& source, std::vector<int>& result) {
+        const auto& random = source.at("spawnRandom");
+        Require(random.is_number_integer() && random > 0 && random <= UINT32_MAX, "出怪随机状态错误");
+        const auto& types = source.at("assaultTypes");
+        Require(types.is_array() && types.size() <= static_cast<size_t>(maxScheduled), "本波出怪名单错误");
+        result.clear();
+        for (const auto& value : types) {
+            Require(value.is_number_integer(), "出怪类型不是整数");
+            bool valid = value == static_cast<int>(ZombieType::ZOMBIE_NORMAL);
+            for (const auto& threat : Threats) if (threat.wave <= mCompletedWaves + 1 && value == static_cast<int>(threat.type)) valid = true;
+            Require(valid, "出怪名单包含未开放品种");
+            result.push_back(value.get<int>());
+        }
+        return random.get<std::uint32_t>();
+    };
+    mSpawnRandom = readRoster(s, mAssaultTypes);
+    Require(mPhase == Phase::Planning ? mAssaultTypes.empty() : mAssaultTypes.size() == mSpawned + mRemainingSpawns, "本波出怪名单与进度不符");
+    mRetryRoster.reset();
+    if (auto it = s.find("retryRoster"); it != s.end()) {
+        Require(mPhase == Phase::Planning, "战中不能残留重试名单");
+        auto& retry = mRetryRoster.emplace();
+        retry.challenge = static_cast<Challenge>(ReadInt(*it, "challenge", 0, static_cast<int>(Challenge::Count) - 1));
+        retry.optionalSiege = ReadBool(*it, "optionalSiege");
+        const auto& rules = DescribeChallenge(retry.challenge);
+        Require(rules.unlockWave <= mCompletedWaves && rules.firstTargetWave <= mCompletedWaves + 1, "重试挑战尚未开放");
+        Require(!retry.optionalSiege || (mDifficulty == Difficulty::Easy && mCompletedWaves + 1 >= SiegeStartWave), "重试围攻条件不符");
+        retry.randomAfter = readRoster(*it, retry.types);
+        Require(!retry.types.empty(), "重试名单为空");
     }
     mProduced = ReadInt(s, "produced", 0, 1000000000); mFired = ReadInt(s, "fired", 0, 1000000000); mDelivered = ReadInt(s, "delivered", 0, 1000000000);
     mProcessed = ReadInt(s, "processed", 0, 1000000000); mIceFired = ReadInt(s, "iceFired", 0, 1000000000);

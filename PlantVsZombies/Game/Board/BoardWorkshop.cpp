@@ -297,8 +297,8 @@ bool Board::RestoreWorkshopDocument(const nlohmann::json& original, std::string&
 nlohmann::json Board::WorkshopRetryDocument()
 {
     if (!mWorkshop || mWorkshop->State() != Workshop::Phase::Dead) return nullptr;
-    auto document = mWorkshop->Save();
-    document["state"] = document.at("checkpoint"); document["checkpoint"] = nullptr;
+    auto document = mWorkshop->RetryDocument();
+    if (document.is_null()) return nullptr;
     document["frontlineVersion"] = 1;
     document["battle"] = mWorkshopBattleCheckpoint; document["battleCheckpoint"] = nullptr;
     return document;

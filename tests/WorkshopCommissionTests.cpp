@@ -194,11 +194,20 @@ void TestWorkshopCommissions() {
         for (const char* key : {"state", "checkpoint"}) {
             oldActive[key].erase("difficulty"); oldActive[key].erase("oldSchedule"); oldActive[key].erase("optionalSiege");
         }
+        // 旧混编规则不一定能由当前种子重建，保留一份与今版不同的合法历史名单。
+        auto& oldTypes = oldActive["state"]["assaultTypes"];
+        oldTypes[1] = oldTypes[1] == 0 ? 1 : 0;
+        oldActive["state"]["spawnRandom"] = 12345;
         Check(easy->Load(oldActive, why) && easy->Save()["state"]["assaultTypes"] == oldActive["state"]["assaultTypes"],
             "v14 in-flight roster survives migration");
         easy->RecordBreach(); easy->RecordBreach(); easy->RecordBreach();
-        Check(easy->Retry() && easy->StartAssault() && easy->Save()["state"]["assaultTypes"] == oldActive["state"]["assaultTypes"],
-            "v14 retry reproduces original roster and count");
+        Check(easy->Retry(), "retry a migrated assault");
+        const auto beforeReplay = easy->Save();
+        auto invalid = beforeReplay;
+        invalid["state"]["retryRoster"]["assaultTypes"][0] = -1;
+        Check(!easy->Load(invalid, why) && easy->Save() == beforeReplay, "reject invalid retry roster atomically");
+        Check(easy->Load(beforeReplay, why) && easy->StartAssault() && easy->Save()["state"]["assaultTypes"] == oldTypes
+            && easy->Save()["state"]["spawnRandom"] == 12345, "v14 retry retains the roster and post-roll random state across a planning save");
         int hardOffers = 0;
         for (int seed = 1; seed <= 400; ++seed) {
             Commissions board; board.Reset(seed, 50, true);

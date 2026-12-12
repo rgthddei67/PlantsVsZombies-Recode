@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <numeric>
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -308,6 +309,8 @@ public:
     bool Expand();
     /** 启动条件通过后，按玩家选择接回水管，再建立波前检查点和扣费。 */
     bool StartAssault(bool reconnectPipes = false);
+    /** 生成重试的准备期文档；跨版本无法重现的名单随基地保存至重新开波。 */
+    nlohmann::json RetryDocument() const;
     /** 败局恢复开战前基地；不清空解锁、不重播已经结算的奖励。 */
     bool Retry();
     /** 真实 Board 提交的前线观测，仅用于库存器、敌情器和 UI；不模拟实体。 */
@@ -431,6 +434,15 @@ private:
     int mRemainingSpawns = 0, mSpawned = 0;
     std::uint32_t mSpawnRandom = 0xA341316Cu;
     std::vector<int> mAssaultTypes;
+    struct RetryRoster {
+        Challenge challenge;
+        bool optionalSiege;
+        std::uint32_t randomAfter;
+        std::vector<int> types;
+    };
+    std::optional<RetryRoster> mRetryRoster;
+    bool CanReuseRoster(Challenge challenge) const;
+    std::vector<int> RollRoster(Challenge challenge, int count, std::uint32_t& random) const;
     int mGridLevel = 1; // 历史已购电网等级折算为总站的永久储电扩容
     double mStoredKwh = BaseStorage, mUsedKwh = 0, mGeneratedKwh = 0, mSpilledKwh = 0;
     float mSolarKw = 24, mWindKw = 6; // Board 天气的只读派生缓存，不单独存档
