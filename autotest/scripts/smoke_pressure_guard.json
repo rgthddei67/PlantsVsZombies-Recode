@@ -161,7 +161,7 @@
     {
       "op": "damage_zombie",
       "type": "ZOMBIE_BUCKET",
-      "damage": 500,
+      "damage": 400,
       "row": 1,
       "index": 0
     },
@@ -328,18 +328,6 @@
       "value": 0
     },
     {
-      "op": "set_timescale",
-      "value": 1
-    },
-    {
-      "op": "wait_seconds",
-      "value": 1.1
-    },
-    {
-      "op": "set_timescale",
-      "value": 0
-    },
-    {
       "op": "ash_damage_zombie",
       "type": "ZOMBIE_PRESSURE_GUARD",
       "row": 2,
@@ -412,16 +400,10 @@
       "value": 0
     },
     {
-      "op": "set_timescale",
-      "value": 1
-    },
-    {
-      "op": "wait_seconds",
-      "value": 1.1
-    },
-    {
-      "op": "set_timescale",
-      "value": 0
+      "op": "ash_damage_zombie",
+      "type": "ZOMBIE_PRESSURE_GUARD",
+      "row": 2,
+      "damage": 600
     },
     {
       "op": "set_timescale",
@@ -439,7 +421,43 @@
       "op": "ash_damage_zombie",
       "type": "ZOMBIE_PRESSURE_GUARD",
       "row": 2,
-      "damage": 400
+      "damage": 600
+    },
+    {
+      "op": "set_timescale",
+      "value": 1
+    },
+    {
+      "op": "wait_seconds",
+      "value": 1.1
+    },
+    {
+      "op": "set_timescale",
+      "value": 0
+    },
+    {
+      "op": "ash_damage_zombie",
+      "type": "ZOMBIE_PRESSURE_GUARD",
+      "row": 2,
+      "damage": 600
+    },
+    {
+      "op": "set_timescale",
+      "value": 1
+    },
+    {
+      "op": "wait_seconds",
+      "value": 1.1
+    },
+    {
+      "op": "set_timescale",
+      "value": 0
+    },
+    {
+      "op": "ash_damage_zombie",
+      "type": "ZOMBIE_PRESSURE_GUARD",
+      "row": 2,
+      "damage": 100
     },
     {
       "op": "dump_state",

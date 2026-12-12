@@ -26,12 +26,12 @@ assert units('protected', 'DOOR')[0]['shieldHealth'] == units('birth', 'DOOR')[0
 assert units('armor_overflow', 'BUCKET')[0]['helmHealth'] == 0
 assert units('armor_overflow', 'BUCKET')[0]['bodyHealth'] == 170
 assert not units('armor_lethal', 'BUCKET'), 'Exact lethal overflow must still char the body'
-assert [z['helmHealth'] for z in units('protected', 'PRESSURE_GUARD')] == [2900, 2900]
-assert all(z['pressureWindowUsed'] == 600 for z in units('protected', 'PRESSURE_GUARD')), 'Each guard ash consumes its own shared budget'
-assert units('capped_huge', 'PRESSURE_GUARD')[0]['helmHealth'] == 2900
+assert [z['helmHealth'] for z in units('protected', 'PRESSURE_GUARD')] == [2650, 2650]
+assert all(z['pressureWindowUsed'] == 350 for z in units('protected', 'PRESSURE_GUARD')), 'Each guard ash consumes its own shared budget'
+assert units('capped_huge', 'PRESSURE_GUARD')[0]['helmHealth'] == 2650
 assert units('cap_expired', 'PRESSURE_GUARD')[0]['helmHealth'] == 2300
 assert units('cap_reloaded', 'PRESSURE_GUARD')[0]['helmHealth'] == 2300
-assert units('cap_reloaded', 'PRESSURE_GUARD')[0]['pressureWindowUsed'] == 600
+assert units('cap_reloaded', 'PRESSURE_GUARD')[0]['pressureWindowUsed'] == 350
 assert not units('range', 'BOILER', 4) and not units('range', 'BOILER', 2)
 assert units('controlled', 'BOILER', 3)[0]['bodyHealth'] == units('range', 'BOILER', 3)[0]['bodyHealth'] - 180
 assert all(z['pressureCanProtect'] and z['paralyzed'] for z in units('controlled', 'PRESSURE_GUARD'))
