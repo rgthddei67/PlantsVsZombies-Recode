@@ -108,8 +108,38 @@ void TestSupportCooldowns() {
         Check(w.Paste(w.CaptureLayout(1,1),4) && w.Cells()[4].SupportRemaining() == 0);
         w.Tick(first + .1f);
         Check(w.Cells()[1].SupportRemaining() == 0 && w.Cells()[2].SupportRemaining() > 0);
-        Check(w.Remove(2) && w.Build(2,type,0) && w.Cells()[2].SupportRemaining() == 0);
+        const auto left = w.Cells()[2].SupportRemaining();
+        Check(w.Remove(2) && w.Build(2,type,0) && w.Cells()[2].SupportRemaining() == left && !w.CommitSupport(2));
+        Check(w.Remove(2) && w.Tick(1.1f) && w.Build(5,type,0) && w.Cells()[5].SupportRemaining() == 0);
     }
+
+    // 先拆刚启动的那台。换格、存读档、图纸粘贴都先取最短余时，额外购置的第三台仍就绪。
+    Check(w.Load(seed,error) && w.Build(1,M::FieldRepair,0) && w.Build(2,M::FieldRepair,0) && w.StartAssault());
+    const auto plan = w.CaptureLayout(1,1);
+    Check(w.CommitSupport(2) && w.Tick(3) && w.CommitSupport(1));
+    const float shorter = w.Cells()[2].clock;
+    Check(w.ApplyBatch(1,2,Batch::Remove));
+    const auto removed = w.Save();
+    Check(w.Load(removed,error) && w.Save() == removed);
+    Check(w.RebuildCooldown(M::FieldRepair) == shorter && w.RebuildCooldown(M::Barrier) == 0);
+    Check(w.Build(1,M::Barrier,0) && w.Cells()[1].clock == 0);
+    Check(w.Paste(plan,5) && w.Cells()[5].clock == shorter && !w.CommitSupport(5));
+    Check(w.Build(6,M::FieldRepair,0) && w.Cells()[6].clock == Support(M::FieldRepair).cooldown);
+    Check(w.Build(7,M::FieldRepair,0) && w.CommitSupport(7));
+    auto bad = removed;
+    bad["state"]["removedSupport"]["field_repair"] = {16};
+    Check(!w.Load(bad,error));
+    bad = removed;
+    bad["checkpoint"]["removedSupport"]["battery"] = {1};
+    Check(!w.Load(bad,error));
+    Check(w.Load(removed,error));
+    w.RecordBreach(); w.RecordBreach(); w.RecordBreach();
+    Check(w.Retry() && w.Save()["state"]["removedSupport"].empty());
+
+    auto previous = removed;
+    previous["schemaVersion"] = 19;
+    for (const auto* key : {"state","checkpoint"}) previous[key].erase("removedSupport");
+    Check(w.Load(previous,error) && w.Save()["state"]["removedSupport"].empty());
 
     // 旧档里没有启动者身份，基地和波前检查点应分别继承当时的同类余时。
     Check(w.Load(seed,error) && w.Build(1,M::FieldRepair,0) && w.Build(2,M::FieldRepair,0)
@@ -125,6 +155,11 @@ void TestSupportCooldowns() {
     w.RecordBreach(); w.RecordBreach(); w.RecordBreach();
     Check(w.Retry() && !w.Tick(1) && w.Cells()[1].SupportRemaining() == 7 && w.Cells()[2].SupportRemaining() == 7);
     const auto restored = w.Save();
+    Check(w.Remove(1) && !w.Tick(2) && w.StartAssault() && w.Tick(2) && w.Load(w.Save(),error));
+    Check(w.Build(5,M::FieldRepair,0) && w.Cells()[5].clock > 4.9f && w.Cells()[5].clock < 5.1f);
+    w.RecordBreach(); w.RecordBreach(); w.RecordBreach();
+    Check(w.Retry() && w.Build(6,M::FieldRepair,0) && w.Cells()[6].clock == 7);
+    Check(w.Load(restored,error));
     legacy["checkpoint"]["supportCooldowns"][0] = Support(M::Overdrive).cooldown+1;
     Check(!w.Load(legacy,error) && w.Save() == restored);
 }

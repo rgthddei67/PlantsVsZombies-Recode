@@ -590,13 +590,14 @@ void WorkshopScene::UpdateUpgradeControls() {
     const auto* plant = SelectedFrontPlant();
     const auto* definition = plant ? Workshop::FindPlant(plant->mPlantType) : nullptr;
     if (mFrontUpgradeButton) {
-        const bool supported = definition && definition->upgrades;
+        const bool supported = definition && definition->upgrades && plant->CanModifyInWorkshop();
         mFrontUpgradeButton->SetText(supported ? UpgradeLabel(World(), definition->cost, plant->GetWorkshopUpgradeLevel()) : "选中植物升级");
         mFrontUpgradeButton->SetEnabled(mFrontView && supported && World().CanBuyUpgrade(definition->cost, plant->GetWorkshopUpgradeLevel()));
     }
     if (mFrontRemoveButton) mFrontRemoveButton->SetText(mFrontTool == FrontTool::Remove ? "　铲除中" : "　铲除", ResourceKeys::Fonts::FONT_FZCQ, 14);
     if (mRetrofitButton) {
-        const bool shown = mFrontView && plant && Workshop::CanRetrofit(plant->mPlantType) && World().CompletedWaves() >= Workshop::RetrofitWave;
+        const bool shown = mFrontView && plant && plant->CanModifyInWorkshop()
+            && Workshop::CanRetrofit(plant->mPlantType) && World().CompletedWaves() >= Workshop::RetrofitWave;
         mRetrofitButton->SetEnabled(shown); mRetrofitButton->SetSkipDraw(!shown);
         mRetrofitButton->SetPosition(Vector(plant && plant->mPlantType == PlantType::PLANT_ICESTORAGENUT ? 462 : 615, 48));
     }
@@ -865,10 +866,11 @@ void WorkshopScene::HandleGridClick(int index, Vector point) {
         if (occupied) { mSelected = index; mNotice = "已选中机器，可旋转或配置；点空地继续建造。"; }
         else if (SubmitAction("build", index, Workshop::Describe(mBuildType).key, mDirection)) mSelected = index;
     } else if (mTool == Tool::Remove) {
+        const float remaining = World().Cells()[index].SupportRemaining();
         if (occupied && SubmitAction("remove", index)) {
             mSelected = -1;
             if (!continuous) CancelTool();
-            mNotice = "已拆除并退还设备款。";
+            mNotice = remaining > 0 ? "已退款，重建同类设备会接续冷却。" : "已拆除并退还设备款。";
         }
     } else if (mTool == Tool::WireA || mTool == Tool::WireB) {
         if (mWireSource < 0) {

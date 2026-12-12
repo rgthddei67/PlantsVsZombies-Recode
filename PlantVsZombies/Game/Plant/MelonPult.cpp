@@ -221,7 +221,7 @@ void MelonPult::InheritWorkshopLevel(int level) {
 }
 bool MelonPult::TryUpgradeWorkshop() {
     const auto* info = Workshop::FindPlant(mPlantType);
-    if (!mBoard || !mBoard->IsWorkshop() || !info || !IsActive() || mPlantHealth <= 0
+    if (!CanModifyInWorkshop() || !info || !info->upgrades
         || !mBoard->GetWorkshop().BuyUpgrade(info->cost, mWorkshopUpgradeLevel)) return false;
     const float oldSpeed = WorkshopSpeed(); ++mWorkshopUpgradeLevel;
     if (mAnimator && GetCurrentTrackName() == "anim_shooting") mAnimator->SetClipSpeed(mAnimator->GetClipSpeed() * WorkshopSpeed() / oldSpeed);

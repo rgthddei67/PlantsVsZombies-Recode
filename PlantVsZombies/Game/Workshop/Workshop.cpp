@@ -210,7 +210,7 @@ void World::Reset() {
     mSpawnRandom = 0xA341316Cu; mAssaultTypes.clear(); mRetryRoster.reset();
     mRewardedZombieIDs.clear();
     mCells = {}; mLanes = {}; mEnemyCounts = {};
-    mPlantCooldowns.clear(); mOverdrive = {}; mBarrier = {}; mQuiet = {};
+    mPlantCooldowns.clear(); mRemovedSupport.clear(); mOverdrive = {}; mBarrier = {}; mQuiet = {};
     mReactors.clear(); mReactorShocks.clear(); mReactorKits = StartingReactorKits; mReactorRandom = 1;
     mPhase = Phase::Planning; mColumns = 10; mRows = 10; mHealth = BaseMaxHealth; mCompletedWaves = 0;
     mEnergy = kInitialEnergy; mTransportClock = 0; mSpawnClock = 0;
@@ -322,6 +322,10 @@ bool World::CanBuild(int i, Machine type, int direction) const {
         && (type != Machine::Reactor || (i % MaxColumns + 1 < mColumns && mCells[i + 1].type == Machine::Empty))
         && mEnergy >= BuildCost(type);
 }
+float World::RebuildCooldown(Machine type) const {
+    const auto it = mRemovedSupport.find(type);
+    return it == mRemovedSupport.end() ? 0.f : std::ranges::min(it->second);
+}
 bool World::Build(int i, Machine type, int direction) {
     if (!CanBuild(i, type, direction)) return false;
     const int cost = BuildCost(type);
@@ -329,6 +333,14 @@ bool World::Build(int i, Machine type, int direction) {
     if (type == Machine::PressureGrower && cost == 0) mCommissions.ConsumeFreeUse(Blueprint::PressureGrower);
     mCells[i] = {}; mCells[i].type = type; mCells[i].direction = direction;
     mCells[i].paidCost = cost;
+    // 拆除全额退款，换格和图纸重建也必须先接续同类旧机的余时。额外购置的新机仍独立就绪。
+    if (auto it = mRemovedSupport.find(type); it != mRemovedSupport.end()) {
+        auto& times = it->second;
+        const auto first = std::ranges::min_element(times);
+        mCells[i].clock = *first;
+        times.erase(first);
+        if (times.empty()) mRemovedSupport.erase(it);
+    }
     if (type == Machine::Reactor) { mCells[i].manual = false; mReactors.emplace(i, ReactorState{}); }
     mCells[i].route = (i / MaxColumns) % Rows;
     mCells[i].route2 = (mCells[i].route + 1) % Rows;
@@ -354,6 +366,8 @@ bool World::Remove(int i) {
     if (mCells[i].type == Machine::Battery && mCells[i].powerSource == MainPowerSource
         && mStoredKwh > StorageCapacity() - BatteryStorage + 1e-8) return false;
     mEnergy += RemoveRefund(i);
+    if (const float remaining = mCells[i].SupportRemaining(); remaining > 0)
+        mRemovedSupport[mCells[i].type].push_back(remaining);
     mReactors.erase(i);
     if (mCells[i].type == Machine::WellPump) for (auto& [owner, r] : mReactors)
         for (int p = 0; p < 2; ++p) if (r.pumps[p] == i) {
@@ -728,6 +742,12 @@ bool World::Tick(float seconds) {
         for (int row = 0; row < Rows; ++row) mQuiet[row] = mEnemyCounts[row] ? std::min(30.f,mQuiet[row]+dt) : 0.f;
         auto elapse = [dt](auto& timers) { for (float& time : timers) time = std::max(0.f,time-dt); };
         elapse(mOverdrive); elapse(mBarrier);
+        for (auto it = mRemovedSupport.begin(); it != mRemovedSupport.end();) {
+            elapse(it->second);
+            std::erase(it->second, 0.f);
+            if (it->second.empty()) it = mRemovedSupport.erase(it);
+            else ++it;
+        }
         const int producedBefore = mProduced + mProcessed, recycledBefore = mRecycled;
         const auto network = Distribution(dt);
         if (!mReactors.empty() || !mReactorShocks.empty()) TickReactors(dt, network);
@@ -1004,8 +1024,9 @@ nlohmann::json World::SaveState() const {
         {"storedKwh", mStoredKwh}, {"usedKwh", mUsedKwh}, {"generatedKwh", mGeneratedKwh},
         {"spilledKwh", mSpilledKwh}, {"tailRemaining", mTailRemaining},
         {"gridLevel", mGridLevel}, {"legacyAssault", mLegacyAssault}, {"commissions", mCommissions.Save()}, {"waveChallenge", static_cast<int>(mWaveChallenge)},
-        {"overdrive", mOverdrive}, {"barrier", mBarrier}, {"quiet", mQuiet},
+        {"overdrive", mOverdrive}, {"barrier", mBarrier}, {"quiet", mQuiet}, {"removedSupport", nlohmann::json::object()},
         {"cells", cells}, {"lanes", lanes}, {"plantCooldowns", mPlantCooldowns}};
+    for (const auto& [type, times] : mRemovedSupport) state["removedSupport"][Describe(type).key] = times;
     if (mRetryRoster) state["retryRoster"] = {{"challenge", static_cast<int>(mRetryRoster->challenge)},
         {"optionalSiege", mRetryRoster->optionalSiege}, {"spawnRandom", mRetryRoster->randomAfter}, {"assaultTypes", mRetryRoster->types}};
     return state;
@@ -1199,6 +1220,21 @@ void World::ReadState(const nlohmann::json& s) {
             const auto source = inputs[p].get<std::int64_t>(); Require(source >= -1 && source < CellCount, "信号索引越界"); c.inputs[p] = static_cast<int>(source);
         }
     }
+    mRemovedSupport.clear();
+    const auto& removed = s.at("removedSupport");
+    Require(removed.is_object(), "已拆支援设备记录错误");
+    for (const auto& [key, pending] : removed.items()) {
+        const auto type = FindMachine(key);
+        Require(IsSupport(type) && Unlocked(type) && pending.is_array() && !pending.empty(), "已拆支援设备类型错误");
+        // 每次重建先取回一份，同类在场和拆下的总数不可能超过厂区格数。
+        const auto built = std::ranges::count(mCells, type, &Cell::type);
+        Require(std::cmp_less_equal(pending.size(), mRows * mColumns - built), "已拆支援设备数量越界");
+        auto& timers = mRemovedSupport[type];
+        for (const auto& time : pending) {
+            Require(time.is_number() && time > 0 && time <= Support(type).cooldown, "已拆支援设备冷却越界");
+            timers.push_back(time.get<float>());
+        }
+    }
     for (int i = 0; i < CellCount; ++i) for (int p = 0; p < 2; ++p) if (mCells[i].inputs[p] >= 0) {
         const int source = mCells[i].inputs[p];
         Require(Valid(source) && mCells[source].type != Machine::Empty && mCells[i].type != Machine::Empty, "信号引用空格");
@@ -1338,6 +1374,10 @@ bool World::Load(const nlohmann::json& document, std::string& error) {
         } else if (version <= 18) {
             for (const char* key : {"state", "checkpoint"}) if (auto& state = upgraded[key]; state.is_object())
                 MigrateSupportCooldowns(state);
+        }
+        if (version <= 19) {
+            for (const char* key : {"state", "checkpoint"}) if (auto& state = upgraded[key]; state.is_object())
+                state["removedSupport"] = nlohmann::json::object();
         }
         World candidate; candidate.ReadState(upgraded.at("state"));
         candidate.mCheckpoint = upgraded.at("checkpoint");

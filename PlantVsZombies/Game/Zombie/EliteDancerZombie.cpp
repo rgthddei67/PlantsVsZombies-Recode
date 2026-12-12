@@ -170,7 +170,7 @@ void EliteDancerZombie::SaveExtraData(nlohmann::json& j) const
 	j["eliteCharmHandled"] = mCharmHandled;
 }
 
-/** 恢复精英私有状态；失效的伴舞 ID 会在下一次更新时安全清理。 */
+/** 伴舞可能排在舞王之后加载，此时只能读回 ID，不能查询尚未完整的注册表。 */
 void EliteDancerZombie::LoadExtraData(const nlohmann::json& j)
 {
 	DancerZombie::LoadExtraData(j);
@@ -178,10 +178,22 @@ void EliteDancerZombie::LoadExtraData(const nlohmann::json& j)
 	mSummonTimer = std::max(0.0f, j.value("eliteSummonTimer", kBackupSummonInterval));
 	mNextFormationSlot = std::clamp(j.value("eliteNextFormationSlot", 0), 0, 7);
 	mCharmHandled = j.value("eliteCharmHandled", mIsMindControlled);
-	CleanupFollowers();
-	if (static_cast<int>(mFollowerIDs.size()) > kMaxActiveBackupDancers) {
-		mFollowerIDs.resize(kMaxActiveBackupDancers);
+}
+
+void EliteDancerZombie::ResolveRestoredFollowers(const std::vector<int>& zombieIDs)
+{
+	const auto saved = std::move(mFollowerIDs);
+	mFollowerIDs.clear();
+	for (int id : zombieIDs) {
+		const auto* backup = dynamic_cast<const BackupDancerZombie*>(mBoard->mEntityRegistry.GetZombie(id));
+		if (!backup || !backup->IsActive() || backup->IsMindControlled() != mIsMindControlled) continue;
+		// 魅惑伴舞可能已清除领队标记，仍保留同阵营领队原有的直属记录。
+		if (backup->mLeaderID == mZombieID || (backup->mLeaderID == NULL_ZOMBIE_ID
+			&& std::ranges::find(saved, id) != saved.end())) {
+			mFollowerIDs.push_back(id);
+		}
 	}
+	// 旧档若已超额，不删除活体，也不截短计数；自然减员至上限以下才继续补召。
 }
 
 ZombieMovementRules::BirthProfile EliteDancerZombie::GetBirthMovementProfile()

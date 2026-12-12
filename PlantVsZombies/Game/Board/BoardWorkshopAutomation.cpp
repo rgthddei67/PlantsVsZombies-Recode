@@ -53,7 +53,7 @@ bool Board::RetrofitWorkshopPlant(int plantID, Workshop::Retrofit branch) {
     if (!mWorkshop || mWorkshop->State() != Phase::Planning || mWorkshop->CompletedWaves() < RetrofitWave
         || (branch != Retrofit::Passive && branch != Retrofit::Wired)) return false;
     auto* plant = mEntityRegistry.GetPlant(plantID);
-    if (!Alive(plant) || !CanRetrofit(plant->mPlantType) || plant->mRetrofit == branch
+    if (!plant || !plant->CanModifyInWorkshop() || !CanRetrofit(plant->mPlantType) || plant->mRetrofit == branch
         || !mWorkshop->SpendEnergy(RetrofitCost)) return false;
     if (IsArmor(plant->mPlantType)) {
         if (plant->mRetrofit == Retrofit::Passive) ScaleWorkshopPlantHealth(plant,1.f / ArmorFactor);
@@ -115,7 +115,7 @@ bool Board::BindWorkshopPlant(int i, int row, int column, bool shell) {
 }
 
 /** 高电平持续请求，目标和资源齐备时才结算；手动按钮不依赖 A 口。 */
-std::string Board::ActivateWorkshopDevice(int i) {
+std::string Board::ActivateWorkshopDevice(int i, bool automatic) {
     if (!mWorkshop || i < 0 || i >= CellCount || mWorkshop->State() != Phase::Assault) return "袭击开始后才能启动";
     const auto& c = mWorkshop->Cells()[i];
     const auto type = c.type;
@@ -123,7 +123,7 @@ std::string Board::ActivateWorkshopDevice(int i) {
     if (type == M::Controller) {
         if (!c.field.bound) return "请先去前线指定植物";
         auto* p = Target(*this,c);
-        if (!Alive(p) || p->mRetrofit != Retrofit::Wired) return "该格没有电控改装植物";
+        if (!p || !p->CanModifyInWorkshop() || p->mRetrofit != Retrofit::Wired) return "该格没有可用的电控改装植物";
         if (p->mControlCooldown > 0) return "植物正在冷却";
         if (!mWorkshop->CanDischarge(ControlKwh)) return "控制器储电不足";
         if (p->mPlantType == P::PLANT_ICESTORAGENUT) {
@@ -163,6 +163,8 @@ std::string Board::ActivateWorkshopDevice(int i) {
         mEntityRegistry.ForEachZombieInRow(row,[&](Zombie* z) {
             if (!z || !z->IsActive() || z->IsMindControlled() || z->IsDying()) return;
             const float before = z->GetFrozenTimer();
+            // 持续高电平下各站只拦截新目标或已解冻者，避免下一拍就为同一批敌人再次耗电。
+            if (automatic && before > 0) return;
             z->ApplyTimedFreeze(Support(type).duration);
             applied |= z->GetFrozenTimer() > before;
         });
@@ -201,6 +203,6 @@ void Board::UpdateWorkshopAutomation(float dt, bool signalUpdated) {
         if ((!IsSupport(c.type) && c.type != M::Controller) || c.SupportRemaining() > 0) continue;
         if ((c.type == M::Overdrive && mWorkshop->OverdriveRemaining(c.route) > 0)
             || (c.type == M::Barrier && mWorkshop->BarrierRemaining(c.route) > 0)) continue;
-        if (mWorkshop->PoweredSignal(i) || (c.manual && c.field.pending)) ActivateWorkshopDevice(i);
+        if (mWorkshop->PoweredSignal(i) || (c.manual && c.field.pending)) ActivateWorkshopDevice(i,true);
     }
 }

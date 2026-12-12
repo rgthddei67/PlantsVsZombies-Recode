@@ -900,7 +900,7 @@
 [WORKSHOP.guide.cryo_station.step3]
 3. 敌人越过警戒线时发动冻结，给防线争取时间。
 [WORKSHOP.guide.cryo_station.tip]
-没有可受冻的目标就不扣电。每台独立冷却，可以分路拦截。
+自动启动只冻未冻结的敌人。手动可刷新冻结，没生效就不扣电。
 [WORKSHOP.guide.cryo_station.example]
 把警戒线放在第五列。等敌人追到坚果身边，再启动急冻。
 

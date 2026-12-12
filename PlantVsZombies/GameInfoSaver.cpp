@@ -19,6 +19,7 @@
 #include "./Game/AudioSystem.h"
 #include "./Game/Bullet/Bullet.h"
 #include "./Game/Plant/Plant.h"
+#include "./Game/Zombie/EliteDancerZombie.h"
 #include "./Game/Zombie/PolarClockRules.h"
 #include "./Game/Zombie/Zombie.h"
 #include "./Game/LawnMower.h"
@@ -1702,11 +1703,13 @@ void GameInfoSaver::RestoreActorDocument(Board* board, const nlohmann::json& j)
 
 void GameInfoSaver::ResolveRestoredActorReferences(Board* board)
 {
-	// 验证僵尸进食状态（防止植物不存在时崩溃）
-	for (int id : board->mEntityRegistry.GetAllZombieIDs()) {
+	// 进食与编队都要在全部实体登记后校验，避免依赖存档数组顺序。
+	const auto zombieIDs = board->mEntityRegistry.GetAllZombieIDs();
+	for (int id : zombieIDs) {
 		auto zombie = board->mEntityRegistry.GetZombie(id);
 		if (!zombie) continue;
 		zombie->ValidateEatingState(board->mEntityRegistry);
+		if (auto* elite = dynamic_cast<EliteDancerZombie*>(zombie)) elite->ResolveRestoredFollowers(zombieIDs);
 	}
 	// Board 的锁定 ID 要等全部僵尸按稳定 ID 恢复后才能校验，避免加载顺序触发重新随机。
 	board->FinalizeNightRoofHijackerLoad();

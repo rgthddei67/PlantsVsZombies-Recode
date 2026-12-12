@@ -112,6 +112,12 @@ void Plant::SetupPlant()
 {
 }
 
+bool Plant::CanModifyInWorkshop() const
+{
+	return mBoard && mBoard->IsWorkshop() && !mIsPreview && OccupiesGridSlot()
+		&& IsActive() && mPlantHealth > 0 && !IsSquished() && !IsBungeeTargeted() && !IsIceSealed();
+}
+
 bool Plant::CanReceiveHealing() const {
 	return !mIsPreview && IsActive() && OccupiesGridSlot() && !IsSquished()
 		&& !IsBungeeTargeted() && !IsIceSealed() && mPlantHealth>0 && mPlantHealth<mPlantMaxHealth;

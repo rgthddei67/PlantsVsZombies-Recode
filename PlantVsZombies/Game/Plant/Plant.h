@@ -111,6 +111,8 @@ public:
     float ControlCooldownLeft() const { return mControlCooldown; }
     void SaveWorkshopRetrofit(nlohmann::json& data) const;
     void LoadWorkshopRetrofit(const nlohmann::json& data);
+    /** 工坊付费升级与改装的实体资格。被蹦极抓住或已经离格的植物不能再付款。 */
+    bool CanModifyInWorkshop() const;
     virtual int GetWorkshopUpgradeLevel() const { return 1; }
     virtual bool TryUpgradeWorkshop() { return false; }
 	void Start() override;

@@ -373,11 +373,13 @@ bool BungeeZombie::CanBeChilled() const
 void BungeeZombie::Die()
 {
 	if (mBoard && mTargetPlantID != NULL_PLANT_ID) {
-		if (Plant* plant = mBoard->mEntityRegistry.GetPlant(mTargetPlantID)) {
+		if (Plant* plant = mBoard->mEntityRegistry.GetPlant(mTargetPlantID);
+			plant && plant->GetBungeeOwnerZombieID() == mZombieID) {
 			if (mPhase == Phase::RISING && !IsRetiringForTemporalReplacement()) {
 				plant->KillByZombie();
 			}
-			else plant->CancelBungeeGrab(mZombieID);
+			// 护体可能拒绝处决。幸存者必须恢复原格的碰撞、阴影和绘制，不能悬在已离场的绳索上。
+			if (plant->IsActive()) plant->CancelBungeeGrab(mZombieID);
 		}
 	}
 	mTargetPlantID = NULL_PLANT_ID;

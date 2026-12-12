@@ -426,7 +426,7 @@ void WorkshopScene::DrawDesk(Graphics* g) {
         Rule(g,228);
         Note(std::format("返还 {} 阳光", -q.cost),410,248,23,leaf);
         Note(std::format("丢弃库存与预留物料 {} 份，移除相关连线。",q.cargo),410,295,19,rust);
-        Note("在制品和生产进度也会丢失，确认后无法撤回。",410,332,17);
+        Note("在制品和生产进度会丢失。重建同类支援设备会接续冷却。",410,332,17);
         hint = q.Ready() ? "只想停产一阵？回到施工单，点「批量关闭」即可。" : q.error;
     } else if (page == Desk::Retrofit) {
         const auto* plant = SelectedFrontPlant();

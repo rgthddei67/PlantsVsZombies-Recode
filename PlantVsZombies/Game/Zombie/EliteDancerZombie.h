@@ -5,7 +5,7 @@
 #include "DancerZombie.h"
 #include <vector>
 
-/** 黑夜强台风专属精英舞王：无视植物推进，并持续补充普通伴舞。 */
+/** 精英舞王无视植物推进，持续补充普通伴舞。 */
 class EliteDancerZombie : public DancerZombie {
 public:
 	/** 只读出生运动画像；参数与本品种实际 Setup 共用，不生成实体或消费 RNG。 */
@@ -19,6 +19,8 @@ public:
 
 	void SaveExtraData(nlohmann::json& j) const override;
 	void LoadExtraData(const nlohmann::json& j) override;
+	/** 全部僵尸恢复后核对直属关系，兼容旧档中舞王单侧丢失的名单。 */
+	void ResolveRestoredFollowers(const std::vector<int>& zombieIDs);
 
 	/** 当前仍存活且与精英舞王同阵营的直属伴舞数量。 */
 	int GetActiveBackupCount() const;

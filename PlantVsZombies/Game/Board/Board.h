@@ -277,8 +277,8 @@ public:
     void ScaleWorkshopPlantHealth(Plant* plant, float multiplier);
     /** 只铲除选中的实体，保留同格另一层与其升级进度。 */
     bool RemoveWorkshopPlant(int plantID);
-    /** 支援站与改装控制器共用手动/信号提交；失败不消耗储电或启动冷却。 */
-    std::string ActivateWorkshopDevice(int index);
+    /** 支援站与改装控制器共用提交。自动冷冻跳过仍冻结的目标，手动允许刷新；失败不耗电或冷却。 */
+    std::string ActivateWorkshopDevice(int index, bool automatic = false);
     bool RetrofitWorkshopPlant(int plantID, Workshop::Retrofit branch);
     bool BindWorkshopPlant(int index, int row, int column, bool shell);
     void RecordWorkshopPlantShot(PlantType type, int row);

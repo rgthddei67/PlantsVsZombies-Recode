@@ -36,6 +36,8 @@
 
 ## 工坊电网与调度
 
+`python autotest/verify_workshop_continuity.py --generate` 生成 `smoke_workshop_continuity`。可见运行后去掉 `--generate` 核对舞王和伴舞的双向 ID、蹦极离场后的坚果修复、吊起期间的升级拒付、同路自动冷冻及暂停拆建。检查 `released.png` 的原格坚果和 `rebuilt.png` 的本机冷却。
+
 运行 `python autotest/verify_workshop_automation.py --generate`，依次在可见窗口运行生成的 `smoke_workshop_construction`、`smoke_workshop_handoff`、`smoke_workshop_field_devices`、`smoke_workshop_replant`、`smoke_workshop_retrofit`、`smoke_workshop_retrofit_impacts`，再无参数执行校验器。`workshop_layout_history` 的 save、clear、load 只对测试输出目录里的图纸做隔离往返。库存和计时按格、层、路线或设备类型断言，施工单和配置页优先使用命名控件。
 
 运行 `python autotest/verify_workshop_pumpkin.py --generate` 生成 `smoke_workshop_pumpkin`，在桌面可见运行后再无参数执行校验器。覆盖领取委托蓝图、套壳与空壳补种、内层升级、鼠标和触屏分层铲除、整行双层存读档、补种冷却、精英胆小菇近身对照和急救棉花跨路修壳。

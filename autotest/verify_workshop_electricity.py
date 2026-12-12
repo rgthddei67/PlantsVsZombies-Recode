@@ -38,7 +38,7 @@ assert resumed["battleCheckpoint"]["zombies"] == carry["battle"]["zombies"]
 assert resumed["checkpoint"]["storedKwh"] == carry["state"]["storedKwh"]
 
 legacy = read("legacy_active")
-assert legacy["schemaVersion"] == 19
+assert legacy["schemaVersion"] == 20
 assert all(legacy[key]["legacyAssault"] for key in ("state", "checkpoint"))
 assert legacy["battle"] == tail["battle"] and legacy["battleCheckpoint"] == tail["battleCheckpoint"]
 before, active = read("before_reactor"), read("active")

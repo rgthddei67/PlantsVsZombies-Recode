@@ -260,11 +260,15 @@ int WorkshopScene::BuildPreviewIndex() const {
         ? FactoryCellAt(WorkshopPointer()) : -1;
 }
 std::string WorkshopScene::BuildPreviewReason(int index) const {
+    // 触屏选完机器后尚无指向格，也应在下一次轻点付款前看到将接续的余时。
+    const float cooldown = World().RebuildCooldown(mBuildType);
+    if (index < 0 && cooldown > 0) return std::format("点空地重建 · 接续冷却 {:.1f} 秒",cooldown);
     if (index < 0) return "点空地放置机器";
     if (World().State() == Workshop::Phase::Dead) return "基地失守，暂时不能施工";
     if (World().FootprintOwner(index) != index || World().Cells()[index].type != Workshop::Machine::Empty) return "此格已有机器 · 点选可配置";
     if (!World().Unlocked(mBuildType)) return "该机器尚未解锁";
     if (World().Energy() < World().BuildCost(mBuildType)) return "阳光不足，放置不会扣费";
+    if (cooldown > 0) return std::format("可重建 · 接续冷却 {:.1f} 秒",cooldown);
     if (mBuildType == Workshop::Machine::Reactor && !World().CanBuild(index, mBuildType, mDirection)) return "核电站需要横向相邻两格空地";
     if (Workshop::IsPowerFacility(mBuildType)) return "建成后用电缆接总站";
     if (Workshop::RatedPower(mBuildType) > 0) return std::format("接普通支路 · 额定 {:.0f} kW · 全厂预估产速 {:.0f}%",

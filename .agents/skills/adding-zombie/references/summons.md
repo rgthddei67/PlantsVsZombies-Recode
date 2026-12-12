@@ -18,6 +18,8 @@
 
 `mBoard->CreateZombie(type, row, x)`（y 恒由 row 派生）；关联用 EntityRegistry 整型 ID（死亡自动失效）；**槽位有效性 = `GetZombie(id)` 非空 且 `IsMindControlled()` 与本体一致**——只判空则被魅惑的随从永远占位、补召失灵；行越界/永久不可用的槽要豁免，否则无限重触发召唤动作。持续补召必须把“最多维持数量”和“补召间隔”集中为匿名 namespace 可调常量，并明确计时使用哪种 delta：精英舞王实证为冻结暂停、减速按 scaled delta 拖慢，天气动画倍率不得重复加速召唤逻辑。
 
+读档时 `LoadExtraData` 只恢复编队 ID，不能在这里按注册表清理，后面的伴舞可能还没有创建。等 `GameInfoSaver::ResolveRestoredActorReferences` 再校验。精英舞王用 `ResolveRestoredFollowers` 从伴舞的领队记录补回旧档缺失的关联。验证应在读档后继续战斗，并比较领队名单与实际同阵营伴舞 ID，见 `verify_workshop_continuity.py`。
+
 ### 历史范围召唤池必须逐项显式列举
 
 规格写“某大关以前所有僵尸”时，禁止遍历 `[0, NUM_ZOMBIE_TYPES)` 或复用会继续扩张的注册表；把当时允许的基础、精英和必然派生子单位逐项列入固定数组，并用 AutoTest 分别锁定允许的边界类型与下一大关/首领/特殊禁入类型。实际抽取再按目标行调用 `Board::CanSpawnZombieInRow` 过滤，历史白名单包含泳池形态不等于能把它生成到屋顶。未来新增枚举不得无意进入旧首领召唤池。

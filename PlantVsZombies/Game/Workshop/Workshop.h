@@ -64,7 +64,7 @@ inline constexpr float RepairKitEnergy = 10; // 每份维修包加工消耗的�
 inline constexpr std::array<float, 3> RepairKitPeriods{4, 3.2f, 2.5f}; // 维修机各级生产周期，游戏秒/包
 inline constexpr int MainPowerSource = -2; // 固定总站身份，不占工厂格；-1 表示未接电
 inline constexpr int StarterPowerBox = 2 * MaxColumns; // 开局配电箱格位，位于两台集光器下方
-inline constexpr int SaveVersion = 19; // v19 支援冷却随每台设备保存，旧档继承同类剩余时间
+inline constexpr int SaveVersion = 20; // v20 额外保留拆下的支援设备余时，防止拆建重置冷却
 inline constexpr float SpringSquashRearm = 20.0f; // 弹簧倭瓜领到维修包后重新上弦所需的袭击秒数
 inline constexpr int DeepMelonCycle = 4; // 每株深寒冰瓜实际投出几发触发一次强化
 inline constexpr float DeepMelonFreeze = 1.5f; // 强化冰瓜命中可冻结目标的定身秒数
@@ -321,6 +321,8 @@ public:
     bool Discharge(double kwh);
     /** Board 确认支援生效后按工厂格扣电，只启动这台设备的冷却，持续效果留在当时的目标路线。 */
     bool CommitSupport(int index);
+    /** 下一台同类设备将接续的冷却秒数，仅查询，不占用记录。 */
+    float RebuildCooldown(Machine type) const;
     float OverdriveRemaining(int row) const;
     float BarrierRemaining(int row) const;
     bool PoweredSignal(int index) const;
@@ -507,6 +509,7 @@ public:
 private:
     std::vector<int> CargoCleanupCells(int index) const;
     std::array<float, Rows> mOverdrive{}, mBarrier{}, mQuiet{};
+    std::map<Machine, std::vector<float>> mRemovedSupport; // 已拆设备的剩余冷却（游戏秒），每次重建同类设备取最短的一份
     std::array<Cell, CellCount> mCells{};
     std::array<Lane, Rows> mLanes{};
     std::array<int, Rows> mEnemyCounts{};

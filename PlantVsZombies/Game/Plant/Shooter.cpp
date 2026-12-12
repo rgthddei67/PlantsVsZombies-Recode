@@ -151,7 +151,7 @@ float Shooter::GetWorkshopAttackSpeedMultiplier() const
 bool Shooter::TryUpgradeWorkshop()
 {
 	const auto* info = Workshop::FindPlant(mPlantType);
-	if (!mBoard || !mBoard->IsWorkshop() || !info || !info->upgrades || !IsActive() || mPlantHealth <= 0
+	if (!CanModifyInWorkshop() || !info || !info->upgrades
 		|| !mBoard->GetWorkshop().BuyUpgrade(info->cost, mWorkshopUpgradeLevel)) return false;
 	const float oldSpeed = GetWorkshopAttackSpeedMultiplier();
 	++mWorkshopUpgradeLevel;
