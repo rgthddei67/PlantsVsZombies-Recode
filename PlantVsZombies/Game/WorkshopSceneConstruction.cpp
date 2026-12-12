@@ -377,7 +377,7 @@ void WorkshopScene::DrawDesk(Graphics* g) {
             Note(AmmoName(a),463,y+12,17);
             Note(std::format("{} / {}",lane.Inventory(item),lane.Quota(item)),624,y+10,19,lane.Inventory(item) ? leaf : frame);
         }
-        Note("先调低不用的物料配额，避免装填口又把它们送回来。",404,470,16,rust);
+        Note("退料回填不重复计入配送委托。调低配额可避免自动回填。",404,470,16,rust);
         hint = "准备期点「选择仓库」，再点工厂里接收这种物料的弹药仓。";
     }
     Rule(g,499);

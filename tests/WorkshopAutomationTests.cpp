@@ -10,9 +10,81 @@ using M = Machine;
 void Check(bool ok, std::source_location at = std::source_location::current()) {
     if (!ok) { std::cerr << "Workshop automation failed at line " << at.line() << '\n'; std::exit(1); }
 }
+
+/** 同一拍装填旧缓存、接收退料时，先前的新弹仍须计入委托，后续回填只增加物理流量。 */
+void TestReturnedStock() {
+    auto world = std::make_unique<World>();
+    auto& w = *world;
+    auto seed = w.Save();
+    seed["state"]["completedWaves"] = 12;
+    seed["state"]["energy"] = 5000;
+    seed["state"]["lanes"][0]["ammo"] = 3;
+    seed["state"]["delivered"] = 3;
+    std::string error;
+    Check(w.Load(seed, error) && w.Build(1, M::Store, 0) && w.Build(2, M::Feeder, 0) && w.SetRoute(2, 1));
+    auto previous = w.Save();
+    previous["schemaVersion"] = 17;
+    previous["state"]["cells"][2]["stock"] = 1;
+    Check(w.Load(previous, error));
+    const int offer = w.Tasks().Offers()[0].goal == CommissionGoal::Deliver ? 0 : 1;
+    Check(w.Tasks().Offers()[offer].goal == CommissionGoal::Deliver && w.AcceptCommission(offer));
+    Check(w.ReturnAmmo(0, Ammo::Pea, 1, true) == 3);
+    const auto prep = w.Save();
+    auto invalid = prep;
+    invalid["state"]["cells"][1]["returnedStock"][0] = 4;
+    Check(!w.Load(invalid, error) && w.Save() == prep);
+    Check(w.Load(prep, error) && w.StartAssault());
+    w.Tick(TransportPeriod + .01f);
+    Check(w.Delivered() == 4 && w.Tasks().Active()[0].progress == 1 && w.Cells()[2].returnedStock[0] == 1);
+    const auto midway = w.Save();
+    Check(w.Load(midway, error) && w.Save() == midway);
+    w.Tick(1);
+    Check(w.Lanes()[1].ammo == 4 && w.Cells()[2].transferredItems[0] == 4);
+    Check(w.Delivered() == 4 && w.Tasks().Active()[0].progress == 1 && w.Cells()[2].returnedStock[0] == 0);
+    Check(w.Load(midway, error));
+    w.RecordBreach(); w.RecordBreach(); w.RecordBreach();
+    Check(w.Retry() && w.Cells()[1].returnedStock[0] == 3 && w.Cells()[2].returnedStock[0] == 0);
+    Check(w.StartAssault() && w.Tick(2) && w.Delivered() == 4 && w.Tasks().Active()[0].progress == 1);
+
+    // 混合仓对所有前线物料分别记账，包括维修包，残骸不能从前线退回。
+    auto mixed = seed;
+    auto& lane = mixed["state"]["lanes"][0];
+    lane["ammo"] = lane["iceAmmo"] = 1;
+    for (auto& amount : lane["extraAmmo"]) amount = 1;
+    mixed["state"]["delivered"] = AmmoCount;
+    Check(w.Load(mixed, error) && w.Build(1, M::Store, 0) && w.Build(2, M::Feeder, 0)
+        && w.SetFilter(2, -1) && w.SetRoute(2, 1) && w.ReturnAmmo(0, Ammo::Scrap, 1, true) == 0);
+    for (int a = 0; a < AmmoCount; ++a) {
+        const auto item = static_cast<Ammo>(a);
+        Check(w.ReturnAmmo(0, item, 1, true) == 1 && w.SetAmmoQuota(1, item, 1));
+    }
+    Check(w.Load(w.Save(), error) && w.StartAssault() && w.Tick((AmmoCount + 2) * TransportPeriod));
+    Check(w.Delivered() == AmmoCount && w.Lanes()[0].TotalStock() == 0 && w.Lanes()[1].TotalStock() == AmmoCount);
+    for (int a = 0; a < AmmoCount; ++a) Check(w.Lanes()[1].Inventory(static_cast<Ammo>(a)) == 1);
+
+    // 退料经由运输带和冷凝机换了弹种，仍只配送一次。另一路未退过的新弹独立计入。
+    Check(w.Load(seed, error) && w.Build(1, M::Store, 0) && w.Build(2, M::Belt, 0) && w.Build(3, M::Cooler, 0)
+        && w.ConnectPower(StarterPowerBox, 3) && w.Build(4, M::Feeder, 0) && w.SetFilter(4, static_cast<int>(Ammo::Ice))
+        && w.SetQuota(0, 0) && w.ReturnAmmo(0, Ammo::Pea, 1, true) == 3);
+    Check(w.Build(21, M::Feeder, 0));
+    auto cooling = w.Save();
+    cooling["state"]["cells"][21]["stock"] = 1;
+    Check(w.Load(cooling, error) && w.StartAssault() && w.Tick(1));
+    Check(w.Delivered() == 4 && w.Lanes()[1].ammo == 1 && w.Cells()[3].returnedStock[0] > 0);
+    Check(w.Load(w.Save(), error) && w.Tick(10) && w.Lanes()[0].iceAmmo == 3 && w.Delivered() == 4);
+
+    // 清理旧货、拆除、齐射都会真正消耗库存，不能让标记留给后续新弹。
+    Check(w.Load(midway, error) && w.SetFilter(2, 1) && w.ClearObsoleteCargo(2));
+    Check(w.Cells()[2].returnedStock[0] == 0 && w.Remove(1) && w.Build(1, M::Store, 0) && w.Cells()[1].returnedStock[0] == 0);
+    seed["state"]["lanes"][0]["extraAmmo"][1] = CannonVolleySize;
+    Check(w.Load(seed, error) && w.Build(1, M::Store, 0) && w.Build(2, M::Cannon, 0));
+    Check(w.ReturnAmmo(0, Ammo::Melon, 1, true) == CannonVolleySize && w.StartAssault() && w.Tick(CannonChargeSeconds + 1));
+    Check(w.BeginCannonVolley(2, true) && w.Cells()[2].returnedStock[static_cast<int>(Ammo::Melon)] == 0 && w.Load(w.Save(), error));
+}
 }
 
 void TestWorkshopAutomation() {
+    TestReturnedStock();
     auto ptr = std::make_unique<World>(); auto& w = *ptr;
     auto seed = w.Save(); std::string error;
     seed["state"]["completedWaves"] = 25;
@@ -64,7 +136,7 @@ void TestWorkshopAutomation() {
     Check(w.Load(cargo,error) && w.ReturnAmmo(2,Ammo::Melon,61,false) == 10);
     Check(w.ReturnAmmo(2,Ammo::Melon,61,true) == 10 && w.Lanes()[2].Inventory(Ammo::Melon) == 9);
     Check(w.ReturnAmmo(2,Ammo::Melon,61,true) == 0 && w.Paste(w.CaptureLayout(61,61),62));
-    Check(w.Cells()[62].TotalStock() == 0);
+    Check(w.Cells()[62].TotalStock() == 0 && w.Cells()[62].returnedStock == std::array<int, AmmoCount>{});
     Check(w.Build(64,M::Proximity,0) && w.Build(65,M::Overdrive,0) && w.Connect(64,65,0));
     Check(!w.Connect(65,64,0) && !w.Connect(2,64,0));
     Check(!w.CommitSupport(M::Overdrive,0) && w.StartAssault());

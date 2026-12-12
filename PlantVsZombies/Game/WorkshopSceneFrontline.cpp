@@ -363,7 +363,7 @@ void WorkshopScene::DrawFrontOverlay(Graphics* g) {
     g->PushClipRect(216, 575, noticeRight - 216, 25);
     FrontText(status, 225, 580, 13, mFrontTool == FrontTool::Remove ? glm::vec4(255, 247, 217, 255) : kFrontInk);
     g->PopClipRect();
-    if (const auto preview = Workshop::NextThreatPreview(World().CompletedWaves()); preview.wave)
+    if (const auto preview = World().NextThreatPreview(); preview.wave)
         FrontText("第" + std::to_string(preview.wave) + "波：" + preview.names, 864, 581, 12, kFrontRed);
 }
 

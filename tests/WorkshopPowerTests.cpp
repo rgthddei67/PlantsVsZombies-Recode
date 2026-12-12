@@ -1,4 +1,5 @@
 #include "Game/Workshop/Workshop.h"
+#include "WorkshopTestHelpers.h"
 #include <cmath>
 #include <cstdlib>
 #include <iostream>
@@ -71,8 +72,9 @@ void CheckReactorHandoff() {
     const auto midway = w->Save(); Load(*w,midway); w->Tick(5);
     Check(w->ReactorKits()==3 && w->ReactorAt(5).repairing<0 && !w->ReactorAt(5).loose[0] && !w->ReactorAt(5).loose[1], "paid repair resumes once");
     w->RecordBreach(); w->RecordBreach(); w->RecordBreach();
-    Check(w->Retry() && w->Save()==prep, "retry restores exact pre-assault reactor and kits");
-    const auto old=prep; auto corrupt=old; corrupt["state"]["cells"][5]["reactor"]["pumps"][0]=5;
+    const auto old = ExpectedWorkshopRetry(prep, midway);
+    Check(w->Retry() && w->Save()==old, "retry restores exact pre-assault reactor and kits");
+    auto corrupt=old; corrupt["state"]["cells"][5]["reactor"]["pumps"][0]=5;
     std::string error; Check(!w->Load(corrupt,error) && w->Save()==old, "invalid water source rejects atomically");
     w->Tasks().OnWaveCompleted(20);
     Check(w->Tasks().Offers()[2].reactorKits==2 && w->AcceptCommission(2), "medium supply offer advertises its kits");
@@ -346,8 +348,9 @@ void TestWorkshopPower() {
     plant->Tick(2); const auto active = plant->Save(); Load(*plant, active);
     Check(plant->Save() == active && plant->WaveGeneration() > 0 && plant->WaveSpill() > 0, "nuclear charge ledger round trip");
     plant->RecordBreach(); plant->RecordBreach(); plant->RecordBreach();
-    Check(plant->Retry() && plant->Save() == beforeNuclear, "nuclear retry restores unpaid startup");
-    auto corrupt = beforeNuclear; corrupt["state"]["storedKwh"] = 100000; Check(!plant->Load(corrupt, error) && plant->Save() == beforeNuclear, "invalid battery load atomic");
+    const auto retryNuclear = ExpectedWorkshopRetry(beforeNuclear, active);
+    Check(plant->Retry() && plant->Save() == retryNuclear, "nuclear retry restores unpaid startup");
+    auto corrupt = retryNuclear; corrupt["state"]["storedKwh"] = 100000; Check(!plant->Load(corrupt, error) && plant->Save() == retryNuclear, "invalid battery load atomic");
     const auto brute = CompareDispatch(0), basic = CompareDispatch(1), smart = CompareDispatch(2);
     CheckReactorHandoff();
     CheckReactorRecovery();

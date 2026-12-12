@@ -26,8 +26,8 @@ public:
 	void LoadExtraData(const nlohmann::json& j) override
 	{
 		mUpdateTextureTimer = j.value("updateTextureTimer", 0.0f);
-		UpdateTexture(false);
 	}
+	void RestoreDamageAppearance() override { UpdateTexture(false); }
 
 protected:
 	void SetupPlant() override;

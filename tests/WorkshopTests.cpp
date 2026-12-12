@@ -2,6 +2,7 @@
 #include "Game/Workshop/WorkshopText.h"
 #include "Game/Workshop/WorkshopRoster.h"
 #include "Game/Workshop/WorkshopGuide.h"
+#include "WorkshopTestHelpers.h"
 #include <cstdlib>
 #include <cmath>
 #include <iostream>
@@ -58,6 +59,7 @@ void CheckLateAssaults() {
             const auto roster = world.Save()["state"]["assaultTypes"].get<std::vector<int>>();
             Check(world.RemainingSpawns() == world.PlannedSpawnCount(wave, Challenge::None)
                 && std::ranges::count(roster, static_cast<int>(newcomers[i])) == 1, "one scheduled debut on every difficulty");
+            Check(world.NextThreatPreview().names == preview.names, "announced debut is present in the committed roster");
         }
     }
     base["state"]["completedWaves"] = 99;
@@ -72,7 +74,8 @@ void CheckLateAssaults() {
     }
     Check(world.Load(wave, error) && world.Save() == wave, "dense roster survives reload");
     world.RecordBreach(); world.RecordBreach(); world.RecordBreach();
-    Check(world.Retry() && world.StartAssault() && world.Save() == wave, "retry reproduces dense roster");
+    Check(world.Retry() && world.Save() == ExpectedWorkshopRetry(base, wave), "lock even a reproducible roster before a future update");
+    Check(world.Load(world.Save(), error) && world.StartAssault() && world.Save() == wave, "retry reproduces dense roster");
 
     auto previous = wave;
     auto& saved = previous["state"]["assaultTypes"];
@@ -94,6 +97,28 @@ void CheckLateAssaults() {
     Check(world.Retry() && world.SetOptionalSiege(true) && world.StartAssault()
         && world.RemainingSpawns() == world.PlannedSpawnCount(100, Challenge::None)
         && world.Save()["state"]["assaultTypes"] != saved, "an explicit siege change replaces the saved plan");
+}
+
+/** 扩池前的实战、失守后的准备期和再次开波均不得预告名单中没有的敌人。 */
+void CheckCommittedPreview() {
+    World& world = TestWorld();
+    auto base = world.Save();
+    base["state"]["completedWaves"] = 45;
+    base["state"]["difficulty"] = static_cast<int>(Difficulty::Easy);
+    std::string error;
+    Check(world.Load(base, error) && world.NextThreatPreview().wave == 46 && world.StartAssault(), "preview new debut before rolling");
+    auto old = world.Save();
+    for (auto& type : old["state"]["assaultTypes"])
+        if (type == static_cast<int>(ZombieType::ZOMBIE_PRESSURE_SHOOTER)) type = static_cast<int>(ZombieType::ZOMBIE_NORMAL);
+    Check(world.Load(old, error) && world.NextThreatPreview().wave == 48, "skip absent debut in saved battle");
+    world.RecordBreach(); world.RecordBreach(); world.RecordBreach();
+    Check(world.Retry() && world.Load(world.Save(), error) && world.NextThreatPreview().names == "淤泥", "skip absent debut in saved retry");
+    Check(world.SetOptionalSiege(true) && world.NextThreatPreview().wave == 46, "changing the plan refreshes the preview");
+    Check(world.SetOptionalSiege(false) && world.NextThreatPreview().wave == 48 && world.StartAssault()
+        && world.Save() == old && world.NextThreatPreview().wave == 48, "returning to original conditions restores the committed plan");
+    const std::vector<int> oneDebut{static_cast<int>(ZombieType::ZOMBIE_FASTPAPER)};
+    const auto preview = NextThreatPreview(33, &oneDebut);
+    Check(preview.wave == 34 && preview.names == "加强报纸", "keep only the present debut of a shared wave");
 }
 
 // 两个料仓各剩一格，三条带同拍送货；同种物料争一个空位，异种物料各占自己的空位。
@@ -223,6 +248,7 @@ int main() {
     TestWorkshopCommissions();
     TestWorkshopAutomation();
     CheckLateAssaults();
+    CheckCommittedPreview();
     {
         for (const auto& threat : Threats) for (std::uint32_t seed = 1; seed <= 30; ++seed) {
             auto random = seed;
@@ -330,7 +356,7 @@ int main() {
     empty.RecordBreach(); empty.RecordBreach(); empty.RecordBreach();
     Check(empty.State() == Phase::Dead && empty.Health() == 0 && empty.Fired() == 0, "no ammo means no firing and defeat");
     Check(restored.Load(empty.Save(), error) && restored.State() == Phase::Dead, "dead base survives reload");
-    Check(restored.Retry() && restored.Save() == checkpoint, "retry exactly restores pre-assault base");
+    Check(restored.Retry() && restored.Save() == ExpectedWorkshopRetry(checkpoint, empty.Save()), "retry exactly restores pre-assault base");
     restored.Reset(); Check(restored.Save() == World().Save(), "reset only creates fresh independent state");
 
     // 一个运输节拍内不能级联穿过整条带；堵塞不得复制或遗失弹药。
@@ -520,8 +546,9 @@ int main() {
     Check(restored.StartAssault(), "resume frozen factory"); Step(restored, 1);
     Check(restored.Energy() != cold.Energy() && restored.Cells()[144].clock != cold.Cells()[144].clock, "assault resumes economy and circuits");
     restored.RecordBreach(); restored.RecordBreach(); restored.RecordBreach();
+    const auto retryPlanning = ExpectedWorkshopRetry(betweenWaves, restored.Save());
     Check(restored.Retry(), "retry frozen factory"); Step(restored, 600);
-    Check(restored.Save() == betweenWaves, "death retry keeps old inventory without free preparation gains");
+    Check(restored.Save() == retryPlanning, "death retry keeps old inventory without free preparation gains");
 
     // v7 以前的电网重构仍拒绝；v7 可补入中性的委托与确定性出兵状态。
     const auto beforeLegacy = restored.Save();
@@ -532,6 +559,7 @@ int main() {
     {
         auto legacy = beforeLegacy;
         legacy["schemaVersion"] = 7;
+        legacy["state"].erase("retryRoster");
         for (const char* key : {"state", "checkpoint"}) if (legacy[key].is_object()) {
             legacy[key].erase("commissions"); legacy[key].erase("spawnRandom"); legacy[key].erase("assaultTypes");
         }
@@ -591,7 +619,8 @@ int main() {
     Check(recycling.Save() == salvagePlanning, "salvage processing also freezes between waves");
     Check(recycling.StartAssault() && recycling.WaveScrap() == 0, "new wave resets only its drop quota");
     recycling.RecordKill(); recycling.RecordBreach(); recycling.RecordBreach(); recycling.RecordBreach();
-    Check(recycling.Retry() && recycling.Save() == salvagePlanning, "retry rolls back salvage along with the base");
+    const auto salvageRetry = ExpectedWorkshopRetry(salvagePlanning, recycling.Save());
+    Check(recycling.Retry() && recycling.Save() == salvageRetry, "retry rolls back salvage along with the base");
 
     World& counter = TestWorld();
     fixture = counter.Save(); fixture["state"]["completedWaves"] = 4; fixture["state"]["energy"] = 1000;

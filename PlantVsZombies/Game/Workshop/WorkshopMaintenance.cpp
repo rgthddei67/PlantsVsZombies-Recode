@@ -35,8 +35,9 @@ bool World::ClearObsoleteCargo(int index) {
     bool changed = false;
     for (int cell : CargoCleanupCells(index)) for (int a = 0; a < ItemCount; ++a) {
         if (a == ActiveFilter(index)) continue;
-        auto& stock = mCells[cell].Inventory(static_cast<Ammo>(a));
-        changed |= stock > 0; stock = 0;
+        const auto item = static_cast<Ammo>(a);
+        const int stock = mCells[cell].Inventory(item);
+        if (stock > 0) { mCells[cell].TakeStock(item, stock); changed = true; }
     }
     return changed;
 }

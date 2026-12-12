@@ -303,7 +303,7 @@ int World::ReturnAmmo(int row, Ammo item, int store, bool commit) {
     const int amount = std::min(mLanes[row].Inventory(item), Capacity(c.type,c.level) - c.TotalStock());
     if (commit && amount > 0) {
         mLanes[row].Inventory(item) -= amount;
-        c.Inventory(item) += amount;
+        c.AddStock(item, amount, amount);
     }
     return amount;
 }

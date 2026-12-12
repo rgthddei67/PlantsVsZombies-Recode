@@ -10,7 +10,7 @@ public:
 	using Plant::Plant;
 
 	void PlantUpdate() override;
-	void LoadExtraData(const nlohmann::json&) override;
+	void RestoreDamageAppearance() override;
 	int GetDamageStage() const { return mDamageStage; }
 
 protected:

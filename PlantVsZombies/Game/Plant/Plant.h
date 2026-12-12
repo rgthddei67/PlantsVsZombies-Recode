@@ -239,6 +239,8 @@ public:
 	virtual bool TryPreventIceExecutionSealFor(Plant*) { return false; }
 	virtual void SaveExtraData(nlohmann::json& j) const {}
 	virtual void LoadExtraData(const nlohmann::json& j) {}
+	/** 生命、动画和可选派生数据恢复后重建破损外观。没有 extraData 的存档也会调用，不重播受击反馈。 */
+	virtual void RestoreDamageAppearance() {}
 	/** 界碑领域查询；普通植物不覆盖任何非连续入场终点。 */
 	virtual bool CoversBoundaryEntryCell(int, int) const { return false; }
 	/** 原子消费一枚界碑碎片；停机、无碎片或非界碑植物均返回 false。 */

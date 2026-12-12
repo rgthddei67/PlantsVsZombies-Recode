@@ -109,7 +109,7 @@ Board 的关卡阶段、当前波次和阳光为私有状态。外部读取走 `
 
 工坊蓝图按追加顺序保存，旧版用当时的 `Blueprint::Count` 表示无奖励。扩表时同步升级 `Workshop::SaveVersion` 和 `World::Load`，按旧版本校验库存长度并重映射 `offers`、`active` 中的无奖励编号，覆盖 `state` 和 `checkpoint`。v16 追加南瓜头，v14/v15 的 8 仍表示无奖励。旧委托、免费次数、随机流和正在进行的出兵名单保留。时间锚仍由 Board 的战斗文档保存，工坊独立保存本波已领取击杀收益的僵尸 ID，复活不重领，波前重试一起回滚。
 
-玩家 schema v16 的 `workshopLayouts` 保存施工方案，按槽位校验。机器使用稳定名称，引用相对于图纸左上角，配置由白名单序列化。恢复不授予蓝图、金钱或库存。落地在临时 World 中按当前基地规则建造、升级和重连，整笔成功才替换。工坊 v17 的支援计时、线路效果和补种委托随基地与检查点保存。植物改装由 GameInfoSaver 在各派生类额外数据之外统一调 Plant 的保存和恢复入口，弹丸强化在发射时锁定。
+玩家 schema v16 的 `workshopLayouts` 保存施工方案，按槽位校验。机器使用稳定名称，引用相对于图纸左上角，配置由白名单序列化。恢复不授予蓝图、金钱或库存。落地在临时 World 中按当前基地规则建造、升级和重连，整笔成功才替换。工坊的支援计时、线路效果和补种委托随基地与检查点保存。v18 起 `Cell::returnedStock` 记录各弹种库存中已配送的数量，只随实际物料转移和消耗，不随图纸复制。失守时 `retryRoster` 保存整波名单与抽取后的随机状态，挑战或围攻条件改变时才重新排兵。植物改装由 GameInfoSaver 在各派生类额外数据之外统一调 Plant 的保存和恢复入口，弹丸强化在发射时锁定。
 
 玩家 schema v15 的 `workshopTutorialsSeen` 按稳定主题键保存工坊已提示内容，与单个基地、波前检查点和重建无关。自动新内容批次与首次练习在实际显示时记账，手动教程书只记录当前查看页；关闭、跳过或重开不清空，未读的新解锁仍按批提示。旧玩家首次成功恢复基地时继承原 `guideSeenWave` / `powerGuideSeen`，之后不再用旧波次覆盖主题记录。教程书目录仍按当前基地的实际解锁表生成，提示记录不控制购买资格。
 
@@ -129,7 +129,7 @@ Board 的关卡阶段、当前波次和阳光为私有状态。外部读取走 `
 
 玩家 schema v10 的 `firstAreaEntryChoiceMade` 仍控制第一章一次性跳关提示；`coldStorageEntryNoticeSeen` / `weatherStationEntryNoticeSeen` 保留旧档兼容，但不再决定出怪选择。第十、十一章每把新局在支援和戴夫结束后询问 AI 指挥官或随机出怪，选择后锁定，重开才重新询问。关卡 schema v35 保存 `coldStorage.randomSpawns` 和随机设备剩余计时；旧档继续指挥官，任何读档均不重新询问、不重抽已付部队或天气事务。
 
-使用 nlohmann/json 进行 JSON 序列化（`GameInfoSaver`）。植物和僵尸通过 `SaveExtraData(json&)`、`LoadExtraData(const json&)` 保存和恢复自定义状态。`PlayerInfo.json` 保存全局状态，`level{N}_data.json` 保存各关卡状态。Windows 通过 `FOLDERID_SavedGames` 写入系统“保存的游戏”目录（默认 `%USERPROFILE%\Saved Games\PlantsVsZombies\saves`）；Android 仍使用 `SDL_GetPrefPath`，Linux 暂沿用 `./saves/`。
+使用 nlohmann/json 进行 JSON 序列化（`GameInfoSaver`）。植物和僵尸通过 `SaveExtraData(json&)`、`LoadExtraData(const json&)` 保存和恢复自定义状态。没有 `extraData` 时跳过派生数据读取。植物按生命值重建外观使用 `Plant::RestoreDamageAppearance()`，在生命、动画与可选派生数据恢复后统一执行，不依赖战斗更新。`PlayerInfo.json` 保存全局状态，`level{N}_data.json` 保存各关卡状态。Windows 通过 `FOLDERID_SavedGames` 写入系统“保存的游戏”目录（默认 `%USERPROFILE%\Saved Games\PlantsVsZombies\saves`）；Android 仍使用 `SDL_GetPrefPath`，Linux 暂沿用 `./saves/`。
 
 两类 JSON 根节点都写入独立的 `schemaVersion`，并在任何运行状态被修改前由纯逻辑 `SaveSchema` 事务式升级。缺版本的历史档视为 v0；高于当前程序的未来版本、非对象根节点或非法版本字段一律拒绝加载，失败时输入文档和游戏状态均不应被部分修改。新增持久化结构变化时，应在 `SaveSchema` 增加逐版本迁移并同步 `SaveSchemaTests`，不要把一次性兼容分支继续散落到对象恢复过程。
 

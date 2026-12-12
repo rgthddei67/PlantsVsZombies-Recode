@@ -14,6 +14,7 @@
 #include "Plant/EliteScaredyShroom.h"
 #include "Plant/IceStorageNut.h"
 #include "Plant/MelonPult.h"
+#include "Plant/PumpkinShell.h"
 #include "Plant/Squash.h"
 #include "Zombie/Zombie.h"
 #include "Bullet/Bullet.h"
@@ -925,11 +926,11 @@ void WorkshopScene::Update() {
     const auto inputDialog = mUIManager.GetTopActiveMessageBox();
     const bool hadStandardDialog = mUIManager.HasActiveStandardDialog();
     Scene::Update();
-    // 施工单暂停战斗。戴夫仅作 UI 头像，按素材帧率播放，不推进游戏或派发战斗事件。
+    // 暂停时游戏和非缩放 dt 都为零。头像每个 UI 逻辑步只推进一次，不派发战斗事件。
     if (mDeskDave && mDesk && mDesk->IsActive()) {
         const auto& data = *mDeskDave->GetReanimation();
         const auto [begin,end] = data.GetTrackFrameRange(mDeskDave->GetCurrentTrackName());
-        const float frame = mDeskDave->GetCurrentFrame() + data.mFPS * DeltaTime::GetUnscaledDeltaTime();
+        const float frame = mDeskDave->GetCurrentFrame() + data.mFPS * DeltaTime::GetFixedStep();
         if (frame >= end && mDeskDave->GetCurrentTrackName() == "anim_idle") mDeskDave->SetCurrentFrame(static_cast<float>(begin));
         else if (frame >= end) mDeskDave->PlayTrack("anim_idle",1,0);
         else mDeskDave->SetCurrentFrame(std::max(frame,static_cast<float>(begin)));
@@ -1506,15 +1507,6 @@ int WorkshopScene::DrawReactorAlert(Graphics* g, int right) const {
 
 /** 两个视图都常驻展示基地生命。剩余格数和数字在色觉差异下仍可辨认。 */
 void WorkshopScene::DrawBaseHealth(Graphics* g, float x, float y, float width) const {
-    // 施工单暂停战斗。戴夫仅作 UI 头像，按素材帧率播放，不推进游戏或派发战斗事件。
-    if (mDeskDave && mDesk && mDesk->IsActive()) {
-        const auto& data = *mDeskDave->GetReanimation();
-        const auto [begin,end] = data.GetTrackFrameRange(mDeskDave->GetCurrentTrackName());
-        const float frame = mDeskDave->GetCurrentFrame() + data.mFPS * DeltaTime::GetUnscaledDeltaTime();
-        if (frame >= end && mDeskDave->GetCurrentTrackName() == "anim_idle") mDeskDave->SetCurrentFrame(static_cast<float>(begin));
-        else if (frame >= end) mDeskDave->PlayTrack("anim_idle",1,0);
-        else mDeskDave->SetCurrentFrame(std::max(frame,static_cast<float>(begin)));
-    }
     const int health = World().Health();
     const glm::vec4 panel = health <= 1 ? glm::vec4(127, 39, 34, 255) : glm::vec4(69, 60, 42, 255);
     const glm::vec4 filled = health <= 1 ? glm::vec4(255, 198, 122, 255) : glm::vec4(153, 215, 129, 255);
@@ -1582,7 +1574,7 @@ void WorkshopScene::DrawWorkshop(Graphics* g) {
         + (phase == Workshop::Phase::Assault ? "袭击中" : phase == Workshop::Phase::Dead ? "防线失守" : "准备中"), 475, 7, 17);
     Text(World().AssaultStatus(), 475, 30, 13, kGreen);
     Text(std::format("倍速 ×{:.1f}", DeltaTime::GetSelectedTimeScale()), 877, 99, 13, kGreen);
-    if (const auto preview = Workshop::NextThreatPreview(World().CompletedWaves()); preview.wave) {
+    if (const auto preview = World().NextThreatPreview(); preview.wave) {
         Text(std::format("第{}波预告", preview.wave), 655, 7, 12, kGreen);
         Text(preview.names, 655, 27, 13, kGreen);
     }
@@ -1690,6 +1682,10 @@ nlohmann::json WorkshopScene::Inspect() const {
     j["catalogPage"] = mCatalogPage; j["plantCatalogPage"] = mPlantCatalogPage;
     j["modalOpen"] = mUIManager.GetTopActiveMessageBox() != nullptr;
     j["effectivePaused"] = DeltaTime::IsPaused();
+    if (mDeskDave && mDesk && mDesk->IsActive()) {
+        j["deskDaveTrack"] = mDeskDave->GetCurrentTrackName();
+        j["deskDaveFrame"] = mDeskDave->GetCurrentFrame();
+    }
     j["selectedTimeScale"] = DeltaTime::GetSelectedTimeScale();
     j["uiButtonCount"] = mUIManager.GetButtonCount();
     j["buildType"] = mTool == Tool::Build ? Workshop::Describe(mBuildType).key : "empty";
@@ -1724,6 +1720,7 @@ nlohmann::json WorkshopScene::Inspect() const {
             const int level = p->GetWorkshopUpgradeLevel();
             nlohmann::json plant{{"id", id}, {"row", p->mRow}, {"column", p->mColumn}, {"hp", p->mPlantHealth}, {"maxHp", p->mPlantMaxHealth}, {"shadow", p->GetShadow() != nullptr}, {"headTrack", headTrack},
                 {"level", level}, {"type", static_cast<int>(p->mPlantType)}, {"ice", p->mPlantType == PlantType::PLANT_SNOWPEA}, {"baseCooldown", Workshop::ShooterCooldowns[level - 1]}};
+            if (const auto* shell = dynamic_cast<const PumpkinShell*>(p)) plant["damageStage"] = shell->GetDamageStage();
             if (p->mPlantType == PlantType::PLANT_GATLINGPEA) {
                 nlohmann::json extra; p->SaveExtraData(extra);
                 plant["reservedShots"] = extra.value("workshopReservedShots", 0);

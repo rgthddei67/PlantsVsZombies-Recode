@@ -1596,6 +1596,7 @@ void GameInfoSaver::RestoreActorDocument(Board* board, const nlohmann::json& j)
 				plant->LoadExtraData(p["extraData"]);
 				if (board->IsWorkshop()) plant->LoadWorkshopRetrofit(p["extraData"]);
 			}
+			plant->RestoreDamageAppearance();
 			if (p.value("imitated", false)) {
 				plant->SetImitatedAppearance(true);
 			}

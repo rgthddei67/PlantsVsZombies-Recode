@@ -143,6 +143,18 @@ Ammo ProducedItem(Machine type) {
     if (type == Machine::RepairAssembler) return Ammo::RepairKit;
     return Ammo::Pea;
 }
+int Cell::TakeStock(Ammo type, int amount) {
+    Inventory(type) -= amount;
+    if (type == Ammo::Scrap) return 0;
+    auto& returned = returnedStock.at(static_cast<int>(type));
+    const int taken = std::min(returned, amount);
+    returned -= taken;
+    return taken;
+}
+void Cell::AddStock(Ammo type, int amount, int returned) {
+    Inventory(type) += amount;
+    if (returned) returnedStock.at(static_cast<int>(type)) += returned;
+}
 namespace {
 /** 冷凝机只交出成品，原料留在输入缓冲；物流设备可运送全部物料。 */
 bool CanOutputItem(const Cell& cell, Ammo item) {
@@ -212,6 +224,12 @@ int World::BuildCost(Machine type) const {
 // 允许调整产线和阵地；变更本波挑战或围攻选择时按新条件排兵。
 bool World::CanReuseRoster(Challenge challenge) const {
     return mRetryRoster && mRetryRoster->challenge == challenge && mRetryRoster->optionalSiege == mOptionalSiege;
+}
+ThreatPreview World::NextThreatPreview() const {
+    const std::vector<int>* committed = nullptr;
+    if (mPhase != Phase::Planning) committed = &mAssaultTypes;
+    else if (CanReuseRoster(mCommissions.ChallengeForWave(mCompletedWaves + 1))) committed = &mRetryRoster->types;
+    return Workshop::NextThreatPreview(mCompletedWaves, committed);
 }
 int World::PlannedSpawnCount(int wave, Challenge challenge) const {
     const bool current = wave == mCompletedWaves + 1;
@@ -459,13 +477,6 @@ bool World::Expand() {
     if (mPhase == Phase::Dead || (mColumns >= MaxColumns && mRows >= MaxRows) || mCompletedWaves < 3 || mEnergy < ExpansionCost) return false;
     mEnergy -= ExpansionCost; mColumns = std::min(MaxColumns, mColumns + 2); mRows = std::min(MaxRows, mRows + 2); return true;
 }
-/** 正式开波和重试兼容检查共用排兵规则，调用方决定是否推进正式随机序列。 */
-std::vector<int> World::RollRoster(Challenge challenge, int count, std::uint32_t& random) const {
-    const int wave = mCompletedWaves + 1;
-    auto types = RollAssaultTypes(wave, count, random, DescribeChallenge(challenge).eliteWeight);
-    AssaultPlan{wave, mDifficulty, mOldSchedule, mOptionalSiege}.Arrange(types);
-    return types;
-}
 bool World::StartAssault(bool reconnectPipes) {
     if (mPhase != Phase::Planning || BlockedReactorStart() >= 0) return false;
     const int startCost = ReactorStartTotal();
@@ -480,12 +491,16 @@ bool World::StartAssault(bool reconnectPipes) {
     mPhase = Phase::Assault; mSpawned = 0; mWaveScrap = 0;
     StartReactors();
     mRewardedZombieIDs.clear();
-    mWaveChallenge = mCommissions.ChallengeForWave(mCompletedWaves + 1);
-    mRemainingSpawns = PlannedSpawnCount(mCompletedWaves + 1, mWaveChallenge);
+    const int wave = mCompletedWaves + 1;
+    mWaveChallenge = mCommissions.ChallengeForWave(wave);
+    mRemainingSpawns = PlannedSpawnCount(wave, mWaveChallenge);
     if (CanReuseRoster(mWaveChallenge)) {
         mAssaultTypes = std::move(mRetryRoster->types);
         mSpawnRandom = mRetryRoster->randomAfter;
-    } else mAssaultTypes = RollRoster(mWaveChallenge, mRemainingSpawns, mSpawnRandom);
+    } else {
+        mAssaultTypes = RollAssaultTypes(wave, mRemainingSpawns, mSpawnRandom, DescribeChallenge(mWaveChallenge).eliteWeight);
+        AssaultPlan{wave, mDifficulty, mOldSchedule, mOptionalSiege}.Arrange(mAssaultTypes);
+    }
     mRetryRoster.reset();
     mSpawnClock = 1; return true;
 }
@@ -499,11 +514,8 @@ void World::SeedBase(std::uint32_t seed, Difficulty difficulty) {
 nlohmann::json World::RetryDocument() const {
     if (mPhase != Phase::Dead || mCheckpoint.is_null()) return nullptr;
     auto state = mCheckpoint;
-    // 新兵种或名额规则变动后，同一随机种子可能抽出不同名单。仅在无法重建时保存兼容数据。
-    auto random = state.at("spawnRandom").get<std::uint32_t>();
-    const int count = PlannedSpawnCount(mCompletedWaves + 1, mWaveChallenge);
-    if (!mAssaultTypes.empty() && (std::cmp_not_equal(mAssaultTypes.size(), count)
-        || RollRoster(mWaveChallenge, count, random) != mAssaultTypes || random != mSpawnRandom)) {
+    // 玩家可能在准备期存档后才更新兵种池，失守时就要锁定原名单和抽取后的随机状态。
+    if (!mAssaultTypes.empty()) {
         state["retryRoster"] = {{"challenge", static_cast<int>(mWaveChallenge)}, {"optionalSiege", mOptionalSiege},
             {"spawnRandom", mSpawnRandom}, {"assaultTypes", mAssaultTypes}};
     }
@@ -631,7 +643,7 @@ void World::TransportStep() {
         }
     }
     // 每格每拍至多出一份货。延后修改格内库存，同拍腾出的空间要等下一拍才能接货。
-    struct Transfer { int source, target; Ammo ammo; };
+    struct Transfer { int source, target; Ammo ammo; int returned; };
     std::array<Transfer, CellCount> transfers;
     int transferCount = 0;
     // 四邻每格每拍最多送来一件，单个料仓的预留计数最多为 4。
@@ -648,9 +660,8 @@ void World::TransportStep() {
                 if (ammo == Ammo::Scrap || (filter >= 0 && filter != static_cast<int>(ammo))) continue;
                 auto& lane = mLanes[ActiveRoute(i)];
                 if (lane.TotalStock() < MagazineCapacity && lane.Inventory(ammo) < lane.Quota(ammo)) {
-                    transfers[transferCount++] = {i, -1, ammo}; // 前线弹仓立即占用配额，后续装填口可见。
-                    ++lane.Inventory(ammo); ++mDelivered; moved = true;
-                    mCommissions.Record(CommissionGoal::Deliver);
+                    transfers[transferCount++] = {i, -1, ammo, 0}; // 前线弹仓立即占用配额，后续装填口可见。
+                    ++lane.Inventory(ammo); moved = true;
                 }
             } else {
                 const bool split = c.type == Machine::Splitter;
@@ -666,17 +677,25 @@ void World::TransportStep() {
                     const auto buffer = GetInputBuffer(mCells[next], ammo);
                     auto& reservedSlots = reserved[next][buffer.slot];
                     if (buffer.room <= reservedSlots) continue;
-                    transfers[transferCount++] = {i, next, ammo};
+                    transfers[transferCount++] = {i, next, ammo, 0};
                     ++reservedSlots; c.alternate = !c.alternate; moved = true; break;
                 }
             }
             if (moved) { ++c.transferredItems[static_cast<int>(ammo)]; c.nextItem = (static_cast<int>(ammo) + 1) % ItemCount; c.iceNext = ammo == Ammo::Pea; }
         }
     }
+    // 先统一出库，避免同拍刚到的退料顶替本拍已安排送出的新货。计数器仍统计实际通过量。
     for (int i = 0; i < transferCount; ++i) {
-        const auto& [source, target, ammo] = transfers[i];
-        --mCells[source].Inventory(ammo);
-        if (target >= 0) ++mCells[target].Inventory(ammo);
+        auto& transfer = transfers[i];
+        transfer.returned = mCells[transfer.source].TakeStock(transfer.ammo, 1);
+    }
+    for (int i = 0; i < transferCount; ++i) {
+        const auto& transfer = transfers[i];
+        if (transfer.target >= 0) mCells[transfer.target].AddStock(transfer.ammo, 1, transfer.returned);
+        else if (!transfer.returned) {
+            ++mDelivered;
+            mCommissions.Record(CommissionGoal::Deliver);
+        }
     }
 }
 
@@ -749,7 +768,8 @@ bool World::Tick(float seconds) {
                 }
                 c.clock = std::min(period, c.clock) + processingDt;
                 if (c.clock >= period && c.Inventory(output) < 5 && mEnergy >= cost) {
-                    c.clock -= period; --c.Inventory(input); ++c.Inventory(output); mEnergy -= cost; ++mProcessed;
+                    c.clock -= period; mEnergy -= cost; ++mProcessed;
+                    c.AddStock(output, 1, c.TakeStock(input, 1));
                     ++c.producedItems[static_cast<int>(output)]; c.processing = false;
                 } else c.clock = std::min(period, c.clock);
             }
@@ -939,8 +959,12 @@ nlohmann::json World::SaveState() const {
         {"producedItems", c.producedItems}, {"transferredItems", c.transferredItems},
         {"volleyRemaining", c.volleyRemaining}, {"volleyRoute", c.volleyRoute}, {"volleyAmmo", static_cast<int>(c.volleyAmmo)}, {"volleyClock", c.volleyClock},
         {"inputs", c.inputs}, {"setting", c.setting}, {"upperSetting", c.upperSetting}, {"clock", c.clock}, {"signal", c.signal}, {"manual", c.manual}, {"alternate", c.alternate}});
-    for (int i = 0; i < CellCount; ++i) if (IsFieldDevice(mCells[i].type)) {
-        const auto& t = mCells[i].field;
+    for (int i = 0; i < CellCount; ++i) {
+        const auto& c = mCells[i];
+        if (std::ranges::any_of(c.returnedStock, [](int count) { return count != 0; }))
+            cells[i]["returnedStock"] = c.returnedStock;
+        if (!IsFieldDevice(c.type)) continue;
+        const auto& t = c.field;
         cells[i]["field"] = {{"column", t.column}, {"shell", t.shell}, {"species", t.species}, {"disarmed", t.disarmed},
             {"pending", t.pending}, {"bound", t.bound}};
     }
@@ -1080,6 +1104,12 @@ void World::ReadState(const nlohmann::json& s) {
         c.direction = ReadInt(j, "direction", 0, 3); c.stock = ReadInt(j, "stock", 0, Capacity(c.type, c.level));
         c.iceStock = ReadInt(j, "iceStock", 0, Capacity(c.type, c.level));
         c.extraStock = ReadCounts<ItemCount - 2>(j, "extraStock", Capacity(c.type, c.level));
+        c.returnedStock = {}; // v17 及以前没有来源记录。原地重试也不能保留战中的标记。
+        if (j.contains("returnedStock")) {
+            c.returnedStock = ReadCounts<AmmoCount>(j, "returnedStock", Capacity(c.type, c.level));
+            for (int a = 0; a < AmmoCount; ++a)
+                Require(c.returnedStock[a] <= c.Inventory(static_cast<Ammo>(a)), "退料数量超过对应库存");
+        }
         c.nextItem = ReadInt(j, "nextItem", 0, ItemCount - 1); c.recipe = ReadInt(j, "recipe", 0, 1);
         c.count = ReadInt(j, "count", 0, 1000000); c.previousInput = ReadBool(j, "previousInput");
         Require(c.recipe == 0 || (c.type == Machine::Cooler && mCompletedWaves >= 8), "配方尚未解锁或设备不支持");

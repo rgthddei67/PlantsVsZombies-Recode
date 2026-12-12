@@ -3,6 +3,7 @@
 #include "Game/Plant/PlantType.h"
 #include "Game/Zombie/ZombieType.h"
 #include "Game/Board/WaveSpawnRules.h"
+#include <algorithm>
 #include <string_view>
 #include <limits>
 
@@ -120,13 +121,14 @@ inline constexpr std::array<Threat, 31> Threats{{
     {56, ZombieType::ZOMBIE_PRESSURE_GUARD, "承压护卫", 24, 0}
 }}; // period 保留为混编稀有度：越大越少；首次登场固定一只，其后进入随机池
 
-struct ThreatPreview { int wave = 0; std::string names; };
-/** 两种视图共用下一次首发预告；同波新增多种时必须全部列出。 */
-inline ThreatPreview NextThreatPreview(int completedWaves) {
+/** 同波首发逐种核对，旧名单可能只包含其中一部分。 */
+inline ThreatPreview NextThreatPreview(int completedWaves, const std::vector<int>* committed = nullptr) {
     ThreatPreview preview;
     for (const auto& threat : Threats) {
         if (threat.wave <= completedWaves) continue;
         if (preview.wave != 0 && threat.wave != preview.wave) break;
+        if (committed && threat.wave == completedWaves + 1
+            && std::find(committed->begin(), committed->end(), static_cast<int>(threat.type)) == committed->end()) continue;
         preview.wave = threat.wave;
         if (!preview.names.empty()) preview.names += "、";
         preview.names += threat.name;

@@ -108,7 +108,7 @@ void PumpkinShell::SetImitatedAppearance(bool imitated)
 	mBackAnimator->EnableWashedOutEffect(imitated);
 }
 
-void PumpkinShell::LoadExtraData(const nlohmann::json&)
+void PumpkinShell::RestoreDamageAppearance()
 {
 	// 破损阶段完全由通用存档中的生命值派生；读档只恢复终态，不产生音画反馈。
 	mDamageStage = -1;

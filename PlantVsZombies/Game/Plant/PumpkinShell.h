@@ -26,7 +26,7 @@ public:
 	bool HasBackAnimator() const { return mBackAnimator != nullptr; }
 
 	/** 破损阶段不单独入档；按通用生命值恢复终态。 */
-	void LoadExtraData(const nlohmann::json&) override;
+	void RestoreDamageAppearance() override;
 
 protected:
 	/** 配置经典耐久、宽碰撞框、阴影与前后分层 Animator。 */

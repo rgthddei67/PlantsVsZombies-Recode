@@ -96,7 +96,7 @@ bool World::BeginCannonVolley(int i, bool manualRequest) {
     auto& c = mCells[i]; const auto ammo = static_cast<Ammo>(ActiveFilter(i));
     if (c.volleyRemaining > 0 || c.clock < CannonChargeSeconds || (!manualRequest && (!c.manual || !Enabled(i)))
         || (ammo != Ammo::Melon && ammo != Ammo::IceMelon) || c.Inventory(ammo) < CannonVolleySize) return false;
-    c.Inventory(ammo) -= CannonVolleySize;
+    c.TakeStock(ammo, CannonVolleySize);
     c.volleyAmmo = ammo; c.volleyRoute = ActiveRoute(i); c.volleyRemaining = CannonVolleySize;
     c.volleyClock = 0; c.clock = 0; return true;
 }

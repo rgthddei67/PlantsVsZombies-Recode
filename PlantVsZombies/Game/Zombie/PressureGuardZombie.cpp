@@ -26,10 +26,18 @@ bool PressureGuardZombie::CanProtect() const
     return IsActive() && !IsDying() && HasHead() && HasPressureShield();
 }
 
+double PressureGuardZombie::DamageWindowTime() const
+{
+    // 工坊准备期仍有全局逻辑步，只有棋盘节拍与留场僵尸一起停表。
+    if (mBoard && mBoard->IsWorkshop())
+        return (static_cast<double>(mBoard->mBoardFrame) + mBoard->mBoardFrameAccum) * DeltaTime::GetFixedStep();
+    return DeltaTime::GetTotalTime();
+}
+
 int PressureGuardZombie::LimitFinalIncomingDamage(int damage, DamageSource source, PlantDamageOrigin origin)
 {
     if (!HasPressureShield() || (source == DamageSource::PLANT_ASH && !origin.IsValid())) return damage;
-    mLastPressureHit = DeltaTime::GetTotalTime();
+    mLastPressureHit = DamageWindowTime();
     return static_cast<int>(mDamageWindow.Consume(static_cast<float>(damage), mLastPressureHit));
 }
 
@@ -50,7 +58,7 @@ void PressureGuardZombie::ResolvePlantAshDamage(int damage)
     const int scaled = ScaleStatusDamage(mBoard->GetPerkManager().ScaleTotalDamageToZombie(damage));
     // 化灰与实际扣血共用最终额度；非致死预判不能消费，否则 TakeDamage 会再次占用窗口。
     const int accepted = HasPressureShield()
-        ? static_cast<int>(mDamageWindow.Preview(static_cast<float>(scaled),DeltaTime::GetTotalTime())) : scaled;
+        ? static_cast<int>(mDamageWindow.Preview(static_cast<float>(scaled), DamageWindowTime())) : scaled;
     if (CanBeCharred() && static_cast<int64_t>(mBodyHealth) + std::max(0, mHelmHealth) <= accepted) {
         LimitFinalIncomingDamage(scaled,DamageSource::PLANT_ASH,PlantDamageOrigin::Ash());
         Charred();
@@ -93,7 +101,7 @@ void PressureGuardZombie::Draw(Graphics* g)
 {
     Zombie::Draw(g);
     // 只有受击瞬间提示范围，使用逻辑原点与本棋盘行高，不跟随身体摆动。
-    if (!mIsPreview && mBoard && CanProtect() && DeltaTime::GetTotalTime() - mLastPressureHit < .18) {
+    if (!mIsPreview && mBoard && CanProtect() && DamageWindowTime() - mLastPressureHit < .18) {
         const auto pos = GetPosition();
         const float width = CELL_COLLIDER_SIZE_X;
         const float height = mBoard->GetCellHeight();
@@ -103,12 +111,12 @@ void PressureGuardZombie::Draw(Graphics* g)
 
 PressureGuardRules::DamageWindow PressureGuardZombie::CaptureDamageWindow() const
 {
-    return mDamageWindow.RelativeTo(DeltaTime::GetTotalTime());
+    return mDamageWindow.RelativeTo(DamageWindowTime());
 }
 
 float PressureGuardZombie::GetDamageWindowUsed() const
 {
-    return mDamageWindow.Used(DeltaTime::GetTotalTime());
+    return mDamageWindow.Used(DamageWindowTime());
 }
 
 void PressureGuardZombie::SaveExtraData(nlohmann::json& j) const
@@ -122,7 +130,7 @@ void PressureGuardZombie::LoadExtraData(const nlohmann::json& j)
 {
     mDamageWindow.hits.clear();
     if (j.contains("pressureWindow") && j["pressureWindow"].is_array()) {
-        const double now = DeltaTime::GetTotalTime();
+        const double now = DamageWindowTime();
         float remainingBudget = static_cast<float>(DamageLimit);
         for (const auto& entry : j["pressureWindow"]) {
             const double remaining = entry.value("remaining", 0.0);

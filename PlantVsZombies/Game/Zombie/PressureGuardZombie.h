@@ -30,6 +30,8 @@ protected:
     void SetupZombie() override;
     void CheckHelmImage() override;
 private:
+    /** 承伤、预判与存档共用同一时钟，工坊只累计袭击游戏秒。 */
+    double DamageWindowTime() const;
     /** 装备跟随身体主轨；破盾仍保留熄灭外壳，便于辨认终态。 */
     void SyncEquipment() const;
     PressureGuardRules::DamageWindow mDamageWindow;

@@ -132,6 +132,14 @@ def construction():
     t.check("quote.count", 3)
     t.check("quote.cost", 450)
     t.shot("all")
+    t.check("effectivePaused", True)
+    t.dump("desk_speaking")
+    t.op("wait_frames", value=6)
+    t.dump("desk_later")
+    t.shot("speaking")
+    t.check("deskDaveTrack", "anim_idle", True)
+    t.dump("desk_idle")
+    t.shot("idle")
     t.click("desk_single")
     t.check("quote.cost", 150)
     t.click("desk_upgrade")
@@ -257,6 +265,90 @@ def construction():
     t.load("returned")
     t.check("lanes.2.extraAmmo.1", 9)
     t.dump("end")
+    # 把接单前已配送的整批豌豆退回再回填。中间重新加载，不能靠退出抹掉来源。
+    t.load("planning", [("/state/completedWaves", 1), ("/state/lanes/0/ammo", 45),
+                        ("/state/delivered", 45), ("/state/produced", 45),
+                        ("/state/commissions/offers/1/goal", 1), ("/state/commissions/offers/1/target", 45)])
+    t.act("view_factory")
+    t.close_guides()
+    t.build("store", 4)
+    t.build("feeder", 5)
+    t.act("commission_accept", 1)
+    t.click("quota_0")
+    t.click("quota_return")
+    t.click("desk_ammo_0")
+    t.cell(0, 4)
+    t.save("old_stock")
+    t.load("old_stock", [("/selectedTimeScale", 3)])
+    t.act("start")
+    t.act("view_factory")
+    t.click("construction")
+    t.check("effectivePaused", True)
+    t.check("selectedTimeScale", 3)
+    t.save("paused_start")
+    t.dump("avatar_start")
+    t.op("wait_frames", value=60)
+    t.check("effectivePaused", True)
+    t.save("paused_end")
+    t.dump("avatar_end")
+    t.click("desk_close")
+    t.check("effectivePaused", False)
+    t.check("selectedTimeScale", 3)
+    t.op("wait_seconds", value=12, timeout=22)
+    t.act("pause")
+    t.check("lanes.0.ammo", 45)
+    t.check("delivered", 45)
+    t.save("refilled")
+    t.write()
+
+
+def handoff():
+    """同一场收波，验证留场护卫的限伤余时和两种南瓜头的读档首帧。"""
+    t = Run("handoff", wave=56, blueprints=[8])
+    t.plant("pumpkin", 2, 2)
+    t.plant("pumpkin", 2, 4)
+    t.mod(2, 4, "wired", True)
+    t.save("fresh")
+    t.load("fresh", [("/battle/plants/0/health", 1000), ("/battle/plants/1/health", 1000)])
+    t.act("view_front")
+
+    def shells(name):
+        for col, branch in ((2, 0), (4, 2)):
+            t.check(f"nativePumpkinsByCell.2_{col}.retrofit", branch)
+            t.check(f"nativePumpkinsByCell.2_{col}.hp", 1000)
+            t.check(f"nativePumpkinsByCell.2_{col}.damageStage", 2)
+        t.shot(name)
+
+    def hit(name):
+        t.op("damage_zombie", type="ZOMBIE_PRESSURE_GUARD", row=3, index=0, damage=1000)
+        t.save(name)
+
+    shells("first_load")
+    t.act("start")
+    t.act("pause")
+    t.spawn(3, 900, "ZOMBIE_PRESSURE_GUARD")
+    hit("hit")
+    t.load("hit", [("/state/remainingSpawns", 0), ("/state/spawned", 0),
+                   ("/state/assaultTypes", []), ("/state/tailRemaining", .04)])
+    t.act("pause")
+    t.check("phaseName", "planning", True)
+    t.save("settled")
+    shells("before")
+    t.op("wait_frames", value=97)
+    t.save("waited")
+    t.act("save")
+    t.act("reload")
+    t.op("wait_frames", value=5)
+    t.check("phaseName", "planning")
+    shells("after")
+    t.save("reloaded")
+    t.act("start")
+    t.act("pause")
+    hit("immediate")
+    t.act("pause")
+    t.op("wait_seconds", value=1.1)
+    t.act("pause")
+    hit("expired")
     t.write()
 
 
@@ -635,7 +727,8 @@ def verify():
         return data(tag, name)["workshop"]
 
     shots = {
-        "construction": ["all", "done", "drag", "library", "locked_library", "preview", "locked", "short", "remove", "quota", "return"],
+        "construction": ["all", "speaking", "idle", "done", "drag", "library", "locked_library", "preview", "locked", "short", "remove", "quota", "return"],
+        "handoff": ["first_load", "before", "after"],
         "field_devices": ["probes", "support", "early_support", "health", "shared", "low_power", "shield", "frozen"]
                          + [f"guide_{topic}" for topic in range(53, 65)],
         "replant": ["melon", "restored"],
@@ -652,7 +745,33 @@ def verify():
     assert schemes[:2] == [None, None]
     parts = schemes[2]["parts"]
     assert [part["level"] for part in parts] == [3, 3]
-    assert all(not {"stock", "clock", "signal", "paidCost", "pending", "processing"} & set(p) for p in parts)
+    assert all(not {"stock", "returnedStock", "clock", "signal", "paidCost", "pending", "processing"} & set(p) for p in parts)
+    desk = [workshop("construction", "desk_" + phase) for phase in ("speaking", "later", "idle")]
+    assert all(d["effectivePaused"] and d["energy"] == desk[0]["energy"] for d in desk)
+    assert desk[0]["deskDaveTrack"] == "anim_smalltalk" and desk[-1]["deskDaveTrack"] == "anim_idle"
+    assert desk[0]["deskDaveFrame"] != desk[1]["deskDaveFrame"]
+    start, end = (data("construction", "paused_" + phase) for phase in ("start", "end"))
+    assert start["state"] == end["state"] and start["battle"]["boardFrame"] == end["battle"]["boardFrame"]
+    assert workshop("construction", "avatar_start")["deskDaveFrame"] != workshop("construction", "avatar_end")["deskDaveFrame"]
+    old, refilled = (data("construction", name)["state"] for name in ("old_stock", "refilled"))
+    assert old["cells"][4]["returnedStock"][0] == refilled["cells"][5]["transferredItems"][0] == 45
+    assert old["commissions"]["active"][0]["progress"] == refilled["commissions"]["active"][0]["progress"] == 0
+    assert refilled["produced"] == refilled["delivered"] == refilled["lanes"][0]["ammo"] == 45
+
+    shells = {p["column"]: p for p in data("handoff", "reloaded")["battle"]["plants"] if p["row"] == 2}
+    assert "extraData" not in shells[2] and shells[4]["extraData"]["retrofit"]["branch"] == 2
+
+    guard_id, = (z["id"] for z in data("handoff", "hit")["battle"]["zombies"] if "pressureWindow" in z.get("extraData", {}))
+
+    def guard(name):
+        return next(z for z in data("handoff", name)["battle"]["zombies"] if z["id"] == guard_id)
+
+    settled, waited, reloaded = (guard(name) for name in ("settled", "waited", "reloaded"))
+    window = settled["extraData"]["pressureWindow"]
+    assert len(window) == 1 and 0 < window[0]["remaining"] < 1
+    assert window == waited["extraData"]["pressureWindow"] == reloaded["extraData"]["pressureWindow"]
+    assert guard("hit")["helmHealth"] == guard("immediate")["helmHealth"] == reloaded["helmHealth"]
+    assert guard("expired")["helmHealth"] == reloaded["helmHealth"] - window[0]["damage"]
     before = workshop("field_devices", "after_automatic")
     after = workshop("field_devices", "loaded")
     for key in ("supportCooldowns", "overdrive", "barrier", "quiet", "usedKwh", "storedKwh", "lanes"):
@@ -697,6 +816,7 @@ def verify():
 if __name__ == "__main__":
     if "--generate" in sys.argv:
         construction()
+        handoff()
         field_devices()
         replant()
         retrofit()

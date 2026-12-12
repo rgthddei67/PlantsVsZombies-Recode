@@ -64,7 +64,7 @@ inline constexpr float RepairKitEnergy = 10; // 每份维修包加工消耗的�
 inline constexpr std::array<float, 3> RepairKitPeriods{4, 3.2f, 2.5f}; // 维修机各级生产周期，游戏秒/包
 inline constexpr int MainPowerSource = -2; // 固定总站身份，不占工厂格；-1 表示未接电
 inline constexpr int StarterPowerBox = 2 * MaxColumns; // 开局配电箱格位，位于两台集光器下方
-inline constexpr int SaveVersion = 17; // v17 保存战场联动与全基地冷却，施工方案另外随玩家保存
+inline constexpr int SaveVersion = 18; // v18 按设备和物料保留退料数量，避免回填重复结算
 inline constexpr float SpringSquashRearm = 20.0f; // 弹簧倭瓜领到维修包后重新上弦所需的袭击秒数
 inline constexpr int DeepMelonCycle = 4; // 每株深寒冰瓜实际投出几发触发一次强化
 inline constexpr float DeepMelonFreeze = 1.5f; // 强化冰瓜命中可冻结目标的定身秒数
@@ -200,6 +200,7 @@ struct Cell {
     int filter = -1; // -1 混合，0 普通，1 寒冰；筛选分流器把匹配弹种送向右侧
     bool iceNext = false; // 保留旧档兼容投影；物流轮询由 nextItem 持有
     std::array<int, ItemCount - 2> extraStock{};
+    std::array<int, AmmoCount> returnedStock{}; // 各弹种库存中已配送过的数量，残骸不能退料
     int nextItem = 0, recipe = 0; // recipe: 冷凝机 0 冰豌豆，1 冰瓜
     int plan = 0; // 未连接选择口时使用的手动方案，0/1；冷凝机 recipe 保留当前在制品身份
     int route2 = 0, filter2 = -1; // 装填口/炮台的第二套目标路线与弹种
@@ -226,6 +227,10 @@ struct Cell {
     int TotalStock() const { return stock + iceStock + std::accumulate(extraStock.begin(), extraStock.end(), 0); }
     int& Inventory(Ammo type) { return type == Ammo::Pea ? stock : type == Ammo::Ice ? iceStock : extraStock.at(static_cast<int>(type) - 2); }
     int Inventory(Ammo type) const { return type == Ammo::Pea ? stock : type == Ammo::Ice ? iceStock : extraStock.at(static_cast<int>(type) - 2); }
+    /** 从已有库存取货，同种物料优先取退料，返回其中已配送的数量。 */
+    int TakeStock(Ammo type, int amount);
+    /** 调用方已预留容量，退料标记随物流和冷凝加工保留。 */
+    void AddStock(Ammo type, int amount, int returned);
 };
 /** 端口字母表示身份，具体用途随设备而变；正式界面和独立练习共用。 */
 std::string PortLabel(const Cell& cell, int port);
@@ -243,6 +248,9 @@ struct Lane {
     int& Quota(Ammo type) { return type == Ammo::Pea ? plainQuota : type == Ammo::Ice ? iceQuota : extraQuota.at(static_cast<int>(type) - 2); }
     int Quota(Ammo type) const { return type == Ammo::Pea ? plainQuota : type == Ammo::Ice ? iceQuota : extraQuota.at(static_cast<int>(type) - 2); }
 };
+/** 下一次首发的波次和兵种名称，wave 为 0 表示没有后续首发。 */
+struct ThreatPreview { int wave = 0; std::string names; };
+
 /** 当前出料口的只读诊断；ready 表示目标此刻可接收，不预留容量或推进物流。 */
 struct OutputInfo {
     int target = -1;
@@ -394,7 +402,7 @@ public:
     bool Expand();
     /** 启动条件通过后，按玩家选择接回水管，再建立波前检查点和扣费。 */
     bool StartAssault(bool reconnectPipes = false);
-    /** 生成重试的准备期文档；跨版本无法重现的名单随基地保存至重新开波。 */
+    /** 生成重试的准备期文档，保留本波原名单和抽取后的随机状态，直至重新开波。 */
     nlohmann::json RetryDocument() const;
     /** 败局恢复开战前基地；不清空解锁、不重播已经结算的奖励。 */
     bool Retry();
@@ -455,6 +463,8 @@ public:
     int NextCommissionWave() const { return mCompletedWaves + (mPhase == Phase::Assault ? 2 : 1); }
     /** 目标波计划新出兵数，不含留场及召唤的僵尸。 */
     int PlannedSpawnCount(int wave, Challenge challenge) const;
+    /** 已锁定的本波按实际名单预告，后续波按首发表预告。 */
+    ThreatPreview NextThreatPreview() const;
     bool AcceptCommission(int offer);
     bool AbandonCommission(int active);
     bool ClaimCommission(int active);
@@ -490,6 +500,7 @@ public:
     double Energy() const { return mEnergy; }
     int Produced() const { return mProduced; }
     int Fired() const { return mFired; }
+    /** 首次送达前线的累计件数，退料回填只增加设备的实际输送量。 */
     int Delivered() const { return mDelivered; }
 
 private:
@@ -530,7 +541,6 @@ private:
     };
     std::optional<RetryRoster> mRetryRoster;
     bool CanReuseRoster(Challenge challenge) const;
-    std::vector<int> RollRoster(Challenge challenge, int count, std::uint32_t& random) const;
     int mGridLevel = 1; // 历史已购电网等级折算为总站的永久储电扩容
     double mStoredKwh = BaseStorage, mUsedKwh = 0, mGeneratedKwh = 0, mSpilledKwh = 0;
     float mSolarKw = 24, mWindKw = 6; // Board 天气的只读派生缓存，不单独存档

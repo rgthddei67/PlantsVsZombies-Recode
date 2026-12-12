@@ -420,6 +420,8 @@ void TestWorkshopCommissions() {
     world->RecordBreach(); world->RecordBreach(); world->RecordBreach();
     Check(world->Retry() && world->Tasks().Active().size() == 1, "retry restores pre-wave accepted challenge");
     Check(world->AbandonCommission(0) && world->ChallengeRules().count == 1, "can abandon before retry starts");
+    Check(world->StartAssault() && world->RemainingSpawns() == 117 && world->WaveChallenge() == Challenge::None,
+        "abandoning the challenge replaces the locked triple roster");
 
     world->Reset(); document = world->Save(); BattleOffer(document, Challenge::NoBreach);
     Check(world->Load(document, error) && world->AcceptCommission(4) && world->StartAssault(), "flawless fixture");

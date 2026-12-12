@@ -25,7 +25,7 @@ void Garlic::PlantUpdate()
 	ApplyDamagePresentation();
 }
 
-void Garlic::LoadExtraData(const nlohmann::json&)
+void Garlic::RestoreDamageAppearance()
 {
 	// 不保存重复阶段；正式生命恢复完成后只重建终态，不产生声音或其他反馈。
 	mDamageStage = -1;
