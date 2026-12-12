@@ -2295,7 +2295,9 @@ void Board::RefreshPlantStackRenderOrder(Cell* cell)
 	// 按承载层次排列已有号，分配凭据随号转移；之后铲除任意层只释放该层自己的号。
 	for (size_t i = 0; i < stack.size(); ++i) {
 		const auto lowest = std::min_element(stack.begin() + i, stack.end(),
-			[](const Plant* a, const Plant* b) { return a->IsDrawnBefore(*b); });
+			[](const Plant* a, const Plant* b) {
+				return a->GetAllocatedRenderOrder() < b->GetAllocatedRenderOrder();
+			});
 		GameObjectManager::GetInstance().SwapRenderOrders(stack[i], *lowest);
 	}
 }

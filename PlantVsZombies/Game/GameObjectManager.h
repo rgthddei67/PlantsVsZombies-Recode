@@ -148,8 +148,10 @@ public:
 	/** @brief 回收对象实际持有的旧号，再按当前层/行分配；未分配对象不会回收默认显示值。 */
 	void AssignRenderOrder(GameObject* gameObject, RenderLayer layer);
 	void MarkRenderOrderDirty() { mSortDirty = true; }
-	/** @brief 同格层次重排时同时交换显示顺序与分配凭据，避免释放仍被另一层使用的号。 */
+	/** @brief 同格层次重排时交换分配凭据，再由各自的动作状态恢复显示顺序。 */
 	void SwapRenderOrders(GameObject* first, GameObject* second);
+	/** @brief 指定行僵尸号段的末位。用正 subOrder 可盖住该行，且仍在下一行植物之前。 */
+	static int GetBattlefieldRowEnd(int row);
 	/**
 	 * @brief 对象的行等排序键变化后，回收旧区间并在新键区间重新分配绘制号。
 	 * @param previousKey 变化前的排序键；当前键由 gameObject 重新读取。

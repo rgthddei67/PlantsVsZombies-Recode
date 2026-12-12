@@ -49,6 +49,9 @@ protected:
 	const std::string* mName = nullptr; // 名称同样驻留；动态格子名仍按内容去重并保持稳定引用
 	int mSortingKey = -1; // 可选的行深度键；普通对象保持 -1，按行残影可在构造期继承来源行
 
+	/** 从分配号恢复显示顺序。临时跨层的动作在换行、同格换号后仍按当前阶段决定显示位置。 */
+	virtual void ApplyAllocatedRenderOrder() { SetRenderOrder(GetAllocatedRenderOrder()); }
+
 private:
 	friend class GameObjectManager;
 	uint64_t mActivationGeneration = 0; // 瞬态激活代号；池槽复用使本步旧回调和旧更新快照失效
@@ -127,6 +130,8 @@ public:
 
 	ObjectType GetObjectType() const { return mObjectType; }
 	int GetRenderOrder() const { return mRenderOrder; }
+	/** 同格承载关系只使用常规分配号，不跟随临时抬高的显示顺序。 */
+	int GetAllocatedRenderOrder() const { return mRenderOrderAllocation.order; }
 	/** @brief 覆盖显示顺序并触发重排，不转移分配凭据；subOrder 在同号内排序。 */
 	void SetRenderOrder(int order, int subOrder = 0);
 	/** @brief 按显示号、同号子序及首次加入序号比较；绘制与点击命中共用。 */

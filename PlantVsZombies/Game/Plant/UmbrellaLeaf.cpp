@@ -1,6 +1,7 @@
 #include "UmbrellaLeaf.h"
 
 #include "../AudioSystem.h"
+#include "../GameObjectManager.h"
 #include "../ShadowComponent.h"
 #include "../../DeltaTime.h"
 #include "../../ResourceKeys.h"
@@ -30,6 +31,16 @@ void UmbrellaLeaf::SetupPlant()
 	}
 }
 
+void UmbrellaLeaf::ApplyAllocatedRenderOrder()
+{
+	if (mDefenseState == AirborneDefenseState::REFLECTING && !IsSquished()) {
+		// 原版用下一行的投射物层。本项目弹丸独立于行深度，伞面只需越过保护范围的最下行。
+		SetRenderOrder(GameObjectManager::GetBattlefieldRowEnd(mRow + ProtectionCells), 1);
+		return;
+	}
+	Plant::ApplyAllocatedRenderOrder();
+}
+
 void UmbrellaLeaf::PlantUpdate()
 {
 	if (mDefenseState == AirborneDefenseState::ACTIVATING) {
@@ -37,11 +48,13 @@ void UmbrellaLeaf::PlantUpdate()
 			mActivationTimer - DeltaTime::GetDeltaTime());
 		if (mActivationTimer <= 0.0f) {
 			mDefenseState = AirborneDefenseState::REFLECTING;
+			ApplyAllocatedRenderOrder();
 		}
 	}
 	else if (mDefenseState == AirborneDefenseState::REFLECTING
 		&& GetCurrentTrackName() == "anim_idle") {
 		mDefenseState = AirborneDefenseState::INACTIVE;
+		ApplyAllocatedRenderOrder();
 	}
 }
 
@@ -86,6 +99,7 @@ void UmbrellaLeaf::LoadExtraData(const nlohmann::json& j)
 	mDefenseState = static_cast<AirborneDefenseState>(state);
 	mActivationTimer = std::max(0.0f, j.value("activationTimer", 0.0f));
 	NormalizeLoadedDefenseState();
+	ApplyAllocatedRenderOrder();
 }
 
 void UmbrellaLeaf::NormalizeLoadedDefenseState()

@@ -24,6 +24,8 @@ public:
 protected:
 	/** 配置经典生命值和半尺寸阴影。 */
 	void SetupPlant() override;
+	/** 展开时盖住保护范围内的僵尸，收伞后恢复同格植物顺序。 */
+	void ApplyAllocatedRenderOrder() override;
 
 private:
 	/** 以当前 Animator 轨道恢复防御终态，不播放音效或重新触发威胁。 */

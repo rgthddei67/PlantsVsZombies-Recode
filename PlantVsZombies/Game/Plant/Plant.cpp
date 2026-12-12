@@ -416,6 +416,8 @@ void Plant::RestoreSquishState(float remainingSeconds, const Vector& visualPosit
 
 void Plant::ApplySquishedPresentation()
 {
+	// 压扁后不再执行 PlantUpdate，不能把动作中的临时前景层留给残影。
+	ApplyAllocatedRenderOrder();
 	// 压扁残影不再表达“仍在睡觉”；立即移除独立 Z，读档恢复也走同一终态。
 	SyncSleepIndicator();
 	PauseAnimation();
@@ -687,10 +689,11 @@ void Plant::Draw(Graphics* g)
 	if (mBungeeState == PlantBungeeState::RISING) return;
 	if (!mIsPreview && !mIsSquished && mBoard) {
 		Plant* pumpkin = mBoard->GetPumpkinAt(mRow, mColumn);
-		Plant* normal = mBoard->GetNormalPlantAt(mRow, mColumn);
-		// 原版在普通植物绘制中插入 Pumpkin_back；空壳则由南瓜自己先画背片。
-		if (pumpkin && ((normal && normal == this) || (!normal && pumpkin == this))) {
-			pumpkin->DrawStackBackground(g);
+		if (pumpkin) {
+			// 背片由先绘制的一方提交，避免展开的伞叶把南瓜背片一起带到僵尸前方。
+			Plant* normal = mBoard->GetNormalPlantAt(mRow, mColumn);
+			Plant* first = normal && normal->IsDrawnBefore(*pumpkin) ? normal : pumpkin;
+			if (first == this) pumpkin->DrawStackBackground(g);
 		}
 	}
 

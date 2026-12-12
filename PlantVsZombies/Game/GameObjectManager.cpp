@@ -477,9 +477,13 @@ void GameObjectManager::SwapRenderOrders(GameObject* first, GameObject* second)
 {
 	if (!first || !second || first == second) return;
 	std::swap(first->mRenderOrderAllocation, second->mRenderOrderAllocation);
-	std::swap(first->mRenderOrder, second->mRenderOrder);
-	std::swap(first->mRenderSubOrder, second->mRenderSubOrder);
-	mSortDirty = true;
+	first->ApplyAllocatedRenderOrder();
+	second->ApplyAllocatedRenderOrder();
+}
+
+int GameObjectManager::GetBattlefieldRowEnd(int row)
+{
+	return GetBattlefieldRowBandBase(LAYER_GAME_ZOMBIE, row) + SUBORDER_PER_KEY - 1;
 }
 
 void GameObjectManager::RefreshRenderOrderForSortingKey(
@@ -506,7 +510,7 @@ void GameObjectManager::AssignNewRenderOrder(GameObject* gameObject, RenderLayer
 		renderOrder = GetBattlefieldRowBandBase(layer, key) + localIndex;
 	}
 	gameObject->mRenderOrderAllocation = { renderOrder, layer, key, true };
-	gameObject->SetRenderOrder(renderOrder);
+	gameObject->ApplyAllocatedRenderOrder();
 }
 
 void GameObjectManager::RecycleRenderOrder(int renderOrder, RenderLayer layer, int key) {
