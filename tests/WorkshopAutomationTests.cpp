@@ -24,6 +24,7 @@ void TestReturnedStock() {
     Check(w.Load(seed, error) && w.Build(1, M::Store, 0) && w.Build(2, M::Feeder, 0) && w.SetRoute(2, 1));
     auto previous = w.Save();
     previous["schemaVersion"] = 17;
+    previous["state"]["supportCooldowns"] = {0,0,0,0,0};
     previous["state"]["cells"][2]["stock"] = 1;
     Check(w.Load(previous, error));
     const int offer = w.Tasks().Offers()[0].goal == CommissionGoal::Deliver ? 0 : 1;
@@ -81,10 +82,57 @@ void TestReturnedStock() {
     Check(w.ReturnAmmo(0, Ammo::Melon, 1, true) == CannonVolleySize && w.StartAssault() && w.Tick(CannonChargeSeconds + 1));
     Check(w.BeginCannonVolley(2, true) && w.Cells()[2].returnedStock[static_cast<int>(Ammo::Melon)] == 0 && w.Load(w.Save(), error));
 }
+
+/** 同路两台可错峰使用。换路、关停与读档不能清掉本机余时，图纸也不应复制余时。 */
+void TestSupportCooldowns() {
+    auto world = std::make_unique<World>();
+    auto& w = *world;
+    std::string error;
+    auto seed = w.Save();
+    seed["state"]["completedWaves"] = 25;
+    seed["state"]["energy"] = 50000;
+    Check(w.Load(seed,error) && w.Build(3,M::Battery,0) && w.ConnectPower(MainPowerSource,3) && w.BuyElectricity(1.5));
+    seed = w.Save();
+    for (const auto type : {M::Overdrive,M::FieldRepair,M::CryoStation,M::Replanter,M::Barrier}) {
+        Check(w.Load(seed,error) && w.Build(1,type,0) && w.Build(2,type,0) && w.StartAssault());
+        Check(!w.CommitSupport(-1) && !w.CommitSupport(3) && w.CommitSupport(1));
+        const auto stored = w.StoredElectricity();
+        Check(!w.CommitSupport(1) && w.StoredElectricity() == stored && w.Cells()[2].SupportRemaining() == 0);
+        Check(w.Configure(1) && w.SetRoute(1,2) && w.SetFieldTarget(1,1,false));
+        w.Tick(1);
+        const float first = w.Cells()[1].SupportRemaining();
+        Check(first > 0 && first < Support(type).cooldown && w.CommitSupport(2));
+        Check(w.Cells()[1].SupportRemaining() == first && w.Cells()[2].SupportRemaining() == Support(type).cooldown);
+        const auto active = w.Save();
+        Check(w.Load(active,error) && w.Save() == active);
+        Check(w.Paste(w.CaptureLayout(1,1),4) && w.Cells()[4].SupportRemaining() == 0);
+        w.Tick(first + .1f);
+        Check(w.Cells()[1].SupportRemaining() == 0 && w.Cells()[2].SupportRemaining() > 0);
+        Check(w.Remove(2) && w.Build(2,type,0) && w.Cells()[2].SupportRemaining() == 0);
+    }
+
+    // 旧档里没有启动者身份，基地和波前检查点应分别继承当时的同类余时。
+    Check(w.Load(seed,error) && w.Build(1,M::FieldRepair,0) && w.Build(2,M::FieldRepair,0)
+        && w.Build(4,M::Replanter,0) && w.StartAssault());
+    auto legacy = w.Save();
+    legacy["schemaVersion"] = 18;
+    legacy["state"]["supportCooldowns"] = {0,4,0,2,0};
+    legacy["checkpoint"]["supportCooldowns"] = {0,7,0,0,0};
+    Check(w.Load(legacy,error) && !w.Save()["state"].contains("supportCooldowns"));
+    Check(w.Cells()[1].SupportRemaining() == 4 && w.Cells()[2].SupportRemaining() == 4 && w.Cells()[4].SupportRemaining() == 2);
+    w.Tick(4.1f);
+    Check(w.CommitSupport(1) && w.Cells()[2].SupportRemaining() == 0);
+    w.RecordBreach(); w.RecordBreach(); w.RecordBreach();
+    Check(w.Retry() && !w.Tick(1) && w.Cells()[1].SupportRemaining() == 7 && w.Cells()[2].SupportRemaining() == 7);
+    const auto restored = w.Save();
+    legacy["checkpoint"]["supportCooldowns"][0] = Support(M::Overdrive).cooldown+1;
+    Check(!w.Load(legacy,error) && w.Save() == restored);
+}
 }
 
 void TestWorkshopAutomation() {
     TestReturnedStock();
+    TestSupportCooldowns();
     auto ptr = std::make_unique<World>(); auto& w = *ptr;
     auto seed = w.Save(); std::string error;
     seed["state"]["completedWaves"] = 25;
@@ -139,18 +187,18 @@ void TestWorkshopAutomation() {
     Check(w.Cells()[62].TotalStock() == 0 && w.Cells()[62].returnedStock == std::array<int, AmmoCount>{});
     Check(w.Build(64,M::Proximity,0) && w.Build(65,M::Overdrive,0) && w.Connect(64,65,0));
     Check(!w.Connect(65,64,0) && !w.Connect(2,64,0));
-    Check(!w.CommitSupport(M::Overdrive,0) && w.StartAssault());
+    Check(w.SetRoute(65,1) && !w.CommitSupport(65) && w.StartAssault());
     w.SampleProbe(64,true); w.Tick(.26f);
-    Check(w.PoweredSignal(65) && w.CommitSupport(M::Overdrive,1));
+    Check(w.PoweredSignal(65) && w.CommitSupport(65));
     const auto stored = w.StoredElectricity();
-    Check(!w.CommitSupport(M::Overdrive,2) && w.StoredElectricity() == stored);
+    Check(w.SetRoute(65,2) && !w.CommitSupport(65) && w.StoredElectricity() == stored);
     Check(w.OverdriveRemaining(1) == Support(M::Overdrive).duration && w.OverdriveRemaining(2) == 0);
     const auto active = w.Save();
     Check(w.Load(active,error) && w.Save() == active);
     auto invalid = active; invalid["state"]["cells"][64]["field"]["column"] = FrontColumns;
     Check(!w.Load(invalid,error) && w.Save() == active);
     auto legacy = seed; legacy["schemaVersion"] = 16;
-    for (const auto* key : {"overdrive","quiet","barrier","supportCooldowns"}) legacy["state"].erase(key);
+    for (const auto* key : {"overdrive","quiet","barrier"}) legacy["state"].erase(key);
     Check(w.Load(legacy,error) && w.Save() == seed);
     // 跨基地的图纸不授予机器或植物蓝图，也不继承免费次数、生产进度或外部布线。
     auto oldBase = seed;
@@ -183,7 +231,7 @@ void TestWorkshopAutomation() {
     invalidRequest["state"]["cells"][3]["field"]["disarmed"] = true;
     Check(!w.Load(invalidRequest,error));
     auto wrongTime = w.Save();
-    wrongTime["state"]["supportCooldowns"][0] = Support(M::Overdrive).cooldown+1;
+    wrongTime["state"]["cells"][3]["clock"] = Support(M::Replanter).cooldown+1;
     Check(!w.Load(wrongTime,error));
     // 图纸可独立丢弃无效槽位，但不改变其他槽位编号，也不读取额外的运行状态。
     auto badPlan = replant.Save();

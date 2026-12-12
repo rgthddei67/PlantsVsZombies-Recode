@@ -224,7 +224,7 @@ void WorkshopScene::DrawCatalog(Graphics* g) {
         Label(support ? (cold ? "越线感应器和冷冻发生器选同一路。先点「接 A」，再依次点感应器和发生器。"
             : "重型敌情器和火力超频站选同一路。点「接 A」，再依次点敌情器和超频站。")
             : "把装填口的方案 2 设为缺弹路线。先点「接 B」，再依次点火力检测器和装填口。",333,445,15);
-        Label(support ? "支援成功才耗储电。双击设备可以手动启动，同类设备共用冷却。"
+        Label(support ? "支援成功才耗储电。双击可手动启动，支援设备每台独立冷却，改装按株冷却。"
             : "双击检测器设置目标和门槛。灯亮为高，能切换方案或自动启动支援。",333,472,14,kCatalogGreen);
     }
     Label(detail.empty() ? Text("catalog.build_hint") : detail, 75, 532, 15,

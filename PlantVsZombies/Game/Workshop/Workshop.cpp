@@ -97,6 +97,21 @@ bool ReadBool(const nlohmann::json& j, const char* key) {
     Require(j.at(key).is_boolean(), "布尔类型错误");
     return j.at(key).get<bool>();
 }
+
+/** v17/v18 只记录同类余时，无法识别上次启动的设备。每台现有设备继承一次，之后各自计时。 */
+void MigrateSupportCooldowns(nlohmann::json& state) {
+    constexpr std::array types{Machine::Overdrive, Machine::FieldRepair, Machine::CryoStation, Machine::Replanter, Machine::Barrier};
+    const auto& times = state.at("supportCooldowns");
+    Require(times.is_array() && times.size() == types.size(), "支援冷却数量错误");
+    for (size_t i = 0; i < types.size(); ++i)
+        Require(times[i].is_number() && times[i] >= 0 && times[i] <= Support(types[i]).cooldown, "支援冷却越界");
+    for (auto& cell : state.at("cells")) {
+        const auto type = FindMachine(cell.at("type").get<std::string>());
+        const auto it = std::ranges::find(types, type);
+        if (it != types.end()) cell.at("clock") = times[it - types.begin()];
+    }
+    state.erase("supportCooldowns");
+}
 }
 
 const std::string& PlantDefinition::Role() const { return Text(std::string("plant.") + key + ".role"); }
@@ -195,7 +210,7 @@ void World::Reset() {
     mSpawnRandom = 0xA341316Cu; mAssaultTypes.clear(); mRetryRoster.reset();
     mRewardedZombieIDs.clear();
     mCells = {}; mLanes = {}; mEnemyCounts = {};
-    mPlantCooldowns.clear(); mSupportCooldowns = {}; mOverdrive = {}; mBarrier = {}; mQuiet = {};
+    mPlantCooldowns.clear(); mOverdrive = {}; mBarrier = {}; mQuiet = {};
     mReactors.clear(); mReactorShocks.clear(); mReactorKits = StartingReactorKits; mReactorRandom = 1;
     mPhase = Phase::Planning; mColumns = 10; mRows = 10; mHealth = BaseMaxHealth; mCompletedWaves = 0;
     mEnergy = kInitialEnergy; mTransportClock = 0; mSpawnClock = 0;
@@ -712,7 +727,7 @@ bool World::Tick(float seconds) {
         mCommissions.Tick(dt);
         for (int row = 0; row < Rows; ++row) mQuiet[row] = mEnemyCounts[row] ? std::min(30.f,mQuiet[row]+dt) : 0.f;
         auto elapse = [dt](auto& timers) { for (float& time : timers) time = std::max(0.f,time-dt); };
-        elapse(mSupportCooldowns); elapse(mOverdrive); elapse(mBarrier);
+        elapse(mOverdrive); elapse(mBarrier);
         const int producedBefore = mProduced + mProcessed, recycledBefore = mRecycled;
         const auto network = Distribution(dt);
         if (!mReactors.empty() || !mReactorShocks.empty()) TickReactors(dt, network);
@@ -735,6 +750,11 @@ bool World::Tick(float seconds) {
         mEnergy += SolarProduction() * dt;
         for (int i = 0; i < CellCount; ++i) {
             auto& c = mCells[i];
+            // 关停或断开 A 口只停止请求，不冻结已经启动的冷却。
+            if (IsSupport(c.type)) {
+                c.clock = std::max(0.f, c.clock - dt);
+                continue;
+            }
             // 炮台 A 口只许可开火；待机时仍充能，已开始的一轮也不会被信号变化截断。
             if (c.type == Machine::Cannon) {
                 c.clock = std::min(CannonChargeSeconds, c.clock + dt);
@@ -891,7 +911,7 @@ std::string World::Status(int i) const {
     if (IsSupport(c.type) || c.type == Machine::Controller) {
         if (c.type == Machine::Replanter && (c.field.disarmed || c.field.species < 0)) return "请去前线记住植物";
         if (c.type == Machine::Controller && !c.field.bound) return "请去前线指定植物";
-        if (SupportRemaining(c.type) > 0) return std::format("同类冷却 {:.1f} 秒",SupportRemaining(c.type));
+        if (c.SupportRemaining() > 0) return std::format("本机冷却还剩 {:.1f} 秒",c.SupportRemaining());
         if (mStoredKwh < (IsSupport(c.type) ? Support(c.type).kwh : ControlKwh)) return "储电不足";
         if (!c.manual || (c.inputs[0] < 0 && !c.field.pending)) return "待机 · 可手动启动";
         if (c.field.pending) return "等待继续补种";
@@ -984,7 +1004,7 @@ nlohmann::json World::SaveState() const {
         {"storedKwh", mStoredKwh}, {"usedKwh", mUsedKwh}, {"generatedKwh", mGeneratedKwh},
         {"spilledKwh", mSpilledKwh}, {"tailRemaining", mTailRemaining},
         {"gridLevel", mGridLevel}, {"legacyAssault", mLegacyAssault}, {"commissions", mCommissions.Save()}, {"waveChallenge", static_cast<int>(mWaveChallenge)},
-        {"supportCooldowns", mSupportCooldowns}, {"overdrive", mOverdrive}, {"barrier", mBarrier}, {"quiet", mQuiet},
+        {"overdrive", mOverdrive}, {"barrier", mBarrier}, {"quiet", mQuiet},
         {"cells", cells}, {"lanes", lanes}, {"plantCooldowns", mPlantCooldowns}};
     if (mRetryRoster) state["retryRoster"] = {{"challenge", static_cast<int>(mRetryRoster->challenge)},
         {"optionalSiege", mRetryRoster->optionalSiege}, {"spawnRandom", mRetryRoster->randomAfter}, {"assaultTypes", mRetryRoster->types}};
@@ -995,16 +1015,14 @@ nlohmann::json World::Save() const { return {{"schemaVersion", SaveVersion}, {"s
 /** 所有实体与信号索引在临时 World 中验证，避免坏档引入越界或部分覆盖。 */
 void World::ReadState(const nlohmann::json& s) {
     mPhase = static_cast<Phase>(ReadInt(s, "phase", 0, 2));
-    auto times = [&](const char* key, auto& out, float limit = 0.f) {
+    auto times = [&](const char* key, auto& out, float limit) {
         const auto& a = s.at(key);
         Require(a.is_array() && a.size() == out.size(), "战场计时数量错误");
         for (size_t i = 0; i < out.size(); ++i) {
-            const auto cap = limit > 0 ? limit : Support(static_cast<Machine>(static_cast<int>(Machine::Overdrive)+i)).cooldown;
-            Require(a[i].is_number() && a[i] >= 0 && a[i] <= cap, "战场计时越界");
+            Require(a[i].is_number() && a[i] >= 0 && a[i] <= limit, "战场计时越界");
             out[i] = a[i].get<float>();
         }
     };
-    times("supportCooldowns", mSupportCooldowns);
     times("overdrive", mOverdrive,Support(Machine::Overdrive).duration);
     times("barrier", mBarrier,Support(Machine::Barrier).duration);
     times("quiet", mQuiet,30.f);
@@ -1124,7 +1142,8 @@ void World::ReadState(const nlohmann::json& s) {
         }
         c.route = ReadInt(j, "route", 0, Rows - 1); c.filter = ReadInt(j, "filter", -1, ItemCount - 1); c.iceNext = ReadBool(j, "iceNext");
         Require(c.type != Machine::Feeder || c.filter != static_cast<int>(Ammo::Scrap), "装填口不接收残骸");
-        c.setting = ReadInt(j, "setting", 1, IsTimedLogic(c.type) ? 120 : 1000000); c.clock = ReadFloat(j, "clock", 0, 120);
+        c.setting = ReadInt(j, "setting", 1, IsTimedLogic(c.type) ? 120 : 1000000);
+        c.clock = ReadFloat(j, "clock", 0, IsSupport(c.type) ? Support(c.type).cooldown : 120.f);
         c.upperSetting = ReadInt(j, "upperSetting", 1, 1000000);
         c.field = {};
         if (IsFieldDevice(c.type)) {
@@ -1314,9 +1333,11 @@ bool World::Load(const nlohmann::json& document, std::string& error) {
         }
         if (version <= 16) {
             for (const char* key : {"state", "checkpoint"}) if (auto& state = upgraded[key]; state.is_object()) {
-                state["supportCooldowns"] = std::array<float, 5>{};
                 state["quiet"] = state["overdrive"] = state["barrier"] = std::array<float, Rows>{};
             }
+        } else if (version <= 18) {
+            for (const char* key : {"state", "checkpoint"}) if (auto& state = upgraded[key]; state.is_object())
+                MigrateSupportCooldowns(state);
         }
         World candidate; candidate.ReadState(upgraded.at("state"));
         candidate.mCheckpoint = upgraded.at("checkpoint");

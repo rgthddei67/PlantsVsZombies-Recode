@@ -4,7 +4,7 @@
 namespace Workshop {
 namespace {
 constexpr std::array<SupportSpec, 5> kSupport{{
-    {.35, 20, 6}, // 超频：储电 kWh、全基地冷却秒、持续秒
+    {.35, 20, 6}, // 超频：储电 kWh、单台冷却秒、持续秒
     {.30, 15, 0}, // 维修：另消耗该路一包，瞬时生效
     {.60, 32, 3}, // 冷冻：整路，尊重目标自身免疫
     {.20, 8, 0},  // 补种：每次只提交一个正常种植步骤
@@ -65,14 +65,17 @@ bool World::Discharge(double kwh) {
     mUsedKwh += kwh;
     return true;
 }
-float World::SupportRemaining(Machine type) const { return IsSupport(type) ? mSupportCooldowns[SupportIndex(type)] : 0; }
 float World::OverdriveRemaining(int row) const { return row >= 0 && row < Rows ? mOverdrive[row] : 0; }
 float World::BarrierRemaining(int row) const { return row >= 0 && row < Rows ? mBarrier[row] : 0; }
-bool World::CommitSupport(Machine type, int row) {
-    if (!IsSupport(type) || row < 0 || row >= Rows || SupportRemaining(type) > 0 || !Discharge(Support(type).kwh)) return false;
-    mSupportCooldowns[SupportIndex(type)] = Support(type).cooldown;
-    if (type == Machine::Overdrive) mOverdrive[row] = Support(type).duration;
-    if (type == Machine::Barrier) mBarrier[row] = Support(type).duration;
+bool World::CommitSupport(int index) {
+    if (!Valid(index)) return false;
+    auto& c = mCells[index];
+    if (!IsSupport(c.type) || c.SupportRemaining() > 0) return false;
+    const auto& spec = Support(c.type);
+    if (!Discharge(spec.kwh)) return false;
+    c.clock = spec.cooldown;
+    if (c.type == Machine::Overdrive) mOverdrive[c.route] = spec.duration;
+    if (c.type == Machine::Barrier) mBarrier[c.route] = spec.duration;
     return true;
 }
 /** 支援设备只认真实 A 高电平，未接线时等待手动指令，避免新建即耗电。 */

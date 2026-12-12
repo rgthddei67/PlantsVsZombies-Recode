@@ -980,7 +980,10 @@ void WorkshopScene::Update() {
         else if (inputDialog == mGuide) CloseGuide();
         else if (inputDialog == mCleanupDialog) mCleanupDialog->Close();
         else if (inputDialog == mPipeMap) mPipeMap->Close();
-        else if (inputDialog == mDesk) CloseDesk();
+        else if (inputDialog == mDesk) {
+            if (mDeskPage == Desk::Unfinished) OpenDesk(Desk::Work);
+            else CloseDesk();
+        }
         else if (inputDialog == mMachineConfig) CloseMachineConfig();
         else if (inputDialog == mCatalog) CloseCatalog();
         else if (inputDialog == mPlantCatalog) ClosePlantCatalog();
@@ -1183,7 +1186,7 @@ void WorkshopScene::UpdateTooltip() {
                 }
                 if (Workshop::IsSupport(type)) {
                     const auto& spec = Workshop::Support(type);
-                    lines.push_back(std::format("每次 {:.2f} kWh · 同类冷却 {:.0f} 秒",spec.kwh,spec.cooldown));
+                    lines.push_back(std::format("每次 {:.2f} kWh · 单台冷却 {:.0f} 秒",spec.kwh,spec.cooldown));
                 }
             }
             if (type == Workshop::Machine::EnemySensor) lines.push_back(std::format("监视路线敌人达到 {} 只时输出开（高）", cell.setting));
@@ -1641,6 +1644,14 @@ nlohmann::json WorkshopScene::Inspect() const {
         const auto quote = World().BatchQuote(mAreaFirst,mAreaLast,mUpgradeChoice);
         j["quote"] = {{"cost",quote.cost},{"count",quote.count},{"skipped",quote.skipped},{"error",quote.error}};
     }
+    if (mDesk && mDesk->IsActive() && mDeskPage == Desk::Unfinished) {
+        j["unfinished"] = {{"count",mUnfinishedMachines.size()},{"page",mUpgradePage},{"visible",nlohmann::json::array()}};
+        for (int row = 0; row < kUpgradeRows; ++row)
+            if (mDeskControls.at("desk_locate_"+std::to_string(row))->IsEnabled())
+                j["unfinished"]["visible"].push_back(mUnfinishedMachines.at(mUpgradePage*kUpgradeRows+row));
+    }
+    if (!mFrontView && mSelected >= 0)
+        j["selectedVisible"] = IsCellVisible(mSelected / Workshop::MaxColumns, mSelected % Workshop::MaxColumns);
     j["frontTool"] = static_cast<int>(mFrontTool); j["frontBuildType"] = static_cast<int>(mFrontBuildType);
     j["plantCatalogOpen"] = mPlantCatalog && mPlantCatalog->IsActive();
     j["guideOpen"] = mGuide && mGuide->IsActive(); j["guideSeenWave"] = mGuideSeenWave;

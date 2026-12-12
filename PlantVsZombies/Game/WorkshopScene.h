@@ -144,7 +144,7 @@ private:
     void DrawGameObjects(Graphics* g) override;
     bool RebuildFrontline(const nlohmann::json& document);
     void CreateControls();
-    enum class Desk { Work, Library, StoreLayout, Retrofit, ReturnAmmo, Remove };
+    enum class Desk { Work, Library, StoreLayout, Retrofit, ReturnAmmo, Remove, Unfinished };
     Desk mDeskPage = Desk::Work;
     std::shared_ptr<GameMessageBox> mDesk;
     std::shared_ptr<Button> mWorkshopDeskButton, mRetrofitButton;
@@ -158,6 +158,9 @@ private:
     struct LayoutPreview { Workshop::Layout plan; Workshop::Quote quote; };
     std::array<LayoutPreview, Workshop::LayoutSlots> mLayoutPreviews;
     Workshop::Batch mUpgradeChoice = Workshop::Batch::Maximize;
+    static constexpr int kUpgradeRows = 6; // 未满级明细每页显示的机器数
+    std::vector<int> mUnfinishedMachines; // 施工单暂停生产，明细页只保留选区内的工厂格索引
+    int mUpgradePage = 0;
     std::string mDeskNotice;
     void OpenDesk(Desk page, bool whole = false);
     void DrawDesk(Graphics* g);
@@ -165,6 +168,9 @@ private:
     void CompleteArea(int start, int end);
     void DrawArea(Graphics* g);
     void DeskAction(const std::string& action);
+    void SetUpgradePage(int page);
+    void FocusUpgradeMachine(int row);
+    void DrawUpgradeList(Graphics* g);
     void SelectLayoutSlot(int slot);
     void SetConstructionTool(Tool tool);
     bool ConstructionClick(int index);

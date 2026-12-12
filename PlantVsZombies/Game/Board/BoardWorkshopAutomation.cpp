@@ -139,7 +139,7 @@ std::string Board::ActivateWorkshopDevice(int i) {
         return {};
     }
     if (!IsSupport(type)) return "请先选中支援设备";
-    if (mWorkshop->SupportRemaining(type) > 0) return "全基地同类设备正在冷却";
+    if (c.SupportRemaining() > 0) return "这台设备正在冷却";
     if (!mWorkshop->CanDischarge(Support(type).kwh)) return "电池储量不够";
     if (type == M::Replanter) {
         if (c.field.disarmed || c.field.species < 0) return "先重新记住一株植物";
@@ -182,7 +182,7 @@ std::string Board::ActivateWorkshopDevice(int i) {
             target->RestoreHealth(FieldRepairHealth);
         } else if (type == M::Overdrive && !mWorkshop->EnemyCounts()[row]) return "本路还没有敌人";
     }
-    mWorkshop->CommitSupport(type,row);
+    mWorkshop->CommitSupport(i);
     return {};
 }
 
@@ -195,10 +195,12 @@ void Board::UpdateWorkshopAutomation(float dt, bool signalUpdated) {
     }
     // 只在电路提交时响应，避免跨波遗留的高电平在第一次现场采样前误扣储电。
     if (!signalUpdated) return;
-    // 同拍竞争按工厂行列顺序，失败请求不占用共享冷却。
+    // 同拍按工厂行列顺序消耗储电和物料。整路效果不叠加，自动站等效果结束再接力，手动仍可提前刷新。
     for (int i = 0; i < CellCount; ++i) {
         const auto& c = mWorkshop->Cells()[i];
-        if ((!IsSupport(c.type) && c.type != M::Controller) || mWorkshop->SupportRemaining(c.type) > 0) continue;
+        if ((!IsSupport(c.type) && c.type != M::Controller) || c.SupportRemaining() > 0) continue;
+        if ((c.type == M::Overdrive && mWorkshop->OverdriveRemaining(c.route) > 0)
+            || (c.type == M::Barrier && mWorkshop->BarrierRemaining(c.route) > 0)) continue;
         if (mWorkshop->PoweredSignal(i) || (c.manual && c.field.pending)) ActivateWorkshopDevice(i);
     }
 }

@@ -145,12 +145,21 @@ def construction():
     t.click("desk_upgrade")
     t.check("cells.1.level", 2)
     t.check("quote.cost", 300)
+    t.click("desk_unfinished")
+    t.check("unfinished.visible", [0, 1, 20])
+    t.check("effectivePaused", True)
+    t.esc()
+    t.check("quote.cost", 300)
     t.click("desk_max")
     t.click("desk_upgrade")
     t.check("energy", 74159)
     t.check("cells.0.level", 3)
     t.check("quote.count", 0)
     t.shot("done")
+    t.click("desk_unfinished")
+    t.check("unfinished.visible", [])
+    t.shot("maxed")
+    t.click("desk_back")
     t.click("desk_region")
     t.cell(0, 0)
     t.cell(0, 1)
@@ -215,6 +224,10 @@ def construction():
     t.op("workshop_layout_history", action="load")
     t.check("layoutSlots.2.parts.0.level", 3)
     t.click("construction")
+    t.click("desk_unfinished")
+    t.check("unfinished.visible", [0, 20])
+    t.shot("wave_locked")
+    t.click("desk_back")
     t.click("desk_library")
     t.shot("locked_library")
     t.click("desk_slot_2")
@@ -247,6 +260,50 @@ def construction():
     t.check("energy", 100)
     t.check("cells.0.level", 1)
     t.click("desk_close")
+    # 同一选区混入满级机器和运输带。检查翻页、范围、报价偏好和远处机器定位，查看全程不施工。
+    t.load("planning")
+    t.act("view_factory")
+    for index, key in enumerate(("store", "grower", "cooler", "spore_grower", "melon_grower", "belt", "grower"), 1):
+        t.build(key, index)
+    t.build("repair_assembler", 189)
+    for index in (1, 2, 2):
+        t.act("upgrade_machine", index)
+    t.save("mixed")
+    t.load("mixed", [("/state/energy", 55)])
+    t.act("view_factory")
+    t.save("before_list")
+    t.click("construction")
+    t.click("desk_region")
+    t.cell(0, 1)
+    t.cell(0, 3)
+    t.click("desk_single")
+    t.check("quote.cost", 180)
+    t.click("desk_unfinished")
+    t.check("unfinished.visible", [1, 3])
+    t.shot("area_list")
+    t.click("desk_back")
+    t.check("quote.cost", 180)
+    t.check("areaFirst", 1)
+    t.check("areaLast", 3)
+    t.click("desk_all")
+    t.click("desk_unfinished")
+    t.check("unfinished.count", 8)
+    t.check("unfinished.visible", [0, 1, 3, 4, 5, 7])
+    t.shot("unfinished")
+    t.click("desk_next")
+    t.check("unfinished.visible", [20, 189])
+    t.click("desk_prev")
+    t.check("unfinished.page", 0)
+    t.click("desk_next")
+    t.check("unfinished.page", 1)
+    t.shot("last_page")
+    t.click("desk_locate_1")
+    t.check("deskOpen", False)
+    t.check("selected", 189)
+    t.check("selectedVisible", True)
+    t.shot("located")
+    t.save("after_list")
+    t.act("fit")
     t.load("planning", [("/state/lanes/2/extraAmmo/1", 19)])
     t.act("view_factory")
     t.build("store", 4)
@@ -434,19 +491,58 @@ def field_devices():
         t.check(f"cells.{i}.signal", True)
     t.bounds("overdrive.0", 3, 6)
     t.bounds("nativePlantsByCell.0_2.attackMultiplier", 1.59, 1.61)
-    t.bounds("supportCooldowns.0", 17, 20)
+    t.bounds("cells.1.clock", 17, 20)
+    t.check("cells.2.clock", 0)
+    t.bounds("cells.21.clock", 12, 15)
     t.check("lanes.0.extraAmmo.3", 1)
     t.bounds("storedKwh", .34, .36)
     t.dump("after_automatic")
-    t.manual(2, "shared")
+    t.act("view_factory")
+    t.shot("clocks")
+    t.manual(1, "cooling")
     t.bounds("storedKwh", .34, .36)
     t.manual(22, "low_power")
-    t.check("supportCooldowns.2", 0)
+    t.check("cells.22.clock", 0)
     t.save("running")
     t.load("running")
-    t.bounds("supportCooldowns.0", 17, 20)
+    t.bounds("cells.1.clock", 17, 20)
+    t.check("cells.2.clock", 0)
     t.bounds("storedKwh", .34, .36)
     t.dump("loaded")
+    # 暂停时手动提前刷新同路超频。持续高信号则由第二台在第一台效果到期后接力。
+    t.manual(2, "independent")
+    t.check("cells.2.clock", 20)
+    t.bounds("storedKwh", 0, .001)
+    t.load("running", [("/state/overdrive/0", .4)])
+    t.act("pause")
+    t.op("wait_seconds", value=.85)
+    t.act("pause")
+    t.bounds("cells.1.clock", 15, 19.5)
+    t.bounds("cells.2.clock", 18, 20)
+    t.bounds("overdrive.0", 4, 6)
+    t.bounds("storedKwh", 0, .001)
+    # 两路同时抢修，各扣一包和一次储电。第三台没包可用，不进入冷却。
+    t.load("planning")
+    t.build("switch", 4)
+    for i in range(1, 4):
+        t.plant("pumpkin", i-1, 2)
+        t.build("field_repair", i, i-1)
+        t.act("wire_a", i, 4)
+    t.save("repairs")
+    t.load("repairs", [(f"/battle/plants/{row}/health", 1200) for row in range(3)]
+           + [(f"/state/lanes/{row}/extraAmmo/3", 1) for row in range(2)])
+    t.act("start")
+    t.act("pause")
+    t.check("nativePumpkinsByCell.0_2.hp", 2200, True)
+    t.act("pause")
+    for row in (0, 1):
+        t.check(f"nativePumpkinsByCell.{row}_2.hp", 2200)
+        t.check(f"lanes.{row}.extraAmmo.3", 0)
+        t.bounds(f"cells.{row+1}.clock", 13, 15)
+    t.check("nativePumpkinsByCell.2_2.hp", 1200)
+    t.check("cells.3.clock", 0)
+    t.bounds("storedKwh", .39, .41)
+    t.dump("repaired")
     # 手动支援只结算有目标的一次。只布置一个外壳，与普通僵尸接触验证整路防护。
     t.load("planning")
     t.plant("pumpkin", 0, 3)
@@ -470,7 +566,7 @@ def field_devices():
     t.spawn(0)
     t.check("paused", True)
     t.manual(1, "cryo")
-    t.check("supportCooldowns.2", 32)
+    t.check("cells.1.clock", 32)
     t.bounds("nativeZombies.0.frozenSeconds", 2.98, 3.01)
     t.act("view_front")
     t.shot("frozen")
@@ -506,7 +602,7 @@ def replant():
     t.check("cells.1.signal", True, True)
     t.op("wait_seconds", value=.5)
     t.act("pause")
-    t.check("supportCooldowns.3", 0)
+    t.check("cells.2.clock", 0)
     t.check("cells.2.field.disarmed", True)
     t.dump("shoveled")
     # 锁阵委托通过真实接单路径生效；报警可亮灯，不能付费补种或进入支援冷却。
@@ -520,7 +616,7 @@ def replant():
     t.check("cells.1.signal", True, True)
     t.op("wait_seconds", value=.5)
     t.act("pause")
-    t.check("supportCooldowns.3", 0)
+    t.check("cells.2.clock", 0)
     t.check("cells.2.field.pending", False)
     t.check("storedKwh", 1)
     # 用隔离快照移走目标模拟阵亡。保留同层委托，逐级重建期间反复读档。
@@ -536,7 +632,7 @@ def replant():
     t.check("nativePumpkinsByCell.2_3.hp", 4000)
     t.bounds("storedKwh", .79, .81)
     t.save("step1")
-    t.load("step1", [("/state/supportCooldowns/3", .2), ("/state/plantCooldowns/wintermelon", 1.7)])
+    t.load("step1", [("/state/cells/2/clock", .2), ("/state/plantCooldowns/wintermelon", 1.7)])
     t.check("cells.2.field.pending", True)
     t.act("pause")
     t.op("wait_seconds", value=.6)
@@ -545,7 +641,7 @@ def replant():
     t.act("pause")
     t.bounds("storedKwh", .59, .61)
     t.save("step2")
-    t.load("step2", [("/state/supportCooldowns/3", .1)])
+    t.load("step2", [("/state/cells/2/clock", .1)])
     t.act("pause")
     t.check("nativePlantsByCell.2_3.type", 83, True)
     t.act("pause")
@@ -744,9 +840,10 @@ def verify():
         return data(tag, name)["workshop"]
 
     shots = {
-        "construction": ["all", "speaking", "idle", "done", "drag", "library", "locked_library", "preview", "locked", "short", "remove", "quota", "return"],
+        "construction": ["all", "speaking", "idle", "done", "drag", "library", "locked_library", "preview", "locked", "short", "remove", "quota", "return",
+                         "maxed", "wave_locked", "area_list", "unfinished", "last_page", "located"],
         "handoff": ["first_load", "strike", "before", "next_wave", "after"],
-        "field_devices": ["probes", "support", "early_support", "health", "shared", "low_power", "shield", "frozen"]
+        "field_devices": ["probes", "support", "early_support", "health", "clocks", "cooling", "independent", "low_power", "shield", "frozen"]
                          + [f"guide_{topic}" for topic in range(53, 65)],
         "replant": ["melon", "restored"],
         "retrofit": ["pumpkin", "gatling", "melon", "nut", "magnet", "live", "triple", "triple_saved"],
@@ -758,6 +855,7 @@ def verify():
         assert "script finished OK" in (out(tag) / "run.log").read_text(encoding="utf-8-sig")
 
     schemes = data("construction", "layout-history")["workshopLayouts"]
+    assert data("construction", "before_list") == data("construction", "after_list")
     assert schemes == workshop("construction", "end")["layoutSlots"]
     assert schemes[:2] == [None, None]
     parts = schemes[2]["parts"]
@@ -792,8 +890,12 @@ def verify():
     assert guard("expired")["helmHealth"] == reloaded["helmHealth"] - window[0]["damage"]
     before = workshop("field_devices", "after_automatic")
     after = workshop("field_devices", "loaded")
-    for key in ("supportCooldowns", "overdrive", "barrier", "quiet", "usedKwh", "storedKwh", "lanes"):
+    for key in ("overdrive", "barrier", "quiet", "usedKwh", "storedKwh", "lanes"):
         assert before[key] == after[key], key
+    for i in (1, 2, 21, 22, 23, 25):
+        assert before["cells"][i]["clock"] == after["cells"][i]["clock"]
+    repaired = workshop("field_devices", "repaired")["cells"]
+    assert repaired[1]["clock"] == repaired[2]["clock"] > 0 and repaired[3]["clock"] == 0
     assert before["cells"][1]["inputs"] == [8, -1] and before["cells"][2]["inputs"] == [8, -1]
     assert before["nativePumpkinsByCell"]["0_2"]["hp"] == 2200
     for step in ("step1", "step2"):

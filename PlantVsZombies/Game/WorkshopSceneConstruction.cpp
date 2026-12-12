@@ -14,6 +14,7 @@ using M = Machine;
 const glm::vec4 ink{65,51,36,255}, leaf{47,100,63,255}, rust{159,60,36,255}; // 正文、可施工与警告色
 const glm::vec4 cream{255,248,220,255}, paper{244,232,188,255}, frame{107,75,45,255}; // 便签、纸面与画框色
 const glm::vec4 gold{255,224,133,255}, sage{218,226,183,255}; // 按钮文字与当前方案底色
+const glm::vec4 otherPage{121,203,187,255}; // 未满级分布图中其他页的机器，与本页金色区分
 void Note(const std::string& text, float x, float y, int size = 16, glm::vec4 color = ink) {
     GameAPP::GetInstance().DrawText(text, Vector(x,y), color, ResourceKeys::Fonts::FONT_FZCQ, size);
 }
@@ -31,7 +32,7 @@ void Rule(Graphics* g, float y) {
 void WorkshopScene::CloseDesk() {
     if (mDesk) mDesk->Close();
     mDesk.reset(); mDeskControls.clear(); mDeskDave.reset(); mLayoutPreviews = {};
-    mDeskNotice.clear(); mOverwriteSlot = -1;
+    mDeskNotice.clear(); mOverwriteSlot = -1; mUnfinishedMachines.clear();
 }
 
 void WorkshopScene::CompleteArea(int first, int last) {
@@ -109,6 +110,7 @@ void WorkshopScene::SelectLayoutSlot(int slot) {
 void WorkshopScene::DeskAction(const std::string& action) {
     if (action == "desk_close") { CloseDesk(); return; }
     if (action == "desk_back") { OpenDesk(Desk::Work); return; }
+    if (action == "desk_unfinished") { OpenDesk(Desk::Unfinished); return; }
     if (action == "desk_all") { OpenDesk(Desk::Work,true); return; }
     if (action == "desk_region") { SetConstructionTool(Tool::Region); return; }
     if (action == "desk_box") { SetConstructionTool(Tool::PickBox); return; }
@@ -167,7 +169,8 @@ void WorkshopScene::OpenDesk(Desk page, bool whole) {
         if (!callback) callback = [this,key] { DeskAction(key); };
         builder.Button(label,Vector(x,y),Vector(w,h),font,std::move(callback),ResourceKeys::Textures::IMAGE_BUTTONSMALL,false);
     };
-    add("desk_close","返回",925,47,94,35);
+    if (page == Desk::Unfinished) add("desk_back","返回清单",882,47,137,35);
+    else add("desk_close","返回",925,47,94,35);
     if (page == Desk::Work) {
         add("desk_region","重新框选",87,350,120);
         add("desk_all","选择全厂",217,350,120);
@@ -176,11 +179,22 @@ void WorkshopScene::OpenDesk(Desk page, bool whole) {
         add("desk_on","批量开启",87,444,120);
         add("desk_off","批量关闭",217,444,120);
         add("desk_remove","拆除选区…",87,494,250,36);
+        add("desk_unfinished","查看未满级",838,111,157,38);
         add("desk_single","只升一级",408,170,171,40);
         add("desk_max","升至最高",596,170,171,40);
         add("desk_upgrade","确认升级",789,336,189,49,20);
         add("desk_store","存入方案库",408,445,195,40);
         add("desk_library","打开方案库",619,445,195,40);
+    } else if (page == Desk::Unfinished) {
+        // 报价只包含当前能升的机器。明细按最终等级筛选，未解锁和缺阳光的也保留。
+        for (int i : World().SelectedMachines(mAreaFirst,mAreaLast)) {
+            const auto& c = World().Cells()[i];
+            if (CanUpgradeMachine(c.type) && c.level < MaxUpgradeLevel) mUnfinishedMachines.push_back(i);
+        }
+        for (int row=0; row<kUpgradeRows; ++row)
+            add("desk_locate_"+std::to_string(row),"定位",894,151+row*49,100,36,16,[this,row] { FocusUpgradeMachine(row); });
+        add("desk_prev","上一页",727,451,125,38,16,[this] { SetUpgradePage(mUpgradePage-1); });
+        add("desk_next","下一页",866,451,125,38,16,[this] { SetUpgradePage(mUpgradePage+1); });
     } else if (page == Desk::Library || page == Desk::StoreLayout) {
         const auto& saved = GameAPP::GetInstance().mWorkshopLayouts;
         for (int slot = 0; slot < LayoutSlots; ++slot) {
@@ -218,7 +232,75 @@ void WorkshopScene::OpenDesk(Desk page, bool whole) {
         button->SetHoverTextColor(cream);
         mDeskControls.emplace(keys[i],button);
     }
+    if (page == Desk::Unfinished) SetUpgradePage(0);
     mDesk->SetCustomDraw([this](Graphics* g) { DrawDesk(g); });
+}
+
+/** 翻页只更新当前页命中区，末页空行不能选中上一页的机器。 */
+void WorkshopScene::SetUpgradePage(int page) {
+    const int count = static_cast<int>(mUnfinishedMachines.size());
+    const int last = std::max(0,count-1)/kUpgradeRows;
+    mUpgradePage = std::clamp(page,0,last);
+    mDeskControls.at("desk_prev")->SetEnabled(mUpgradePage > 0);
+    mDeskControls.at("desk_next")->SetEnabled(mUpgradePage < last);
+    for (int row=0; row<kUpgradeRows; ++row)
+        mDeskControls.at("desk_locate_"+std::to_string(row))->SetEnabled(mUpgradePage*kUpgradeRows+row < count);
+}
+
+/** 从清单回到查看模式，放大到至少原尺寸并居中选中，不执行升级。 */
+void WorkshopScene::FocusUpgradeMachine(int row) {
+    const int slot = mUpgradePage*kUpgradeRows + row;
+    if (slot < 0 || slot >= static_cast<int>(mUnfinishedMachines.size())) return;
+    const int index = mUnfinishedMachines[slot];
+    CloseDesk(); CancelTool();
+    Act("select_machine",index);
+    const int r = index/MaxColumns, col = index%MaxColumns;
+    const auto anchor = CellScreenCenter(r,col);
+    ZoomFactory(std::max(1.f,mMapZoom),anchor,Vector(kGridX+kViewW/2,kGridY+kViewH/2)-anchor);
+    mNotice = std::format("已选中第 {} 行第 {} 列的{}，双击可查看升级。",r+1,col+1,Describe(World().Cells()[index].type).name);
+}
+
+/** 清单按工厂行列排序，左侧缩略图以全厂为参照，亮色标出本页位置。 */
+void WorkshopScene::DrawUpgradeList(Graphics* g) {
+    const int count = static_cast<int>(mUnfinishedMachines.size());
+    const int first = mUpgradePage*kUpgradeRows;
+    if (!count) {
+        Note("查完啦，没有漏升的机器！",550,254,24,leaf);
+        Note("只统计有升级选项的设备。",596,303,17,frame);
+        return;
+    }
+    const auto& world = World();
+    const float step = 156.f / std::max(world.Columns(),world.FactoryRows());
+    const float x = 212 - world.Columns()*step*.5f, y = 421 - world.FactoryRows()*step*.5f;
+    Box(g,85,338,254,168,leaf);
+    for (int r=0; r<world.FactoryRows(); ++r)
+        for (int col=0; col<world.Columns(); ++col)
+            g->FillRect(x+col*step,y+r*step,step-1,step-1,glm::vec4(71,124,81,255));
+    for (int i=0; i<count; ++i) {
+        const int index = mUnfinishedMachines[i];
+        const bool here = first <= i && i < first+kUpgradeRows;
+        g->FillRect(x+index%MaxColumns*step,y+index/MaxColumns*step,step-1,step-1,here ? gold : otherPage);
+    }
+    Note("黄色标出本页机器",148,514,15,leaf);
+    Note("机器",435,116,17,leaf); Note("工厂位置",573,116,17,leaf);
+    Note("当前等级",696,116,17,leaf); Note("升一级",798,116,17,leaf);
+    for (int row=0; row<kUpgradeRows && first+row<count; ++row) {
+        const int index = mUnfinishedMachines[first+row];
+        const auto& c = world.Cells()[index];
+        const auto& def = Describe(c.type);
+        const float top = 146+row*49.f;
+        const bool hover = mDeskControls.at("desk_locate_"+std::to_string(row))->IsHovered();
+        if (hover) g->DrawRect(x+index%MaxColumns*step,y+index/MaxColumns*step,step-1,step-1,ink);
+        if (hover || !(row%2)) Box(g,384,top,626,46,hover ? sage : paper);
+        DrawMachineImage(g,c.type,394,top+5,.65f,c.direction);
+        Note(def.name,435,top+12,17);
+        Note(std::format("{} 行 {} 列",index/MaxColumns+1,index%MaxColumns+1),573,top+12,17);
+        Note(std::format("Lv.{} / {}",c.level,MaxUpgradeLevel),699,top+12,17);
+        const int wave = UpgradeWaves[c.level], cost = UpgradeCost(def.cost,c.level);
+        if (world.CompletedWaves() < wave) Note(std::format("守住第 {} 波",wave),787,top+13,15,frame);
+        else Note(std::format("{} 阳光",cost),798,top+12,17,world.CanBuyUpgrade(def.cost,c.level) ? leaf : rust);
+    }
+    Note(std::format("共 {} 台     第 {} / {} 页",count,mUpgradePage+1,(count+kUpgradeRows-1)/kUpgradeRows),401,459,18,leaf);
 }
 
 /** 施工单用同一份报价绘制余额、跳过数和戴夫的提示，按钮回调仍会重新核价。 */
@@ -234,7 +316,7 @@ void WorkshopScene::DrawDesk(Graphics* g) {
     const bool whole = width == World().Columns() && height == World().FactoryRows();
     const auto scope = whole ? "全厂" : std::format("第 {} 行 {} 列起",top+1,left+1);
     const auto balance = World().Energy();
-    const char* title = work ? "区域施工" : library ? (page == Desk::Library ? "方案库" : "收好施工图")
+    const char* title = work ? "区域施工" : page == Desk::Unfinished ? "未满级机器" : library ? (page == Desk::Library ? "方案库" : "收好施工图")
         : page == Desk::Remove ? "拆除确认" : page == Desk::Retrofit ? "植物改装" : "前线退料";
     std::string hello = "把生产线装进口袋！", advice = "重开基地，图纸还在。";
     if (work) {
@@ -243,6 +325,9 @@ void WorkshopScene::DrawDesk(Graphics* g) {
             advice = q.skipped ? "能升的都到当前上限啦。" : "打开方案库试试吧。";
         } else if (!q.Ready()) { hello = "先把阳光攒一攒。"; advice = q.error + "，也可以缩小选区。"; }
         else { hello = std::format("这 {} 台交给我！",q.count); advice = "你点头，我才开工。"; }
+    } else if (page == Desk::Unfinished) {
+        hello = mUnfinishedMachines.empty() ? "扳手可以歇会儿啦！" : std::format("还有 {} 台没升满！",mUnfinishedMachines.size());
+        advice = whole ? "查的是整个工厂。" : std::format("选区从 {} 行 {} 列起，共 {} × {} 格。",top+1,left+1,width,height);
     } else if (page == Desk::Remove) {
         hello = "扳手先放一放……"; advice = "仓里的东西也要丢掉哦！";
     } else if (page == Desk::Retrofit) {
@@ -271,7 +356,7 @@ void WorkshopScene::DrawDesk(Graphics* g) {
     std::string hint;
     if (work) {
         Note("升级清单",404,119,23,leaf);
-        Note(std::format("{}   ·   {} × {} 格   ·   {} 台机器",scope,width,height,q.count+q.skipped),566,124,17);
+        Note(std::format("{}  ·  {} × {} 格  ·  {} 台",scope,width,height,q.count+q.skipped),529,124,16);
         Box(g,mUpgradeChoice == Batch::Upgrade ? 404 : 592,166,179,48,leaf);
         Note(std::format("当前上限   Lv.{}",World().CompletedWaves() >= UpgradeWaves[2] ? 3
             : World().CompletedWaves() >= UpgradeWaves[1] ? 2 : 1),809,181,16,leaf);
@@ -285,12 +370,16 @@ void WorkshopScene::DrawDesk(Graphics* g) {
         }
         Note(q.Ready() ? "升级后还剩  " + CompactSun(balance-q.cost) + " 阳光" :
             q.count ? q.error : "选区内暂无可升的机器",410,330,20,q.Ready() ? leaf : rust);
-        Note("跳过满级和不支持升级的机器。",410,367,15);
+        Note("跳过已达当前上限和不支持升级的机器。",410,367,15);
         Rule(g,405);
         Note("模块图纸",407,415,18,leaf);
         Note("保留等级、设置与内部连线，库存和生产进度从零开始。",510,418,15);
         Note("跟随玩家存档",839,456,16,leaf);
         hint = "拖动框选，或依次点两个对角格。跨格机器按整台计算。";
+    } else if (page == Desk::Unfinished) {
+        DrawUpgradeList(g);
+        if (mUnfinishedMachines.empty()) hint = whole ? "新建机器后，可以再来这里检查。" : "返回清单，点「选择全厂」检查其他区域。";
+        else hint = "红色价格表示阳光不足。点「定位」回到工厂，只选中机器，不花阳光。";
     } else if (library) {
         Note("图纸会跟着你走。开工前仍要解锁机器、蓝图并付清造价。",397,109,16,leaf);
         int preview = -1;
@@ -384,6 +473,7 @@ void WorkshopScene::DrawDesk(Graphics* g) {
     const auto& line = mDeskNotice.empty() ? hint : mDeskNotice;
     Note(line,400,511,g->MeasureTextWidth(line,ResourceKeys::Fonts::FONT_FZCQ,16)>594 ? 14 : 16,mDeskNotice.empty() ? frame : leaf);
     for (const auto& [key,button] : mDeskControls) {
+        if (page == Desk::Unfinished && !button->IsEnabled()) continue;
         bool dim = (key == "desk_upgrade" || key == "desk_scrap") && !q.Ready();
         if (page == Desk::ReturnAmmo && key.starts_with("desk_ammo_"))
             dim = World().State() != Phase::Planning || !World().Lanes()[mReturnRow].Inventory(static_cast<Ammo>(key.back()-'0'));

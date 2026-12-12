@@ -74,7 +74,7 @@ void WorkshopScene::DrawFieldConfig(Graphics* g) {
         const bool support = IsSupport(type);
         const auto cost = support ? Support(type).kwh : ControlKwh;
         const auto cooldown = support ? Support(type).cooldown : ControlCooldown;
-        float remaining = World().SupportRemaining(type);
+        float remaining = c.SupportRemaining();
         if (type == M::Replanter || type == M::Controller) {
             const bool bound = type == M::Controller ? t.bound : plant != nullptr;
             Caption(bound ? position : "尚未指定目标",146,193,20,bound ? kGreen : kRust);
@@ -89,7 +89,7 @@ void WorkshopScene::DrawFieldConfig(Graphics* g) {
                 495,196,15,t.disarmed ? kRust : kGreen);
         }
         Caption(std::format("单次耗电  {:.2f} kWh",cost),147,249,19,kGreen);
-        Caption(std::format("{}冷却  {:.0f} 秒",support ? "同类共享" : "每株独立",cooldown),424,249,19);
+        Caption(std::format("{}冷却  {:.0f} 秒",support ? "每台独立" : "每株独立",cooldown),424,249,19);
         Caption(charge,712,251,16,World().StoredElectricity() >= cost ? kInk : kRust);
         Caption(remaining > 0 ? std::format("冷却还剩 {:.1f} 秒",remaining) : World().State() == Phase::Planning ? "等待袭击" : "冷却就绪",147,305,21,kGreen);
         const auto& tip = Workshop::Text(key+".tip");
@@ -125,6 +125,10 @@ void WorkshopScene::DrawDevice(Graphics* g, const Workshop::Cell& c, float x, fl
     g->FillCircle(x+42,y+9,2.6f,!details || (probe ? c.signal : c.manual) ? glm::vec4(180,254,119,255) : glm::vec4(128,130,107,255));
     g->FillRect(x+8,y+34,35,13,probe ? kGreen : kRust);
     Caption(names[i],x+14,y+33,12,kPaper);
+    if (details && c.SupportRemaining() > 0) {
+        g->FillRect(x+9,y+30,33,3,glm::vec4(29,43,35,255));
+        g->FillRect(x+9,y+30,33*c.SupportRemaining()/Support(type).cooldown,3,rim);
+    }
 }
 
 /** 角标避开植株主体；同格的常规植物与外壳分别占据左右角。 */

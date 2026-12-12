@@ -64,7 +64,7 @@ inline constexpr float RepairKitEnergy = 10; // 每份维修包加工消耗的�
 inline constexpr std::array<float, 3> RepairKitPeriods{4, 3.2f, 2.5f}; // 维修机各级生产周期，游戏秒/包
 inline constexpr int MainPowerSource = -2; // 固定总站身份，不占工厂格；-1 表示未接电
 inline constexpr int StarterPowerBox = 2 * MaxColumns; // 开局配电箱格位，位于两台集光器下方
-inline constexpr int SaveVersion = 18; // v18 按设备和物料保留退料数量，避免回填重复结算
+inline constexpr int SaveVersion = 19; // v19 支援冷却随每台设备保存，旧档继承同类剩余时间
 inline constexpr float SpringSquashRearm = 20.0f; // 弹簧倭瓜领到维修包后重新上弦所需的袭击秒数
 inline constexpr int DeepMelonCycle = 4; // 每株深寒冰瓜实际投出几发触发一次强化
 inline constexpr float DeepMelonFreeze = 1.5f; // 强化冰瓜命中可冻结目标的定身秒数
@@ -218,10 +218,11 @@ struct Cell {
     std::array<int, 2> inputs{ -1, -1 };
     int setting = 10;
     int upperSetting = 40; // 库存调节器的停工上限；setting 为开工下限，须严格小于本值
-    float clock = 0;
+    float clock = 0; // 本机计时，单位游戏秒；支援设备记录剩余冷却，与路线和目标无关
     bool signal = false;
     bool manual = true;
     bool alternate = false;
+    float SupportRemaining() const { return IsSupport(type) ? clock : 0.f; }
     /** 开波时只有接入总站且获准启动的核电站才收取费用。 */
     bool IsScheduledReactor() const { return type == Machine::Reactor && manual && powerSource == MainPowerSource; }
     int TotalStock() const { return stock + iceStock + std::accumulate(extraStock.begin(), extraStock.end(), 0); }
@@ -318,8 +319,8 @@ public:
     void ContinueReplant(int index, bool pending);
     bool CanDischarge(double kwh) const;
     bool Discharge(double kwh);
-    float SupportRemaining(Machine type) const;
-    bool CommitSupport(Machine type, int row);
+    /** Board 确认支援生效后按工厂格扣电，只启动这台设备的冷却，持续效果留在当时的目标路线。 */
+    bool CommitSupport(int index);
     float OverdriveRemaining(int row) const;
     float BarrierRemaining(int row) const;
     bool PoweredSignal(int index) const;
@@ -505,7 +506,6 @@ public:
 
 private:
     std::vector<int> CargoCleanupCells(int index) const;
-    std::array<float, 5> mSupportCooldowns{};
     std::array<float, Rows> mOverdrive{}, mBarrier{}, mQuiet{};
     std::array<Cell, CellCount> mCells{};
     std::array<Lane, Rows> mLanes{};

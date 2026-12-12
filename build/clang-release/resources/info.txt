@@ -858,7 +858,7 @@
 [WORKSHOP.catalog.overdrive.line1]
 整路火力加速
 [WORKSHOP.catalog.overdrive.line2]
-消耗储电 · 同类共冷却
+消耗储电 · 每台独立冷却
 [WORKSHOP.guide.overdrive.step1]
 1. 双击选择路线，给本路备足弹药。
 [WORKSHOP.guide.overdrive.step2]
@@ -866,7 +866,7 @@
 [WORKSHOP.guide.overdrive.step3]
 3. 有重敌和射手时自动启动，也能在配置页手动启动。
 [WORKSHOP.guide.overdrive.tip]
-没接线就等你下令。持续高信号会在冷却后再次尝试，全厂同类站共用冷却。
+每台独立冷却。同路超频不叠加，持续高信号下，另一台会等效果结束再接力。
 [WORKSHOP.guide.overdrive.example]
 巨人进场后集中开火。先看前线弹仓，别让机枪提速后断粮。
 
@@ -885,7 +885,7 @@
 [WORKSHOP.guide.field_repair.tip]
 本路没包、没有伤员或电量不足时，不会消耗其他资源。
 [WORKSHOP.guide.field_repair.example]
-前排掉到四成血时自动抢修。相同设备共用全基地冷却。
+前排掉到四成血时自动抢修。每台独立冷却，两路告急时可同时抢修。
 
 [WORKSHOP.machine.cryo_station.description]
 冻结指定一路仍可受冻的敌人。
@@ -900,7 +900,7 @@
 [WORKSHOP.guide.cryo_station.step3]
 3. 敌人越过警戒线时发动冻结，给防线争取时间。
 [WORKSHOP.guide.cryo_station.tip]
-没有可受冻的目标就不扣电。同类设备全厂共用冷却。
+没有可受冻的目标就不扣电。每台独立冷却，可以分路拦截。
 [WORKSHOP.guide.cryo_station.example]
 把警戒线放在第五列。等敌人追到坚果身边，再启动急冻。
 
@@ -919,14 +919,14 @@
 [WORKSHOP.guide.replanter.tip]
 手动铲除会停用记忆，需重新指定。锁阵不能种。攻速等级和改装要重新买。
 [WORKSHOP.guide.replanter.example]
-冰瓜先补西瓜，再改造。每一步都需要储电，全厂补种机共用冷却。
+冰瓜先补西瓜，再改造。补种机每台独立冷却，同种植物仍共用种植冷却。
 
 [WORKSHOP.machine.barrier.description]
 短时间保护一路植物和南瓜头，挡下普通扣血伤害。
 [WORKSHOP.catalog.barrier.line1]
 整路临时护盾
 [WORKSHOP.catalog.barrier.line2]
-消耗储电 · 同类共冷却
+消耗储电 · 每台独立冷却
 [WORKSHOP.guide.barrier.step1]
 1. 配置要保护的路线。
 [WORKSHOP.guide.barrier.step2]
@@ -934,7 +934,7 @@
 [WORKSHOP.guide.barrier.step3]
 3. 有植物时启动，前线亮起防护提示。
 [WORKSHOP.guide.barrier.tip]
-压扁、直接移除等特殊效果仍保留。所有防护站共用冷却，请谨慎选时机。
+每台独立冷却。同路防护不叠加，自动启动会等上一层结束。压扁和直接移除仍生效。
 [WORKSHOP.guide.barrier.example]
 敌人冲进阵地时，给这一整路争取几秒。
 
