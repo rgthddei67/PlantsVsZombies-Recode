@@ -95,7 +95,6 @@ inline constexpr int HeavyThreepeaterVolley = 3, HeavyThreepeaterDamageMultiplie
 inline constexpr float RapidMagnetRecharge = 5; // 强磁菇成功吸取后的冷却，游戏秒
 inline constexpr float EmergencyCottonInterval = 2; // 急救棉花两次治疗之间的冷却，游戏秒
 inline constexpr int EmergencyCottonHealing = 180; // 每个维修包的单体治疗生命值，不超过目标上限
-inline constexpr int ClockmakerPerWave = 1; // 钟匠每波正式出兵累计上限，不因死亡返还
 inline constexpr float CannonChargeSeconds = 12; // 炮台从新建或上一轮齐射起充能的游戏秒数
 inline constexpr float CannonShotInterval = .18f; // 一轮三发之间的游戏秒数
 inline constexpr int CannonVolleySize = 3; // 每轮预留并发射的对应瓜弹数量

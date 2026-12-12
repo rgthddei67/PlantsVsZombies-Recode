@@ -44,7 +44,8 @@ public:
 	float GetCurrentHorizontalMoveSpeed() const override;
 
 	int GetDamageStage() const;
-	float GetDriveSpeed() const { return mDriveSpeed; }
+	/** 按当前逻辑位置取基础车速，读档和回溯后无需等待下一次移动。 */
+	float GetDriveSpeed() const { return mPuncturedByCaltrop ? 0.0f : GetDriveSpeedAtX(GetPosition().x); }
 	/** 返回当前地图供冰车速度曲线使用的水平坐标基准。 */
 	float GetDriveCoordinateBaseX() const;
 	/** 实际移动与主线程预测共用当前位置的基础车速曲线。 */
@@ -85,8 +86,6 @@ protected:
 	virtual bool CanCrushPlant(const Plant* plant) const;
 	/** @brief 从迎敌面结算植物碾压响应；存活阻挡者可要求车辆后退。 */
 	void CrushPlants();
-
-	float mDriveSpeed = 25.0f;
 
 private:
 	/** @brief 恢复地刺爆胎后的扁胎与碰撞终态。 */

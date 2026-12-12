@@ -37,6 +37,43 @@ void Step(World& world, float seconds) {
         if (world.NextSpawnRow() >= 0) world.CommitSpawn();
     }
 }
+
+/** 三档走正式排兵入口，首发与预告同步；高密度混编只有鎏金冰车受累计限制。 */
+void CheckLateAssaults() {
+    constexpr std::array newcomers{ZombieType::ZOMBIE_PRESSURE_SHOOTER, ZombieType::ZOMBIE_SLUDGE,
+        ZombieType::ZOMBIE_CRYSTAL_HORN_MINER, ZombieType::ZOMBIE_ELITE_JACK_IN_THE_BOX,
+        ZombieType::ZOMBIE_LOTUS_PARASOL, ZombieType::ZOMBIE_PRESSURE_GUARD};
+    World& world = TestWorld();
+    auto base = world.Save();
+    std::string error;
+    for (const auto difficulty : {Difficulty::Easy, Difficulty::Normal, Difficulty::Hard}) {
+        base["state"]["difficulty"] = static_cast<int>(difficulty);
+        for (int i = 0; i < static_cast<int>(newcomers.size()); ++i) {
+            const int wave = 46 + 2 * i;
+            const auto preview = NextThreatPreview(wave - 2);
+            Check(preview.wave == wave && !preview.names.empty(), "next debut is announced a wave ahead");
+            base["state"]["completedWaves"] = wave - 1;
+            Check(world.Load(base, error) && world.StartAssault(), "start late debut wave");
+            const auto roster = world.Save()["state"]["assaultTypes"].get<std::vector<int>>();
+            Check(world.RemainingSpawns() == world.PlannedSpawnCount(wave, Challenge::None)
+                && std::ranges::count(roster, static_cast<int>(newcomers[i])) == 1, "one scheduled debut on every difficulty");
+        }
+    }
+    base["state"]["completedWaves"] = 99;
+    base["state"]["spawnRandom"] = 15772;
+    Check(world.Load(base, error) && world.StartAssault(), "start hard mixed siege");
+    const auto wave = world.Save();
+    const auto roster = wave["state"]["assaultTypes"].get<std::vector<int>>();
+    for (const auto& threat : Threats) {
+        const auto count = std::ranges::count(roster, static_cast<int>(threat.type));
+        Check(threat.type == ZombieType::ZOMBIE_GILDED_ZAMBONI ? count == 1 : count > 4,
+            "only gilded zamboni stays capped in a dense mixed wave");
+    }
+    Check(world.Load(wave, error) && world.Save() == wave, "dense roster survives reload");
+    world.RecordBreach(); world.RecordBreach(); world.RecordBreach();
+    Check(world.Retry() && world.StartAssault() && world.Save() == wave, "retry reproduces dense roster");
+}
+
 // 两个料仓各剩一格，三条带同拍送货；同种物料争一个空位，异种物料各占自己的空位。
 void CheckSeparateInputBuffers(Machine machine, Ammo first, Ammo second, int capacity) {
     World& world = TestWorld();
@@ -162,6 +199,7 @@ int main() {
         Check(ReadTutorialHistory(history).empty(), "malformed optional history defaults to unseen");
     }
     TestWorkshopCommissions();
+    CheckLateAssaults();
     {
         for (const auto& threat : Threats) for (std::uint32_t seed = 1; seed <= 30; ++seed) {
             auto random = seed;
@@ -183,8 +221,8 @@ int main() {
             const auto normalCount = std::count(roster.begin(), roster.end(), static_cast<int>(ZombieType::ZOMBIE_NORMAL));
             Check(normalCount >= LegacyMaxAssaultSpawns / 3 && normalCount < LegacyMaxAssaultSpawns / 2,
                 "mature challenge preserves ordinary slots while most of the expanded pool stays special");
-            for (const auto& threat : Threats)
-                Check(std::count(roster.begin(), roster.end(), static_cast<int>(threat.type)) <= ThreatWaveLimit(threat.type), "elite cumulative wave caps hold even in triple hordes");
+            Check(std::ranges::count(roster, static_cast<int>(ZombieType::ZOMBIE_GILDED_ZAMBONI)) <= 1,
+                "triple hordes still allow at most one gilded zamboni per wave");
         }
         const auto preview = NextThreatPreview(33);
         Check(preview.wave == 34 && preview.names.find("钟匠") != std::string::npos && preview.names.find("报纸") != std::string::npos,

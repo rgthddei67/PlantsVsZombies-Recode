@@ -86,7 +86,7 @@ inline constexpr std::array<Threat, 8> LegacyThreats{{
     {22, ZombieType::ZOMBIE_CRYSTAL_DRUMMER, "震晶鼓手", 20, 16}, {26, ZombieType::ZOMBIE_ADAPTIVE_HELMET, "适应头盔", 14, 10}
 }}; // wave 是首次登场波次，顺序也表示重合时的替换优先级；预告与正式出兵共用
 
-inline constexpr std::array<Threat, 25> Threats{{
+inline constexpr std::array<Threat, 31> Threats{{
     LegacyThreats[0], LegacyThreats[1], LegacyThreats[2], LegacyThreats[3],
     {9, ZombieType::ZOMBIE_DOOR, "铁门", 8, 0},
     {10, ZombieType::ZOMBIE_POLEVAULTER, "撑杆", 8, 0},
@@ -104,7 +104,13 @@ inline constexpr std::array<Threat, 25> Threats{{
     {39, ZombieType::ZOMBIE_GILDED_ZAMBONI, "鎏金冰车", 24, 0},
     {40, ZombieType::ZOMBIE_ELITE_LADDER, "精英扶梯", 20, 0},
     {42, ZombieType::ZOMBIE_ELITE_POGO, "精英跳跳", 20, 0},
-    {44, ZombieType::ZOMBIE_REDEYE_GARGANTUAR, "红眼巨人", 24, 0}
+    {44, ZombieType::ZOMBIE_REDEYE_GARGANTUAR, "红眼巨人", 24, 0},
+    {46, ZombieType::ZOMBIE_PRESSURE_SHOOTER, "气压射手", 24, 0},
+    {48, ZombieType::ZOMBIE_SLUDGE, "淤泥", 24, 0},
+    {50, ZombieType::ZOMBIE_CRYSTAL_HORN_MINER, "晶角矿工", 24, 0},
+    {52, ZombieType::ZOMBIE_ELITE_JACK_IN_THE_BOX, "精英小丑", 24, 0},
+    {54, ZombieType::ZOMBIE_LOTUS_PARASOL, "荷伞", 24, 0},
+    {56, ZombieType::ZOMBIE_PRESSURE_GUARD, "承压护卫", 24, 0}
 }}; // period 保留为混编稀有度：越大越少；首次登场固定一只，其后进入随机池
 
 struct ThreatPreview { int wave = 0; std::string names; };
@@ -121,21 +127,10 @@ inline ThreatPreview NextThreatPreview(int completedWaves) {
     return preview;
 }
 
-/** 正式出兵名单的每波累计上限；不限制同屏数，不在死亡或读档时返还名额。 */
-inline int ThreatWaveLimit(ZombieType type) {
-    using namespace WaveSpawnRules;
-    switch (type) {
-    case ZombieType::ZOMBIE_ELITE_POLEVAULTER: return kElitePolevaulterMaxPerWave;
-    case ZombieType::ZOMBIE_ELITE_CATAPULT: return kEliteCatapultMaxPerWave;
-    case ZombieType::ZOMBIE_REINFORCED_DOOR: return kReinforcedDoorMaxPerWave;
-    case ZombieType::ZOMBIE_ELITE_LADDER: return kEliteLadderMaxPerWave;
-    case ZombieType::ZOMBIE_ELITE_POGO: return kElitePogoMaxPerWave;
-    case ZombieType::ZOMBIE_REDEYE_GARGANTUAR: return kRedeyeGargantuarMaxPerAdventureWave;
-    case ZombieType::ZOMBIE_ADAPTIVE_HELMET: return kAdaptiveHelmetMaxPerWave;
-    case ZombieType::ZOMBIE_POLAR_CLOCKMAKER: return ClockmakerPerWave;
-    case ZombieType::ZOMBIE_GILDED_ZAMBONI: return kGildedZamboniMaxPerWave;
-    default: return std::numeric_limits<int>::max();
-    }
+/** 工坊混编只对鎏金冰车保留每波累计上限；跨波残兵不占新波名额。 */
+inline constexpr int ThreatWaveLimit(ZombieType type) {
+    return type == ZombieType::ZOMBIE_GILDED_ZAMBONI
+        ? WaveSpawnRules::kGildedZamboniMaxPerWave : std::numeric_limits<int>::max();
 }
 
 /** 仅供 v7 正在进行的袭击迁移，保持旧档已经承诺的后续编成。 */

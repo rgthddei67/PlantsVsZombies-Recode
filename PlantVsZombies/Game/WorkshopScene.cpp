@@ -191,6 +191,14 @@ void WorkshopScene::OnEnter() {
     mResourcesReady = resources.HasReanimation("NormalZombie") && resources.HasReanimation("PeaShooter") && resources.HasReanimation("SnowPeaShooter") && resources.HasReanimation("FirePea");
     for (const auto& threat : Workshop::Threats)
         mResourcesReady = resources.HasReanimation(GameDataManager::GetInstance().GetZombieAnimName(threat.type)) && mResourcesReady;
+    // 身体动画注册成功并不代表独立枪头、投掷物和随耐久换图的装备可用。
+    mResourcesReady = resources.HasReanimation("PressureShooterHead") && mResourcesReady;
+    for (const char* key : {"IMAGE_PRESSURE_TANK", "IMAGE_REANIM_PRESSURE_BARREL", "IMAGE_PRESSURE_PROJECTILE",
+        "IMAGE_SLUDGE_GEAR", "IMAGE_SLUDGE_PROJECTILE", "IMAGE_SLUDGE_SPLAT", "IMAGE_CRYSTALHORN_INTACT",
+        "IMAGE_CRYSTALHORN_CRACKED", "IMAGE_REANIM_ZOMBIE_ELITEJACKBOX_BOX", "IMAGE_LOTUSPARASOL_INTACT",
+        "IMAGE_LOTUSPARASOL_DAMAGED", "IMAGE_LOTUSPARASOL_BROKEN", "IMAGE_PRESSURE_GUARD_EQUIPMENT",
+        "IMAGE_PRESSURE_GUARD_EQUIPMENT_DAMAGED1", "IMAGE_PRESSURE_GUARD_EQUIPMENT_DAMAGED2", "IMAGE_PRESSURE_GUARD_EQUIPMENT_SPENT"})
+        mResourcesReady = resources.GetTexture(key, false) && mResourcesReady;
     for (const char* key : {"IMAGE_WORKSHOP_POWER_BATTERY", "IMAGE_WORKSHOP_POWER_PV", "IMAGE_WORKSHOP_POWER_REACTOR", "IMAGE_WORKSHOP_POWER_MAST", "IMAGE_WORKSHOP_POWER_ROTOR", "IMAGE_WORKSHOP_POWER_VANE", "IMAGE_BACKGROUND_DAY", "IMAGE_BACKGROUND_WORKSHOP_GARDEN", "IMAGE_PEASHOOTER", "IMAGE_SUNFLOWER", "IMAGE_PROJECTILEPEA", "IMAGE_PROJECTILESNOWPEA", "IMAGE_BUTTONSMALL", "IMAGE_SHOVEL", "IMAGE_REANIM_SUN1"})
         mResourcesReady = resources.GetTexture(key, false) && mResourcesReady;
     for (const auto& definition : Workshop::Plants) {

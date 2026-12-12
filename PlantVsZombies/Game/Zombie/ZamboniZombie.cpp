@@ -95,10 +95,7 @@ void ZamboniZombie::ZombieMove(float scaledDelta, Transform* transform)
 {
 	if (!transform || scaledDelta <= 0.0f || mPuncturedByCaltrop) return;
 
-	mDriveSpeed=GetDriveSpeedAtX(transform->GetPosition().x);
-
-	float speed = mDriveSpeed;
-	speed *= GetAmplifiedAbilitySpeedMultiplier();
+	float speed = GetDriveSpeed() * GetAmplifiedAbilitySpeedMultiplier();
 	if (mBoard) {
 		speed *= AmplifySpeedMultiplierForGoldenIce(
 			mBoard->GetZombieRainSpeedMultiplier());
@@ -310,7 +307,6 @@ bool ZamboniZombie::HandleCaltropHit(Caltrop& caltrop)
 	mPuncturedByCaltrop = true;
 	mCaltropDeathTimer = kCaltropDeathDelaySeconds;
 	mBodyHealth = 0;
-	mDriveSpeed = 0.0f;
 	mDamageShakeOffset = Vector::zero();
 	ApplyDamageVisuals();
 	ApplyCaltropPuncturePresentation();
@@ -333,7 +329,7 @@ bool ZamboniZombie::HandleCaltropHit(Caltrop& caltrop)
 float ZamboniZombie::GetCurrentHorizontalMoveSpeed() const
 {
 	if (mIsDead || mIsDying || mPuncturedByCaltrop || IsImmobilized()) return 0.0f;
-	float speed = mDriveSpeed * GetAmplifiedAbilitySpeedMultiplier();
+	float speed = GetDriveSpeed() * GetAmplifiedAbilitySpeedMultiplier();
 	if (mBoard) {
 		speed *= AmplifySpeedMultiplierForGoldenIce(
 			mBoard->GetZombieRainSpeedMultiplier());
@@ -400,7 +396,6 @@ void ZamboniZombie::LoadExtraData(const nlohmann::json& j)
 		j.value("caltropDeathTimer", 0.0f), 0.0f, kCaltropDeathDelaySeconds);
 	ApplyDamageVisuals();
 	if (mPuncturedByCaltrop) {
-		mDriveSpeed = 0.0f;
 		mDamageShakeOffset = Vector::zero();
 		ApplyCaltropPuncturePresentation();
 	}

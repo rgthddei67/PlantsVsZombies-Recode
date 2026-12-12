@@ -38,6 +38,7 @@ namespace {
 	constexpr float kTangleKelpGrabEndFrame = 26.0f;       // anim_grab 轨道末帧；读档帧钳位避免损坏值越界
 	constexpr float kEatingTargetRetentionGap = 6.0f;      // 跳跃受阻后允许僵尸隔空啃食的最大碰撞箱间隙，单位：像素
 	constexpr float kHitGlowDuration = 0.1f;               // 本体与二类护盾受击白光持续时间，单位：游戏秒
+	constexpr float kGoldenIceCheckInterval = 0.4f;        // 黄色冰道速度场的采样间隔，游戏秒
 	constexpr float kToxinLayerDuration = 6.0f;            // 单层毒素持续时间，单位：游戏秒
 	constexpr float kToxinDamageInterval = 0.2f;           // 每层积满 1 点毒伤的游戏时间间隔，单位：秒
 	constexpr float kToxinDamageEpsilon = 0.0001f;         // 浮点取整容差，避免整点伤害因误差延迟一帧
@@ -264,6 +265,8 @@ void Zombie::ApplyHealthMultiplier(double multiplier, double armorMultiplier)
 
 void Zombie::SaveProtectedData(nlohmann::json& j) const {
 	SaveDrumInspiration(j);
+	j["goldenIceStacks"] = mGoldenIceEffectStacks;
+	j["goldenIceCheckTimer"] = mCheckGoldenIceTimer;
 	j["prismMarkRemaining"] = GetPrismMarkRemaining();
 	j["mineTargetCell"] = mMineTargetCell;
 	j["mineTargetReturning"] = mMineTargetReturning;
@@ -331,6 +334,10 @@ void Zombie::LoadProtectedData(const nlohmann::json& j) {
 	if (mMineTargetCell < -1 || mMineTargetCell >= MineGrid::Count
 		|| (mMineTargetCell >= 0 && mBoard->mMineGrid.rock[mMineTargetCell])) mMineTargetCell = -1;
 	mIsMindControlled = j.value("isMindControlled", false);
+	// 进出冰道到下一次采样之间仍使用原倍率，按读档位置提前重算会改变这段移速和攻速。
+	// 旧档没有采样记录时保留 Start 的场地判定。
+	mGoldenIceEffectStacks = std::clamp(j.value("goldenIceStacks", mGoldenIceEffectStacks), 0, GoldenIceRules::MaxStacks);
+	mCheckGoldenIceTimer = std::clamp(j.value("goldenIceCheckTimer", 0.0f), 0.0f, kGoldenIceCheckInterval);
 	LoadDrumInspiration(j);
 	// 旧档没有路段意图：敌方旧前进边首次返程时掉头，已魅惑单位继续原返程边。
 	mMineTargetReturning = j.value("mineTargetReturning", mIsMindControlled);
@@ -749,10 +756,9 @@ void Zombie::Update()
 		}
 		// 入水状态是通用介质状态：冻结或啃食期间也要跟随阵风后的实际位置更新。
 		if (!mIsDying) UpdatePoolState();
-		// 黄色冰道可能在本帧延伸、消失，或被阵风跨越；在冻结/啃食早退前刷新速度场边沿。
-
+		// 在冻结和啃食早退之前定期复查，避免每帧遍历冰车来源。
 		mCheckGoldenIceTimer += deltaTime;
-		if (mCheckGoldenIceTimer >= 0.4f)
+		if (mCheckGoldenIceTimer >= kGoldenIceCheckInterval)
 		{
 			mCheckGoldenIceTimer = 0.0f;
 			RefreshGoldenIceSpeedState();

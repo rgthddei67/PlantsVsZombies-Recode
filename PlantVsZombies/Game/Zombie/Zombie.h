@@ -115,7 +115,7 @@ protected:
 	bool mArmorBreakRushSpent = false; // 一生一次的破甲狂潮是否已消费
 	float mArmorBreakRushTimer = 0.0f; // 破甲狂潮行动加速剩余游戏秒
 
-	int mGoldenIceEffectStacks = 0;	// 当前黄色冰道速度场层数；由仍存活的铺路者与持久冰道实时派生，不入存档
+	int mGoldenIceEffectStacks = 0;	// 上次采样的黄色冰道层数，持续生效到下一次采样
 
 	float mCooldownTimer = 0.0f;	// 僵尸减速倒计时时间
 	float mFrozenTimer = 0.0f;		// 冻结剩余秒数（寒冰菇完全定身），0=未冻结
@@ -163,7 +163,7 @@ private:
 	float mSubHealthTimer = 0.0f;	
 	float mPrismMarkRemaining = 0.0f; // 已提交标记余时；独立于施法植物和时间锚
 	float mDyingTimer = 0.0f;	// mIsDying 持续时间，超过 10s 强制 Die 防止卡 BUG
-	float mCheckGoldenIceTimer = 0.0f;	// 每秒检查一次黄色冰道速度场层数，避免每帧都查 EntityRegistry
+	float mCheckGoldenIceTimer = 0.0f;	// 距上次采样的游戏秒数，与生效层数一起存档
 	float mShieldHitGlowTimer = 0.0f;	// 二类护盾独立受击白光剩余秒数；本体白光继续复用 AnimatedObject
 	ShieldType mShieldHitGlowType = ShieldType::SHIELDTYPE_NONE;	// 白光计时期间保留已掉落护盾的轨道类型
 	CachedText mFullBodyHealthText{};	// 仅缓存满血本体整行，避免动态血量把 pinned 纹理集合无界撑大

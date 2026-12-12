@@ -19,6 +19,7 @@
 #include "./Game/AudioSystem.h"
 #include "./Game/Bullet/Bullet.h"
 #include "./Game/Plant/Plant.h"
+#include "./Game/Zombie/PolarClockRules.h"
 #include "./Game/Zombie/Zombie.h"
 #include "./Game/LawnMower.h"
 #include "./Game/Sun.h"
@@ -1321,14 +1322,15 @@ void GameInfoSaver::RestoreBoardDocument(Board* board, const nlohmann::json& j)
 				std::max(1, saved.value("transactionID", 1)),
 				saved.value("ownerZombieID", -1) });
 		}
+		// 每名钟匠都能独立提交时间锚，施法者离场后也必须保留；只限制单锚的目标数。
 		for (const auto& savedAnchor : j.value("temporalAnchors", nlohmann::json::array())) {
-			if (!savedAnchor.is_object() || board->mTemporalAnchors.size() >= 2) continue;
+			if (!savedAnchor.is_object()) continue;
 			Board::TemporalAnchor anchor;
 			anchor.ownerZombieID = savedAnchor.value("ownerZombieID", -1);
-			anchor.timer = std::clamp(savedAnchor.value("timer", 0.0f), 0.0f, 6.0f);
+			anchor.timer = std::clamp(savedAnchor.value("timer", 0.0f), 0.0f, PolarClockRules::AnchorDuration);
 			for (const auto& savedTarget : savedAnchor.value(
 				"targets", nlohmann::json::array())) {
-				if (!savedTarget.is_object() || anchor.targets.size() >= 12) break;
+				if (!savedTarget.is_object() || anchor.targets.size() >= PolarClockRules::TargetLimit) break;
 				const int type = savedTarget.value("type", -1);
 				const int row = savedTarget.value("row", -1);
 				const int id = savedTarget.value("zombieID", -1);
