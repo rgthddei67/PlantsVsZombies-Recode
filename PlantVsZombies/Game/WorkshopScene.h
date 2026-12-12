@@ -56,7 +56,7 @@ private:
     bool mMapDragging = false;
     bool mLeftPending = false, mLeftPanning = false, mSuppressGridUntilRelease = false;
     Vector mLeftStart, mLeftOffset;
-    struct Finger { SDL_FingerID id; Vector point; };
+    struct Finger { SDL_FingerID id; Vector point; Uint32 pressedAt; };
     std::vector<Finger> mMapFingers;
     bool mContinuousTouch = false;
     std::shared_ptr<Button> mTouchActionButton;
@@ -310,6 +310,8 @@ private:
     void UpdateFactoryInput();
     void RefreshTouchViewport();
     bool UpdateViewportTouch();
+    /** 单指长按原位改造时只查价，按 SDL 毫秒时钟判断，暂停和倍速不改变手势。 */
+    bool IsUpgradeQuoteHold(Uint32 now) const;
     void BeginGridPress(Vector point);
     void MoveGridPress(Vector point, float threshold);
     void EndGridPress(Vector point);

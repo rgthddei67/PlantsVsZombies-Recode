@@ -56,7 +56,7 @@ void InputHandler::ProcessTouch(const SDL_TouchFingerEvent& touch)
 		// 从地图滑到按钮、松开其中一指都不移交给鼠标路径。
 		if (touch.fingerId == mPrimaryFinger) m_mousePosition = point;
 		if (mTouchViewport && mTouchViewport->w > 0)
-			mViewportEvents.push_back({touch.type, touch.fingerId, point, first});
+			mViewportEvents.push_back({touch.type, touch.fingerId, point, first, touch.timestamp});
 	} else if (touch.fingerId == mPrimaryFinger) {
 		m_mousePosition = point;
 		const int button = mPrimaryTouchRight ? SDL_BUTTON_RIGHT - 1 : 0;

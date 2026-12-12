@@ -38,7 +38,7 @@
 
 ### 工坊补种与配置图卡
 
-原位改造时，`Workshop::PlantCost` 只给出图册基础价。预览和扣款都从 `Board::WorkshopPlantPlacementReason` 成功返回的 `totalCost` 取含等级补差的总价。即使总价大于零也可能用掉蓝图首免，创建成功后才消耗。用 `verify_workshop_frontline_payments.py` 对照两种升级顺序和余额不足时的完整快照。
+原位改造时，`Workshop::PlantCost` 只给出图册基础价。预览和扣款都从 `Board::WorkshopPlantPlacementReason` 成功返回的 `totalCost` 取含等级补差的总价。即使总价大于零也可能用掉蓝图首免，创建成功后才消耗。触屏长按查价与松手判定共用 `WorkshopScene::IsUpgradeQuoteHold`，即使暂停也能查价，轻点才购买。用 `verify_workshop_frontline_payments.py` 对照两种升级顺序，并比较余额不足或长按松手前后的完整快照。
 
 自动补种复用 `Board::WorkshopPlantPlacementReason / PlaceWorkshopPlant`。新增原位改造时核对 `Board::UpgradeBasePlantType` 的完整前置链。空位信号在基础株落地后就会消失，后续步骤由补种机保存的 `pending` 接续。主动铲除撤销同格同层委托，阵亡后的新株不继承购买的等级和改装。用 `autotest/verify_workshop_automation.py --generate` 检查中途读档、分层选格和人工接管。
 

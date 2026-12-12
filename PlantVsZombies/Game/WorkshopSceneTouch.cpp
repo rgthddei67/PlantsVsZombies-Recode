@@ -1,10 +1,12 @@
 #include "WorkshopScene.h"
+#include "Plant/PlantUpgradeRules.h"
 #include "../GameApp.h"
 #include <algorithm>
 #include <cmath>
 
 namespace {
 constexpr float kFingerSlop = 14; // 手指轻点允许的抖动，逻辑像素
+constexpr Uint32 kQuoteHoldMs = 300; // 原位改造从轻点购买转为只读查价的按住时长，毫秒
 constexpr float kMinPinchSpan = 12; // 两指过近时仅跟随中点，避免距离比放大噪声，逻辑像素
 }
 
@@ -63,6 +65,12 @@ void WorkshopScene::EndGridPress(Vector point) {
     }
 }
 
+bool WorkshopScene::IsUpgradeQuoteHold(Uint32 now) const {
+    return mFrontView && mFrontTool == FrontTool::Plant && IsUpgradePlantType(mFrontBuildType)
+        && mLeftPending && !mLeftPanning && mMapFingers.size() == 1
+        && now - mMapFingers.front().pressedAt >= kQuoteHoldMs;
+}
+
 /** 逐事件处理触点，快速划过再划回也会取消轻点。双指以移动的中点为锚，剩一指后可接着拖。 */
 bool WorkshopScene::UpdateViewportTouch() {
     const auto& input = GameAPP::GetInstance().GetInputHandler();
@@ -81,7 +89,7 @@ bool WorkshopScene::UpdateViewportTouch() {
                 if (mMapFingers.empty()) continue; // 取消后的余指必须全部松开
                 mLeftPanning = true; mLastMachineClick = -1; mPressCell = -1;
             }
-            mMapFingers.push_back({event.finger, event.point});
+            mMapFingers.push_back({event.finger, event.point, event.timestamp});
             continue;
         }
         const auto finger = std::find_if(mMapFingers.begin(), mMapFingers.end(),
@@ -102,6 +110,11 @@ bool WorkshopScene::UpdateViewportTouch() {
             }
         }
         if (event.type == SDL_FINGERUP) {
+            // 长按只结束本次查价，保留改造工具，下一次轻点才提交。
+            if (IsUpgradeQuoteHold(event.timestamp)) {
+                CancelMapGesture();
+                continue;
+            }
             mMapFingers.erase(finger);
             if (mMapFingers.empty()) EndGridPress(event.point);
             else if (mMapFingers.size() == 1) {

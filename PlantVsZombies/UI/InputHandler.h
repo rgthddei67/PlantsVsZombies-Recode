@@ -25,6 +25,7 @@ struct ViewportTouch {
 	SDL_FingerID finger;
 	Vector point;
 	bool first;
+	Uint32 timestamp; // SDL 事件发生时的毫秒数，同一步收到按下和抬手也保留实际间隔
 };
 
 class InputHandler

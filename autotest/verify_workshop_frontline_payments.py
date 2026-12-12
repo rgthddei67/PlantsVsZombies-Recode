@@ -7,6 +7,11 @@ from verify_workshop_automation import ROOT, Run
 
 def generate():
     t = Run("frontline_payments", blueprints=(1, 7))
+
+    def touch(x, y, *actions):
+        t.op("touch", events=[dict(action=a, x=x, y=y) for a in actions])
+        t.op("wait_frames", value=4)
+
     t.load("planning", [("/recentMachines", ["reactor", "well_pump", "feeder", "stock_regulator", "cooler", "field_repair"])])
     t.click("recent_0")
     t.check("buildType", "reactor")
@@ -66,6 +71,32 @@ def generate():
             t.check("energy", 600 * free)
             t.check("nativePlantsByCell.0_2.level", 3)
 
+        # 同一株三级射手，长按松手只收起报价，再轻点才购买。暂停时也按实际按住时长判断。
+        t.load("maxed", [("/selectedTimeScale", 3)])
+        t.act("view_front")
+        if free:
+            t.act("pause")
+        touch(284, 64, "down", "up")
+        touch(745, 395, "down", "up")
+        t.check("touchControls", True)
+        t.check("effectivePaused", bool(free))
+        t.save(f"touch_before_{free}")
+        touch(442, 138, "down")
+        t.op("wait_frames", value=40)
+        t.shot(f"touch_quote_{free}")
+        touch(442, 138, "up")
+        t.check("leftGesturePending", False)
+        t.check("modalOpen", False)
+        t.check("energy", 1950)
+        t.check("commissions.freeUses.1", free)
+        t.save(f"touch_after_{free}")
+        touch(442, 138, "down", "up")
+        t.check("energy", 600 * free)
+        t.check("commissions.freeUses.1", 0)
+        t.check("nativePlantsByCell.0_2.level", 3)
+        if free:
+            t.act("pause")
+
     t.load("planning", [("/state/energy", 1700)])
     t.act("view_front")
     t.plant("melon", 1, 2)
@@ -121,6 +152,8 @@ def verify():
     assert read("status")["status"] == "passed"
     for free in (1, 0):
         assert read(f"short_{free}") == read(f"rejected_{free}")
+        assert read(f"touch_before_{free}") == read(f"touch_after_{free}")
+        assert (out / f"touch_quote_{free}.png").stat().st_size
     before, after = (read(n)["workshop"] for n in ("before", "after"))
     assert before["paused"] and after["paused"] and before["energy"] - after["energy"] == 100
     assert {"front_ability", "front_auto"} <= set(before["visibleControls"])

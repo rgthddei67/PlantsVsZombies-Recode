@@ -359,15 +359,19 @@ void WorkshopScene::DrawFrontOverlay(Graphics* g) {
     }
     if (mFrontTool == FrontTool::Plant) {
         const auto& info = *Workshop::FindPlant(mFrontBuildType);
+        const bool upgrade = IsUpgradePlantType(mFrontBuildType);
+        const bool quoting = IsUpgradeQuoteHold(SDL_GetTicks());
+        const bool showTarget = cell >= 0 && (!upgrade || !TouchControls() || quoting);
+        const char* hint = quoting ? " · 松手收起报价" : cancel;
         int total = 0;
-        const auto reason = cell < 0 ? std::string{} : mBoard->WorkshopPlantPlacementReason(
-            mFrontBuildType, cell / mBoard->mColumns, cell % mBoard->mColumns, &total);
-        if (!reason.empty()) status = reason + cancel;
-        else if (IsUpgradePlantType(mFrontBuildType)) {
+        const auto reason = showTarget ? mBoard->WorkshopPlantPlacementReason(
+            mFrontBuildType, cell / mBoard->mColumns, cell % mBoard->mColumns, &total) : std::string{};
+        if (!reason.empty()) status = reason + hint;
+        else if (upgrade) {
             const int cost = Workshop::PlantCost(World(), info);
-            if (cell < 0) status = std::format("{} · {}原株查看改造总价", info.name, TouchControls() ? "按住" : "指向") + cancel;
-            else if (total == cost) status = std::format("{} · 共 {} 阳光 · 保留等级，无需补差", info.name, total) + cancel;
-            else status = std::format("{} · 共 {} 阳光（改造 {} + 等级补差 {}）", info.name, total, cost, total - cost) + cancel;
+            if (!showTarget) status = std::string(info.name) + (TouchControls() ? " · 轻点改造，长按原株查看总价" : " · 指向原株查看改造总价") + cancel;
+            else if (total == cost) status = std::format("{} · 共 {} 阳光 · 保留等级，无需补差", info.name, total) + hint;
+            else status = std::format("{} · 共 {} 阳光（改造 {} + 等级补差 {}）", info.name, total, cost, total - cost) + hint;
         }
     }
     if (mFrontTool == FrontTool::Bind) status = "指定前线目标 · 点中心选内层，点外圈选南瓜头 · 点工厂取消";
