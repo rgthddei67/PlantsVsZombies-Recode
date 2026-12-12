@@ -1,5 +1,6 @@
 #include "PressureGuardZombie.h"
 #include "Game/Board/Board.h"
+#include "Game/Workshop/Workshop.h"
 #include "ResourceManager.h"
 #include "DeltaTime.h"
 #include "Graphics.h"
@@ -38,6 +39,7 @@ int PressureGuardZombie::LimitFinalIncomingDamage(int damage, DamageSource sourc
 {
     if (!HasPressureShield() || (source == DamageSource::PLANT_ASH && !origin.IsValid())) return damage;
     mLastPressureHit = DamageWindowTime();
+    if (mBoard && mBoard->IsWorkshop()) mLastPressureHitWave = mBoard->GetCurrentWave();
     return static_cast<int>(mDamageWindow.Consume(static_cast<float>(damage), mLastPressureHit));
 }
 
@@ -97,11 +99,20 @@ void PressureGuardZombie::ZombieItemUpdate() const
     SyncEquipment();
 }
 
+bool PressureGuardZombie::IsPressureRangeVisible() const
+{
+    if (mIsPreview || !mBoard || !CanProtect()) return false;
+    // 收波时只结束提示。下一波可能立即开始，此时上一击的限伤额度仍有效。
+    if (mBoard->IsWorkshop() && (mBoard->GetWorkshop().State() != Workshop::Phase::Assault
+        || mLastPressureHitWave != mBoard->GetCurrentWave())) return false;
+    return DamageWindowTime() - mLastPressureHit < .18;
+}
+
 void PressureGuardZombie::Draw(Graphics* g)
 {
     Zombie::Draw(g);
     // 只有受击瞬间提示范围，使用逻辑原点与本棋盘行高，不跟随身体摆动。
-    if (!mIsPreview && mBoard && CanProtect() && DamageWindowTime() - mLastPressureHit < .18) {
+    if (IsPressureRangeVisible()) {
         const auto pos = GetPosition();
         const float width = CELL_COLLIDER_SIZE_X;
         const float height = mBoard->GetCellHeight();

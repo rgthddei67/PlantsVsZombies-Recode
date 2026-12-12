@@ -66,7 +66,7 @@ Board 的 FindPumpkinAreaProtector 与 ApplyPumpkinProtectedZombieAreaDamage 支
 
 承压代伤入口为 `Board::SharePressureGuardDamage`：在原目标完成来源/状态倍率与既有免疫判定后冻结全部同阵营邻近护卫，排除目标自身，按朝向的前后位置/稳定 ID 分层分担；首层与后续层比例只查 `PressureGuardRules`，不设人数上限。护卫目标也用同一套规则，不保留同类全额转交；承接者直接消费自己的防具层，不重进 `TakeDamage`，否则会重复增伤、触发攻击副作用或互相递归转伤。分担额度耗尽后丢弃的伤害不回流、不转给下一人；小推车处决跳过全部承压分担与限伤。最终承伤封顶使用 `Zombie::LimitFinalIncomingDamage`，不能放在早于攻击回响的 `AdjustIncomingDamage`。灰烬按 `PlantDamageOrigin::Ash()` 区分，不能把所有内部 `PLANT_ASH` 来源都当作灰烬。首层整数分担保留目标自有小数余量，后续层对剩余整数取一半；滚动账本存相对截止时间，暂停不流逝、读档不刷新额度，时间锚不回滚活体已消费额度。
 
-工坊准备期会推进全局时间，留场僵尸的限伤窗口必须停表。护卫的预判、扣减、受击提示和存读档共用 `PressureGuardZombie::DamageWindowTime()`。跨波验证用 `smoke_workshop_handoff`，检查准备期等待、读档、下一波立即受击和额度自然到期。
+工坊准备期会推进全局时间，留场僵尸的限伤窗口必须停表。护卫的预判、扣减、受击提示和存读档共用 `PressureGuardZombie::DamageWindowTime()`。受击范围框只在受击当波显示。用 `smoke_workshop_handoff` 先受击再直接收波，检查准备期与不读档直接开下一波时的 `pressureRangeVisible`。两者之间提前读档会清掉瞬时提示，掩盖残留。另查准备期等待、读档、下一波立即受击和额度自然到期。
 
 不可治疗的一类防具通过目标自有 `CanRepairHelm()` 表达；急救员资格/排序/实结算、普通修复、治疗MC与指挥官预测须共同排除该层，不能只跳过最终加血而让AI持续选择无效治疗。入口与数值共用规则见 `PressureGuardZombie` / `PressureGuardRules`，实机边界见 `smoke_pressure_guard` 与对应 verifier。
 

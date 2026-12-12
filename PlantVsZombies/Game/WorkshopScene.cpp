@@ -16,6 +16,7 @@
 #include "Plant/MelonPult.h"
 #include "Plant/PumpkinShell.h"
 #include "Plant/Squash.h"
+#include "Zombie/PressureGuardZombie.h"
 #include "Zombie/Zombie.h"
 #include "Bullet/Bullet.h"
 #include "../Reanimation/Animator.h"
@@ -1762,6 +1763,8 @@ nlohmann::json WorkshopScene::Inspect() const {
             nlohmann::json zombie{{"id", id}, {"type", static_cast<int>(z->mZombieType)}, {"row", z->mRow}, {"hp", z->mBodyHealth}, {"maxHp", z->mBodyMaxHealth}, {"helmetHp", z->mHelmHealth}, {"helmetMaxHp", z->mHelmMaxHealth}, {"shieldHp", z->mShieldHealth}, {"shieldMaxHp", z->mShieldMaxHealth}, {"moveSpeed", z->GetCurrentHorizontalMoveSpeed()}, {"chilled", z->GetCooldownTimer() > 0}, {"eating", z->IsEating()}, {"dying", z->IsDying()}, {"shadow", z->GetShadow() != nullptr},
                 {"track", animator ? animator->GetCurrentTrackName() : ""}, {"tongue", animator && animator->GetTrackVisible("anim_tongue")}};
             zombie["frozenSeconds"] = z->GetFrozenTimer();
+            if (const auto* guard = dynamic_cast<const PressureGuardZombie*>(z))
+                zombie["pressureRangeVisible"] = guard->IsPressureRangeVisible();
             j["nativeZombies"].push_back(zombie);
             j["nativeZombiesByID"][std::to_string(id)] = std::move(zombie);
         }

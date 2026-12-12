@@ -327,15 +327,28 @@ def handoff():
     t.act("start")
     t.act("pause")
     t.spawn(3, 900, "ZOMBIE_PRESSURE_GUARD")
+    # 受击后直接收波，避免提前读档清掉本应由波次切换结束的范围提示。
+    t.save("tail")
+    t.load("tail", [("/state/remainingSpawns", 0), ("/state/spawned", 0),
+                    ("/state/assaultTypes", []), ("/state/tailRemaining", .04)])
     hit("hit")
-    t.load("hit", [("/state/remainingSpawns", 0), ("/state/spawned", 0),
-                   ("/state/assaultTypes", []), ("/state/tailRemaining", .04)])
+    t.check("nativeZombies.0.pressureRangeVisible", True)
+    t.shot("strike")
     t.act("pause")
     t.check("phaseName", "planning", True)
+    t.check("nativeZombies.0.pressureRangeVisible", False)
     t.save("settled")
     shells("before")
     t.op("wait_frames", value=97)
+    t.check("nativeZombies.0.pressureRangeVisible", False)
     t.save("waited")
+    # 不读档直接开波，原击的 0.18 秒尚未耗尽，也不能重新亮框。
+    t.act("start")
+    t.act("pause")
+    t.check("nativeZombies.0.pressureRangeVisible", False)
+    t.shot("next_wave")
+    t.load("waited")
+    t.act("pause")
     t.act("save")
     t.act("reload")
     t.op("wait_frames", value=5)
@@ -345,6 +358,10 @@ def handoff():
     t.act("start")
     t.act("pause")
     hit("immediate")
+    t.check("nativeZombies.0.pressureRangeVisible", True)
+    t.load("immediate")
+    t.check("nativeZombies.0.pressureRangeVisible", False)
+    t.save("active_reload")
     t.act("pause")
     t.op("wait_seconds", value=1.1)
     t.act("pause")
@@ -728,7 +745,7 @@ def verify():
 
     shots = {
         "construction": ["all", "speaking", "idle", "done", "drag", "library", "locked_library", "preview", "locked", "short", "remove", "quota", "return"],
-        "handoff": ["first_load", "before", "after"],
+        "handoff": ["first_load", "strike", "before", "next_wave", "after"],
         "field_devices": ["probes", "support", "early_support", "health", "shared", "low_power", "shield", "frozen"]
                          + [f"guide_{topic}" for topic in range(53, 65)],
         "replant": ["melon", "restored"],
@@ -771,6 +788,7 @@ def verify():
     assert len(window) == 1 and 0 < window[0]["remaining"] < 1
     assert window == waited["extraData"]["pressureWindow"] == reloaded["extraData"]["pressureWindow"]
     assert guard("hit")["helmHealth"] == guard("immediate")["helmHealth"] == reloaded["helmHealth"]
+    assert guard("active_reload")["extraData"]["pressureWindow"] == guard("immediate")["extraData"]["pressureWindow"]
     assert guard("expired")["helmHealth"] == reloaded["helmHealth"] - window[0]["damage"]
     before = workshop("field_devices", "after_automatic")
     after = workshop("field_devices", "loaded")

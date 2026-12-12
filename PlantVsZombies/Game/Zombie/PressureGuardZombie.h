@@ -24,6 +24,8 @@ public:
     void LoadExtraData(const nlohmann::json& j) override;
     PressureGuardRules::DamageWindow CaptureDamageWindow() const;
     float GetDamageWindowUsed() const;
+    /** 受击范围提示只属于本次袭击，留场时不随限伤账本延续。 */
+    bool IsPressureRangeVisible() const;
     int GetPressureStage() const;
 protected:
     /** 保留普通僵尸整套动作与事件，仅配置装置、生命和啃食差额。 */
@@ -36,4 +38,5 @@ private:
     void SyncEquipment() const;
     PressureGuardRules::DamageWindow mDamageWindow;
     double mLastPressureHit = -10;
+    int mLastPressureHitWave = -1; // 仅用于工坊受击提示，不入档
 };
