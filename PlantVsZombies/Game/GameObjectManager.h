@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <map>
 #include <set>
+#include <span>
 #include <thread>
 #include <functional>
 #include "GameObject.h"
@@ -126,6 +127,11 @@ public:
 
 	// 获取gameObjects引用
 	const std::vector<std::shared_ptr<GameObject>>& GetAllGameObjects() const { return mGameObjects; }
+	/** 只读观察本次绘制顺序。增删或改序后旧视图失效，下一次 DrawAll 前返回空视图。 */
+	std::span<const GameObject* const> GetCurrentDrawObjects() const {
+		if (mSortDirty) return {};
+		return mDrawObjects;
+	}
 
 	// 清空所有对象
 	void ClearAll();

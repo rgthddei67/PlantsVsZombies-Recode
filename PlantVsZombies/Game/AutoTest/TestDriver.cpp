@@ -8051,15 +8051,18 @@ bool TestDriver::BuildStateJson(const std::string& opName, nlohmann::json& out)
 	int plantPreviewCount = 0;
 	out["cellPlantPreview"] = nullptr;
 	out["plantPreview"] = nullptr;
-	// 记录已提交列表中的稳定实体 ID 顺序，用于比较悬停前后已有植物的遮挡关系。
+	// 只读实际绘制视图。逻辑容器保持创建顺序，不能用它验证同格换号或临时抬层。
 	out["plantDrawOrder"] = nlohmann::json::array();
+	for (const auto* object : GameObjectManager::GetInstance().GetCurrentDrawObjects()) {
+		const auto* plant = dynamic_cast<const Plant*>(object);
+		if (plant && plant->IsActive() && !plant->IsPreview())
+			out["plantDrawOrder"].push_back(plant->mPlantID);
+	}
+	const auto* cardManager = gs->GetCardSlotManager();
 	for (const auto& object : GameObjectManager::GetInstance().GetAllGameObjects()) {
 		auto* preview = object ? dynamic_cast<Plant*>(object.get()) : nullptr;
-		if (!preview || !preview->IsActive()) continue;
-		if (!preview->IsPreview()) {
-			out["plantDrawOrder"].push_back(preview->mPlantID);
-			continue;
-		}
+		if (!preview || !preview->IsActive() || !preview->IsPreview()) continue;
+		++plantPreviewCount;
 		const Vector pos = preview->GetPosition();
 		nlohmann::json previewState = {
 			{ "type", PlantTypeName(preview->mPlantType) },
@@ -8074,12 +8077,17 @@ bool TestDriver::BuildStateJson(const std::string& opName, nlohmann::json& out)
 			const auto animator = blover->GetAnimatorInternal();
 			previewState["flipX"] = animator && animator->GetFlipX();
 		}
-		if (preview->GetAlpha() < 0.5f) {
+		// 落点使用整株合成透明度，根动画 Alpha 和手持预览相同。
+		if (cardManager && preview == cardManager->GetCellPlantPreview()) {
+			if (const Cell* cell = cardManager->GetPlacementPreviewCell()) {
+				if (const Plant* top = board->GetTopPlantAt(cell->mRow, cell->mColumn))
+					previewState["aboveTopPlant"] = top->IsDrawnBefore(*preview);
+			}
 			++cellPlantPreviewCount;
 			out["cellPlantPreview"] = std::move(previewState);
 		}
 		else {
-			if (CardSlotManager* cardManager = gs->GetCardSlotManager()) {
+			if (cardManager) {
 				previewState["renderProbeReady"] =
 					cardManager->IsPreviewRenderProbeReady();
 				previewState["renderMouseOffsetXInt"] =
@@ -8087,7 +8095,6 @@ bool TestDriver::BuildStateJson(const std::string& opName, nlohmann::json& out)
 				previewState["renderMouseOffsetYInt"] =
 					cardManager->GetPreviewRenderMouseOffsetY();
 			}
-			++plantPreviewCount;
 			out["plantPreview"] = std::move(previewState);
 		}
 	}

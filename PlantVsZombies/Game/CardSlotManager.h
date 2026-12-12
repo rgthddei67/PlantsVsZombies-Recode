@@ -64,6 +64,7 @@ public:
 	/** 地图射界预览只读取当前正式选卡与悬停格，不创建测试目标或参与索敌。 */
 	PlantType GetPlacementPreviewType() const { return selectedCard ? selectedCard->GetGameplayPlantType() : PlantType::NUM_PLANT_TYPES; }
 	const Cell* GetPlacementPreviewCell() const { return mHoveredCell; }
+	const Plant* GetCellPlantPreview() const { return cellPlantPreview; }
 	int GetRelocationSourceID() const { return mRelocationSourceID; }
 	/** 在场景 UI 阶段提示工具卡当前需要来源或目的地。 */
 	void DrawRelocationHint(Graphics* g);
