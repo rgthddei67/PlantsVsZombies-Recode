@@ -273,7 +273,7 @@
     },
     {
       "op": "queue_ice_zombie",
-      "type": "ZOMBIE_ADAPTIVE_HELMET",
+      "type": "ZOMBIE_REINFORCED_DOOR",
       "row": 0,
       "delay": 0
     },

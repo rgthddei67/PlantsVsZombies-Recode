@@ -9,7 +9,8 @@ walking = json.loads((folder/'walking.json').read_text(encoding='utf-8'))
 units = walking['zombies']
 assert len(units) == 39
 profiles=walking["zombieBirthMovement"]
-assert len(profiles)==59
+configured = json.loads((folder.parents[2] / "resources/gamedata.json").read_text(encoding="utf-8"))["zombies"]
+assert profiles.keys() == configured.keys(), profiles.keys() ^ configured.keys()
 assert all(p["valid"] and 0<=p["minimum"]<=p["mean"]<=p["maximum"] for p in profiles.values()), profiles
 assert all(p["minimum"]<=p["lowerQuartile"]<=p["upperQuartile"]<=p["maximum"] for p in profiles.values())
 assert profiles["ZOMBIE_ICE_WORKER"]["upperQuartile"]<profiles["ZOMBIE_ICE_WORKER"]["maximum"]

@@ -726,6 +726,25 @@ int main()
 	ColdStorageSearch::Unit thrower;
 	thrower.body.x = 1000; thrower.body.health = 1000;
 	thrower.throwHealth = 1000; thrower.throwAnchorX = 682;
+	thrower.impReleaseOffsetX = 234.5f; // 实机两套身体轨道对齐后的横距，像素
+	{
+		// 固定小鬼落地后不再移动，用两条判定线夹住落点；同时覆盖原点入场和碰撞中心采样。
+		auto projection = throwTest;
+		projection.impWalkSpeed = 0;
+		projection.current = {thrower};
+		for (float offset : {0.f,22.5f}) {
+			projection.current[0].body.x = 900 - offset;
+			projection.current[0].body.blastAnchorOffset = offset;
+			for (bool roof : {false,true}) {
+				projection.roofThrow = roof;
+				const float center = roof ? 470.f : 355.f;
+				projection.houseX = center - 5;
+				check(ColdStorageSearch::Evaluate(projection,{})[2] == 0, "imp stays outside the nearer boundary");
+				projection.houseX = center + 5;
+				check(ColdStorageSearch::Evaluate(projection,{})[2] == 1, "imp crosses the farther boundary after release correction");
+			}
+		}
+	}
 	throwTest.current = {thrower};
 	ColdStorageSearch::Plant frontWall, rearTarget;
 	frontWall.x = 800; frontWall.column = 6; frontWall.health = 4000;
@@ -772,6 +791,7 @@ int main()
 	ColdStorageSearch::Unit smashingGiant, bitingAlly;
 	smashingGiant.body.x = 1000; smashingGiant.body.health = 600; smashingGiant.body.speed = 5;
 	smashingGiant.body.smashSeconds = 3; smashingGiant.throwHealth = 500; smashingGiant.throwAnchorX = 682;
+	smashingGiant.impReleaseOffsetX = thrower.impReleaseOffsetX;
 	bitingAlly.body.x = 990; bitingAlly.body.health = 10000; bitingAlly.biteDps = 80;
 	lostSmashTarget.current = {smashingGiant,bitingAlly};
 	ColdStorageSearch::Plant weakWall, coveringFire;

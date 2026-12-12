@@ -9167,6 +9167,11 @@ bool TestDriver::BuildStateJson(const std::string& opName, nlohmann::json& out)
 			zombieState["gargantuarTargetZombieID"] = gargantuar->GetActionTargetZombieID();
 			zombieState["gargantuarThrowDistanceInt"] = static_cast<int>(std::lround(
 				gargantuar->GetThrowDistance()));
+			if (gargantuar->GetPhase() == GargantuarZombie::Phase::THROWING && !gargantuar->IsMovingRight()) {
+				const float release = GargantuarZombie::GetForecastImpReleaseOffsetX(z->mZombieType);
+				zombieState["impForecastLandingX"] = ImpThrowRules::LandingX(z->GetPosition().x, release,
+					ImpThrowRules::FlightSeconds(gargantuar->GetThrowDistance()));
+			}
 			zombieState["gargantuarWeapon"] = GargantuarWeaponName(
 				gargantuar->GetWeaponVariant());
 			zombieState["gargantuarDamageStage"] = gargantuar->GetDamageStage();

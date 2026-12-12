@@ -9,6 +9,7 @@
 #include "Game/Board/Board.h"
 #include "../GameObjectManager.h"
 #include "../Plant/Plant.h"
+#include "../Plant/GameDataManager.h"
 #include "../../GameRandom.h"
 #include "../../ResourceKeys.h"
 #include "../../ResourceManager.h"
@@ -17,6 +18,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <stdexcept>
 
 namespace {
 	constexpr int kRootSpeedJitter=2; // 巨人出生根运动倍率的整数浮动范围
@@ -38,8 +40,6 @@ namespace {
 	constexpr float kColliderOffsetY = -130.0f;                // 原版碰撞框上缘相对逻辑原点 Y，单位 px
 	constexpr float kColliderWidth = 125.0f;                  // 原版巨人碰撞框宽度，单位 px
 	constexpr float kColliderHeight = 170.0f;                 // 原版巨人碰撞框高度，单位 px
-	constexpr float kThrowAnchorMinDistance = ImpThrowRules::MinimumDistance; // 半场起手距离，px
-	constexpr float kRoofThrowDistanceReduction = 180.0f;     // 原版屋顶投掷距离缩短量，单位 px
 	constexpr float kImpReleaseOffsetX = ImpThrowRules::ReleaseOffsetX; // 小鬼逻辑脱手偏移，px
 	constexpr float kButterSplatScaleMultiplier = 1.2f;      // 巨人头部黄油相对普通僵尸尺寸的倍率
 	constexpr float kIceTrapScaleMultiplier = 1.35f;          // 巨人脚底冰晶相对普通僵尸贴图尺寸的倍率
@@ -285,16 +285,30 @@ void GargantuarZombie::ApplySmashImpact()
 	mBoard->ShakeBoard(0.0f, 3.0f);
 }
 
+float GargantuarZombie::GetForecastImpReleaseOffsetX(ZombieType type)
+{
+	// ReleaseImp 最终将两个 Zombie_imp_body1 对齐，初始创建偏移会在校准中抵消。
+	const auto& data = GameDataManager::GetInstance();
+	auto bodyX = [&](ZombieType actor) {
+		const auto anim = ResourceManager::GetInstance().GetReanimation(data.GetZombieAnimName(actor));
+		const auto* track = anim ? anim->GetTrack("Zombie_imp_body1") : nullptr;
+		if (!track) throw std::runtime_error("missing imp release body track");
+		const int frame = actor == ZombieType::ZOMBIE_IMP ? anim->GetTrackFrameRange("anim_thrown").first : kThrowReleaseFrame;
+		if (frame < 0 || frame >= static_cast<int>(track->mFrames.size())) throw std::runtime_error("invalid imp release frame");
+		return data.GetZombieOffset(actor).x + track->mFrames[frame].x * data.GetZombieScale(actor);
+	};
+	return bodyX(ZombieType::ZOMBIE_IMP) - bodyX(type);
+}
+
 void GargantuarZombie::TryBeginThrow()
 {
 	if (!mHasImp || mBodyHealth > mBodyMaxHealth / 2 || !mBoard || !mAnimator) return;
 	const int anchorColumn = std::min(5, mBoard->mColumns - 1);
 	const float anchorX = mBoard->GetCellCenterPosition(mRow, anchorColumn).x;
 	// 原版只允许巨人在房屋对面的半场起手；必须保留方向，越线后不能因绝对距离增大而重新获准投掷。
-	float distance = GetPosition().x - anchorX;
-	if (distance <= kThrowAnchorMinDistance) return;
-	if (mBoard->IsRoofBackground()) distance -= kRoofThrowDistanceReduction;
-	mThrowDistance = std::max(kThrowAnchorMinDistance, distance);
+	const float distance = ImpThrowRules::ThrowDistance(GetPosition().x - anchorX, mBoard->IsRoofBackground());
+	if (distance <= 0) return;
+	mThrowDistance = distance;
 	mPhase = Phase::THROWING;
 	mThrowReleased = false;
 	PlayTrackOnce("anim_throw", "", kThrowClipSpeed, 0.1f);

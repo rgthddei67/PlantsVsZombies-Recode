@@ -207,6 +207,7 @@ struct Unit {
 	int id = 0; // 已有实体稳定 ID；新增候选以出生序列打破威胁并列
 	float productionStopHealth = IceProduction::WorkerHealth / 3; // 对齐 Zombie::TakeBodyDamage 掉头阈值；掉头后不再生产
 	float throwHealth = 0, throwAnchorX = 0, throwWindup = 1; // 尚持小鬼的投手：触发生命、半场锚点与预计前摇；零生命阈值禁用
+	float impReleaseOffsetX = 0; // 两套动画对齐后的小鬼脱手横距，像素
 	bool mowerImmune = false, consumesOtherMowers = false; // 单位自身的清洁车交互能力，不从购买价格猜测
 	bool hijackerBoosted=false;
 	float chargeControlImmunity=0, sampledOverload=1; // 引雷免控截止秒、快照已烘焙过载倍率
@@ -598,6 +599,7 @@ struct Snapshot {
 	std::vector<int> pendingPrecisionAdditionalIDs; // 已付款的其余目标，按原身份同时结算，不另找替补
 	float pendingPrecisionRemaining = 0;
 	float impWalkSpeed=20; // Board 从小鬼实际出生画像采样，纯数值夹具保留缺省值
+	bool roofThrow = false; // 屋顶对半场门槛后的投掷距离另作修正
 	std::array<Unit,5> ritualSummons{};
 	std::vector<Rift> rifts;
 	std::vector<TemporalAnchor> temporalAnchors;

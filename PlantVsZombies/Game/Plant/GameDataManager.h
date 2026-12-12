@@ -232,6 +232,8 @@ public:
 	 * @return Vector 偏移向量，若未找到返回 (0,0)
 	 */
 	Vector GetZombieOffset(ZombieType zombieType) const;
+	/** 正式创建已注册僵尸时使用的缩放，供主线程换算动画轨道坐标。 */
+	float GetZombieScale(ZombieType zombieType) const { return mZombieInfo.at(zombieType).scale; }
 
 	/**
 	 * @brief 设置僵尸的绘制偏移量

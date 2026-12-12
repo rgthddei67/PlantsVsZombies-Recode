@@ -50,6 +50,8 @@ public:
 	int GetActionTargetColumn() const { return mTargetColumn; }
 	int GetActionTargetZombieID() const { return mTargetZombieID; }
 	float GetThrowDistance() const { return mThrowDistance; }
+	/** 主线程从两套 reanim 读取左投时的实际脱手横距（像素），不创建实体、不推进动画。 */
+	static float GetForecastImpReleaseOffsetX(ZombieType type);
 	WeaponVariant GetWeaponVariant() const { return mWeaponVariant; }
 	int GetDamageStage() const;
 	/** 返回当前伤势阶段实际应使用的头部贴图键，供表现重建与测试取证共用。 */

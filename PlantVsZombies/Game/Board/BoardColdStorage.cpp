@@ -1520,6 +1520,7 @@ void Board::PlanColdStorageAttack(bool background, ColdStorageSearch::Probe* pro
 			search.goldenTrails[row]={GetGoldenIceTrailMinX(row),GetGoldenIceTrailTimeRemaining(row)};
 		}
 		search.impWalkSpeed=GameDataManager::GetInstance().GetZombieBirthMoveSpeeds(ZombieType::ZOMBIE_IMP).speed[1];
+		search.roofThrow = IsRoofBackground();
 		const int requestedVersion = ColdStoragePolicy::SearchVersion();
 		search.searchVersion = requestedVersion;
 		search.resumePortfolio = resumePortfolio;
@@ -2054,6 +2055,7 @@ void Board::PlanColdStorageAttack(bool background, ColdStorageSearch::Probe* pro
 			if (const auto* giant = dynamic_cast<const GargantuarZombie*>(entity); giant && giant->HasImp() && !giant->HasReleasedImp()) {
 				unit.throwHealth = entity->mBodyMaxHealth*.5f;
 				unit.throwAnchorX = GetCellCenterPosition(z.row,std::min(5,mColumns-1)).x;
+				unit.impReleaseOffsetX = GargantuarZombie::GetForecastImpReleaseOffsetX(entity->mZombieType);
 			}
 			if (const auto paid = s.refundableCosts.find(z.id); paid != s.refundableCosts.end()) {
 				unit.body.purchaseCost = static_cast<float>(paid->second); // 资产沿用原成交价，不按当前品种价格重估。
@@ -2351,6 +2353,7 @@ void Board::PlanColdStorageAttack(bool background, ColdStorageSearch::Probe* pro
 			if (type == ZombieType::ZOMBIE_GARGANTUAR || type == ZombieType::ZOMBIE_REDEYE_GARGANTUAR) {
 				unit.throwHealth = unit.body.health*.5f;
 				unit.throwAnchorX = GetCellCenterPosition(row,std::min(5,mColumns-1)).x;
+				unit.impReleaseOffsetX = GargantuarZombie::GetForecastImpReleaseOffsetX(type);
 			}
 			return unit;
 		};

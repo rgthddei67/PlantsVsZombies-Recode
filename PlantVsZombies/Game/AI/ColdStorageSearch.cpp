@@ -4437,6 +4437,9 @@ Weights Evaluate(const Snapshot& s, const std::vector<Action>& plan, Constructio
 		child.body.row = units[i].body.row;
 		child.body.spawnAt = Horizon(s)+1;
 		child.body.speed = s.impWalkSpeed;
+		child.body.blastAnchorOffset = -ImpThrowRules::ColliderCenter;
+		child.body.boundsWidth = ImpThrowRules::ColliderWidth;
+		child.body.boundsOffset = -ImpThrowRules::ColliderWidth * .5f;
 		thrownChild[i] = static_cast<int>(units.size());
 		units.push_back(child); // 免费召唤既不增加付款资产，也不向玩家凭空返冰
 	}
@@ -5051,15 +5054,18 @@ Weights Evaluate(const Snapshot& s, const std::vector<Action>& plan, Constructio
 				advanceSmash(i,active,speedFactor);
 				continue; // 动作完成后下一步才恢复投掷/移动，与既有正常砸击的步进顺序一致。
 			}
+			// 活体的 x 是碰撞中心，新购单位可直接以原点入场；投掷门槛和离手均按逻辑原点计算。
+			const float throwerX = u.x + u.blastAnchorOffset;
 			if (i < originalUnits && thrownChild[i] >= 0 && u.health <= worker.throwHealth
-				&& u.x > worker.throwAnchorX+ImpThrowRules::MinimumDistance) {
+				&& throwerX > worker.throwAnchorX+ImpThrowRules::MinimumDistance) {
 				if (throwRemaining[i] < 0) throwRemaining[i] = worker.throwWindup;
 				throwRemaining[i] -= active*(speedFactor < 1 ? .5f : 1);
 				if (throwRemaining[i] <= 0) {
 					const int childIndex = thrownChild[i];
 					auto& child = units[childIndex];
-					const float flight = ImpThrowRules::FlightSeconds(u.x-worker.throwAnchorX);
-					child.body.x = u.x - ImpThrowRules::ReleaseOffsetX - ImpThrowRules::HorizontalSpeed * flight;
+					const float distance = ImpThrowRules::ThrowDistance(throwerX - worker.throwAnchorX, s.roofThrow);
+					const float flight = ImpThrowRules::FlightSeconds(distance);
+					child.body.x = ImpThrowRules::LandingX(throwerX, worker.impReleaseOffsetX, flight) - child.body.blastAnchorOffset;
 					child.body.health = ImpThrowRules::Health;
 					child.body.spawnAt = t+flight+kForecastImpLanding;
 					child.body.slow = u.slow;
