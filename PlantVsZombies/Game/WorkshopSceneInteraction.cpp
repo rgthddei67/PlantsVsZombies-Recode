@@ -40,6 +40,7 @@ void WorkshopScene::CancelTool() {
     mTracedWire.reset();
     mLastMachineClick = -1;
     mContinuousTouch = false;
+    mBindingMachine = mRegionStart = -1;
     ClearFrontPreview();
     mTool = Tool::Inspect; mWireSource = -1; mSelected = -1;
     mFrontTool = FrontTool::Inspect; mSelectedShooter = -1;
@@ -61,6 +62,10 @@ const char* WorkshopScene::ToolName() const {
     case Tool::WireB: return "接 B 线";
     case Tool::Power: return "接供电线";
     case Tool::ChooseReactor: return "核电定位";
+    case Tool::Region: return "框选";
+    case Tool::Paste: return "粘贴";
+    case Tool::PickBox: return "接电";
+    case Tool::ReturnAmmo: return "退料";
     default: return "查看";
     }
 }
@@ -91,7 +96,7 @@ void WorkshopScene::RotateMachine(int target) {
     }
 }
 
-/** 左键松开才提交格位操作；一旦识别为拖动，本次手势无论在哪松开都不施工。 */
+/** 左键松开才提交格位操作；框选拖动只生成选区，其他工具拖动只移镜头。 */
 void WorkshopScene::UpdateFactoryInput() {
     auto& input = GameAPP::GetInstance().GetInputHandler();
     const auto point = input.GetMousePosition();
@@ -166,6 +171,10 @@ void WorkshopScene::DrawInteraction(Graphics* g) {
         else if (!power) instruction = "轻点选择 · 单指拖图 · 双指缩放";
     }
     if (mTool == Tool::ChooseReactor) instruction = "点选高亮的机组，打开本波启动配置";
+    if (mTool == Tool::Region) instruction = mRegionStart >= 0 ? "点对角格结束框选" : "拖出矩形，或依次点两个对角格";
+    if (mTool == Tool::Paste) instruction = "点左上角放置 · 可连续施工 · 点查看结束";
+    if (mTool == Tool::PickBox) instruction = "点一只配电箱，把选区里的耗电机器接过去";
+    if (mTool == Tool::ReturnAmmo) instruction = "点接收旧料的弹药仓，装不下的留在前线";
     const auto signalHint = PausedSignalHint();
     const auto selectedType = mSelected >= 0 ? World().Cells()[mSelected].type : Workshop::Machine::Empty;
     const bool signalView = wiring || (mTool == Tool::Inspect && (Workshop::IsLogic(selectedType)

@@ -8,6 +8,7 @@
 
 class Board;
 class Shooter;
+class Animator;
 class Plant;
 
 /** 独立基地入口。工坊存档、解锁、暂停和败局检查点均不借用冒险状态。 */
@@ -35,8 +36,8 @@ private:
     static constexpr float kGridX = 16, kGridY = 168; // 工厂视口起点，逻辑像素；上方保留工具状态条
     static constexpr float kViewW = 780, kViewH = 410; // 工厂视口尺寸，逻辑像素
     static constexpr float kCellW = 64, kCellH = 64; // 工厂世界格尺寸，像素
-    enum class Tool { Inspect, Build, Remove, WireA, WireB, Power, ChooseReactor };
-    enum class FrontTool { Inspect, Plant, Remove };
+    enum class Tool { Inspect, Build, Remove, WireA, WireB, Power, ChooseReactor, Region, Paste, PickBox, ReturnAmmo };
+    enum class FrontTool { Inspect, Plant, Remove, Bind };
     enum class Pending { None, Back, Reset, Retry };
     std::unique_ptr<Board> mBoard;
     Workshop::World& World() const;
@@ -83,6 +84,7 @@ private:
     std::vector<std::string> mTooltipLines;
     Vector mTooltipPosition;
     std::vector<std::shared_ptr<Button>> mMachineButtons;
+    std::shared_ptr<Button> mCatalogGuideButton;
     std::vector<std::shared_ptr<Button>> mMachineGuideButtons;
     std::shared_ptr<GameMessageBox> mCatalog;
     std::weak_ptr<GameMessageBox> mDismissibleDialog; // 仅帮助/重开确认可用 Esc 关闭，失败和坏档提示必须明确处理
@@ -142,6 +144,35 @@ private:
     void DrawGameObjects(Graphics* g) override;
     bool RebuildFrontline(const nlohmann::json& document);
     void CreateControls();
+    enum class Desk { Work, Library, StoreLayout, Retrofit, ReturnAmmo, Remove };
+    Desk mDeskPage = Desk::Work;
+    std::shared_ptr<GameMessageBox> mDesk;
+    std::shared_ptr<Button> mWorkshopDeskButton, mRetrofitButton;
+    std::map<std::string, std::shared_ptr<Button>> mDeskControls;
+    std::shared_ptr<Animator> mDeskDave;
+    int mAreaFirst = -1, mAreaLast = -1, mRegionStart = -1;
+    int mBindingMachine = -1, mReturnRow = -1, mOverwriteSlot = -1;
+    Workshop::Ammo mReturnItem = Workshop::Ammo::Pea;
+    Workshop::Layout mClipboard;
+    // 方案库打开时只解析一次；施工时按落点和当前余额重新核价。
+    struct LayoutPreview { Workshop::Layout plan; Workshop::Quote quote; };
+    std::array<LayoutPreview, Workshop::LayoutSlots> mLayoutPreviews;
+    Workshop::Batch mUpgradeChoice = Workshop::Batch::Maximize;
+    std::string mDeskNotice;
+    void OpenDesk(Desk page, bool whole = false);
+    void DrawDesk(Graphics* g);
+    void CloseDesk();
+    void CompleteArea(int start, int end);
+    void DrawArea(Graphics* g);
+    void DeskAction(const std::string& action);
+    void SelectLayoutSlot(int slot);
+    void SetConstructionTool(Tool tool);
+    bool ConstructionClick(int index);
+    void DrawFieldConfig(Graphics* g);
+    void ChangeFieldTarget(int kind, int direction);
+    void BeginFieldBinding();
+    void DrawFieldIndicators(Graphics* g);
+    void DrawDevice(Graphics* g, const Workshop::Cell& c, float x, float y, bool details);
     void LayoutWaveToolbar();
     void LocateScheduledReactors();
     void RequestWaveStart();
@@ -155,6 +186,7 @@ private:
     bool SubmitAction(const std::string& action, int index = -1, const std::string& type = "", int value = 0);
     void ShowError(const std::string& message, const std::string& title = "工坊提示");
     void ConfirmReset();
+    bool OfferFieldGuide() const;
     void ShowHelp();
     void OpenPractice(int lesson = 0);
     /** 图解入口固定打开主题对应课程，其余主题明确标为基础练习。 */

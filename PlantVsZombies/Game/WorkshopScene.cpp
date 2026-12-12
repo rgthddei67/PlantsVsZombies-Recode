@@ -90,6 +90,7 @@ Workshop::World& WorkshopScene::World() const { return mBoard->GetWorkshop(); }
 bool WorkshopScene::RebuildFrontline(const nlohmann::json& document) {
     if (mWireListDialog) mWireListDialog->Close();
     mWireListDialog.reset(); mTracedWire.reset();
+    CloseDesk();
     CloseCommissions();
     ClosePractice();
     if (mReasonDialog) mReasonDialog->Close();
@@ -122,7 +123,7 @@ bool WorkshopScene::RebuildFrontline(const nlohmann::json& document) {
     return true;
 }
 bool WorkshopScene::ShouldPauseWorld() const {
-    return mPaused || mLoadFailed || World().State() == Workshop::Phase::Dead || mUIManager.HasActiveStandardDialog();
+    return mPaused || mLoadFailed || (mDesk && mDesk->IsActive()) || World().State() == Workshop::Phase::Dead || mUIManager.HasActiveStandardDialog();
 }
 
 bool WorkshopScene::SimulatesWorld() const {
@@ -188,7 +189,8 @@ void WorkshopScene::OnEnter() {
     }
     mChoosingDifficulty = mFirstVisit && (!GameAPP::mAutoTestMode || TestDriver::GetInstance().WorkshopDifficultyDialog());
     auto& resources = ResourceManager::GetInstance();
-    mResourcesReady = resources.HasReanimation("NormalZombie") && resources.HasReanimation("PeaShooter") && resources.HasReanimation("SnowPeaShooter") && resources.HasReanimation("FirePea");
+    mResourcesReady = resources.HasReanimation(ResourceKeys::Reanimations::REANIM_CRAZY_DAVE)
+        && resources.HasReanimation("NormalZombie") && resources.HasReanimation("PeaShooter") && resources.HasReanimation("SnowPeaShooter") && resources.HasReanimation("FirePea");
     for (const auto& threat : Workshop::Threats)
         mResourcesReady = resources.HasReanimation(GameDataManager::GetInstance().GetZombieAnimName(threat.type)) && mResourcesReady;
     // 身体动画注册成功并不代表独立枪头、投掷物和随耐久换图的装备可用。
@@ -229,6 +231,7 @@ void WorkshopScene::OnExit() {
     SDL_AndroidSendMessage(kWorkshopToolbarCommand, 0);
 #endif
     GameAPP::GetInstance().GetInputHandler().SetTouchViewport(std::nullopt);
+    CloseDesk(); mWorkshopDeskButton.reset(); mRetrofitButton.reset();
     CloseCommissions(); mCommissionsButton.reset();
     ClosePractice();
     if (mReasonDialog) mReasonDialog->Close();
@@ -383,7 +386,8 @@ void WorkshopScene::CreateControls() {
     mFitButton = MakeButton("　全图", 670, 92, 95, [this] { FitFactory(); });
     mZoomOutButton = MakeButton("－", 775, 92, 45, [this] { ZoomFactory(mMapZoom / 1.2f, Vector(kGridX + kViewW / 2, kGridY + kViewH / 2)); });
     mZoomInButton = MakeButton("＋", 827, 92, 45, [this] { ZoomFactory(mMapZoom * 1.2f, Vector(kGridX + kViewW / 2, kGridY + kViewH / 2)); });
-    mCatalogButton = MakeButton("建造图册  [B]", 813, 148, 265, [this] { OpenCatalog(); }, 33, 18);
+    mCatalogButton = MakeButton("建造图册  [B]", 813, 148, 152, [this] { OpenCatalog(); }, 33, 15);
+    mWorkshopDeskButton = MakeButton("区域施工", 967, 148, 111, [this] { OpenDesk(Desk::Work,true); }, 33, 15);
     for (int slot = 0; slot < 6; ++slot) {
         auto button = MakeButton("", 813 + (slot % 3) * 90.0f, 200 + (slot / 3) * 60.0f, 86, [this, slot] {
             if (slot < static_cast<int>(mRecentMachines.size())) SelectBuild(mRecentMachines[slot]);
@@ -440,10 +444,14 @@ void WorkshopScene::LayoutWaveToolbar() {
         auto button = mUIManager.GetButton(i);
         button->SetPosition(Vector(slots[i].x, mFrontView ? 8.0f : 52.0f));
         button->SetSize(Vector(slots[i].width, 35));
+        if (i == 3) button->SetText(OfferFieldGuide() ? "　电路图解" : "　图解",ResourceKeys::Fonts::FONT_FZCQ,16);
     }
 }
 
 std::shared_ptr<Button> WorkshopScene::GetControlButton(const std::string& action) const {
+    if (action == "construction") return mWorkshopDeskButton;
+    if (action == "retrofit") return mRetrofitButton;
+    if (auto it = mDeskControls.find(action); it != mDeskControls.end() && mDesk && mDesk->IsActive()) return it->second;
     if (action == "commissions") return mCommissionsButton;
     if (mCommissionsDialog && mCommissionsDialog->IsActive()) {
         if (action == "commission_close") return mCommissionsDialog->GetButton(0);
@@ -497,8 +505,9 @@ std::shared_ptr<Button> WorkshopScene::GetControlButton(const std::string& actio
     if (action == "disconnect_tool") return mDisconnectButton;
     if (action == "catalog") return mCatalogButton;
     if (action == "catalog_power_box") return mCatalogPowerBoxButton;
+    if (action == "catalog_guide") return IsCatalogOpen() ? mCatalogGuideButton : nullptr;
     if (action == "catalog_close") return IsCatalogOpen() ? mCatalog->GetButton(0) : nullptr;
-    constexpr std::array<const char*, 3> categories{"catalog_production", "catalog_logistics", "catalog_logic"};
+    constexpr std::array categories{"catalog_production", "catalog_logistics", "catalog_logic", "catalog_probes", "catalog_support"};
     for (size_t i = 0; i < categories.size(); ++i)
         if (action == categories[i]) return IsCatalogOpen() ? mCatalog->GetButton(i + 1) : nullptr;
     for (size_t i = 0; i < mQuickButtons.size(); ++i)
@@ -507,6 +516,7 @@ std::shared_ptr<Button> WorkshopScene::GetControlButton(const std::string& actio
     if (action == "zoom_in") return mZoomInButton;
     if (action == "zoom_out") return mZoomOutButton;
     if (action == "sidebar_config") return mSidebarConfigButton;
+    if (action == "quota_return" && mQuotaDialog && mQuotaDialog->IsActive()) return mQuotaDialog->GetButton(2 + Workshop::AmmoCount * 2);
     if (action == "quota_all") return mAllQuotasButton;
     for (size_t row = 0; row < mQuotaButtons.size(); ++row)
         if (action == "quota_" + std::to_string(row)) return mQuotaButtons[row];
@@ -580,6 +590,11 @@ void WorkshopScene::UpdateUpgradeControls() {
         mFrontUpgradeButton->SetEnabled(mFrontView && supported && World().CanBuyUpgrade(definition->cost, plant->GetWorkshopUpgradeLevel()));
     }
     if (mFrontRemoveButton) mFrontRemoveButton->SetText(mFrontTool == FrontTool::Remove ? "　铲除中" : "　铲除", ResourceKeys::Fonts::FONT_FZCQ, 14);
+    if (mRetrofitButton) {
+        const bool shown = mFrontView && plant && Workshop::CanRetrofit(plant->mPlantType) && World().CompletedWaves() >= Workshop::RetrofitWave;
+        mRetrofitButton->SetEnabled(shown); mRetrofitButton->SetSkipDraw(!shown);
+        mRetrofitButton->SetPosition(Vector(plant && plant->mPlantType == PlantType::PLANT_ICESTORAGENUT ? 462 : 615, 48));
+    }
     const auto* nut = dynamic_cast<const IceStorageNut*>(plant);
     if (mAbilityButton) { mAbilityButton->SetText("　修复"); mAbilityButton->SetEnabled(mFrontView && nut && nut->IsReadyToActivate() && nut->CanAffordActivation()); }
     if (mAutomaticButton) { mAutomaticButton->SetText(nut && nut->IsAutomatic() ? "　自动：开" : "　自动：关"); mAutomaticButton->SetEnabled(mFrontView && nut); }
@@ -818,6 +833,7 @@ std::string WorkshopScene::WorkshopWeatherText() const {
 }
 
 void WorkshopScene::HandleGridClick(int index, Vector point) {
+    if (ConstructionClick(index)) return;
     index = World().FootprintOwner(index);
     if (index < 0) return;
     mTracedWire.reset();
@@ -875,6 +891,10 @@ void WorkshopScene::ConfirmReset() {
         .Button("取消", Vector(0, 0), Vector(200, 50), 20, [] {})
         .Button("重开基地", Vector(0, 0), Vector(200, 50), 20, [this] { mPending = Pending::Reset; }).Show();
 }
+bool WorkshopScene::OfferFieldGuide() const {
+    return !mFrontView && mSelected < 0 && mGuideSeenWave >= Workshop::Describe(Workshop::Machine::Proximity).unlockWave
+        && !TutorialSeen(Workshop::GuideKey(Workshop::MachineTopic(Workshop::Machine::Proximity)));
+}
 void WorkshopScene::ShowHelp() {
     if (mFrontView) {
         if (const auto* plant = SelectedFrontPlant()) {
@@ -883,9 +903,9 @@ void WorkshopScene::ShowHelp() {
             }
         }
     } else if (mSelected >= 0 && World().Cells()[mSelected].type != Workshop::Machine::Empty) {
-        OpenGuide(static_cast<int>(World().Cells()[mSelected].type)); return;
+        OpenGuide(Workshop::MachineTopic(World().Cells()[mSelected].type)); return;
     }
-    OpenGuide();
+    OpenGuide(OfferFieldGuide() ? Workshop::MachineTopic(Workshop::Machine::Proximity) : 0);
 }
 void WorkshopScene::ShowDeath() {
     // 战斗可在嵌套面板内结束，失败后应立即接管输入。
@@ -905,6 +925,15 @@ void WorkshopScene::Update() {
     const auto inputDialog = mUIManager.GetTopActiveMessageBox();
     const bool hadStandardDialog = mUIManager.HasActiveStandardDialog();
     Scene::Update();
+    // 施工单暂停战斗。戴夫仅作 UI 头像，按素材帧率播放，不推进游戏或派发战斗事件。
+    if (mDeskDave && mDesk && mDesk->IsActive()) {
+        const auto& data = *mDeskDave->GetReanimation();
+        const auto [begin,end] = data.GetTrackFrameRange(mDeskDave->GetCurrentTrackName());
+        const float frame = mDeskDave->GetCurrentFrame() + data.mFPS * DeltaTime::GetUnscaledDeltaTime();
+        if (frame >= end && mDeskDave->GetCurrentTrackName() == "anim_idle") mDeskDave->SetCurrentFrame(static_cast<float>(begin));
+        else if (frame >= end) mDeskDave->PlayTrack("anim_idle",1,0);
+        else mDeskDave->SetCurrentFrame(std::max(frame,static_cast<float>(begin)));
+    }
     const int health = World().Health();
     if (health < mLastBaseHealth && health > 0) {
         mBreachNoticeUntil = SDL_GetTicks64() + kBreachNoticeMs;
@@ -946,6 +975,7 @@ void WorkshopScene::Update() {
         else if (inputDialog == mGuide) CloseGuide();
         else if (inputDialog == mCleanupDialog) mCleanupDialog->Close();
         else if (inputDialog == mPipeMap) mPipeMap->Close();
+        else if (inputDialog == mDesk) CloseDesk();
         else if (inputDialog == mMachineConfig) CloseMachineConfig();
         else if (inputDialog == mCatalog) CloseCatalog();
         else if (inputDialog == mPlantCatalog) ClosePlantCatalog();
@@ -962,6 +992,7 @@ void WorkshopScene::Update() {
     if (!modal) {
         auto& input = GameAPP::GetInstance().GetInputHandler();
         if (input.IsKeyPressed(SDLK_ESCAPE) || input.IsMouseButtonPressed(SDL_BUTTON_RIGHT)) CancelTool();
+        if (!mFrontView && input.IsKeyPressed(SDLK_g)) { OpenDesk(Desk::Work,true); return; }
         if (!mFrontView && input.IsKeyPressed(SDLK_p)) SelectTool(Tool::Power);
         if (!mFrontView && input.IsKeyPressed(SDLK_r)) RotateMachine(HoveredMachine());
         if (!UpdateViewportTouch()) {
@@ -1134,6 +1165,22 @@ void WorkshopScene::UpdateTooltip() {
             }
             if (type == Workshop::Machine::Counter) lines.push_back(std::string("计量：")
                 + std::array<const char*, 3>{"信号上升沿", "来源机器的实际产出", "来源机器的实际出库/发射"}[static_cast<int>(cell.counterMode)] + "；B 清零");
+            if (Workshop::IsFieldDevice(type)) {
+                if (type != Workshop::Machine::ChargeProbe) {
+                    std::string target = std::format("第 {} 路",cell.route+1);
+                    if (Workshop::UsesPlantSlot(type) || type == Workshop::Machine::Proximity) {
+                        const auto* plant = Workshop::FindPlant(static_cast<PlantType>(cell.field.species));
+                        if (!plant || type != Workshop::Machine::HealthProbe) target += std::format(" · 第 {} 列",cell.field.column+1);
+                        if (plant) target += std::string(" · ")+plant->name;
+                        else if (Workshop::UsesPlantSlot(type)) target += cell.field.shell ? " · 南瓜" : " · 内层";
+                    }
+                    lines.push_back(target);
+                }
+                if (Workshop::IsSupport(type)) {
+                    const auto& spec = Workshop::Support(type);
+                    lines.push_back(std::format("每次 {:.2f} kWh · 同类冷却 {:.0f} 秒",spec.kwh,spec.cooldown));
+                }
+            }
             if (type == Workshop::Machine::EnemySensor) lines.push_back(std::format("监视路线敌人达到 {} 只时输出开（高）", cell.setting));
             if (type == Workshop::Machine::Cooler) lines.push_back(cell.recipe == 1 ? "当前配方：冰瓜" : "当前配方：寒冰豌豆");
             if (type == Workshop::Machine::SalvagePort || type == Workshop::Machine::Recycler)
@@ -1247,6 +1294,7 @@ void WorkshopScene::DrawMachineVisual(Graphics* g, const Workshop::Cell& cell, f
     g->DrawRect(x + 3, y + 3, 45, 46, glm::vec4(179, 188, 141, 255));
     for (float dx : {6.0f, 44.0f}) for (float dy : {6.0f, 45.0f})
         g->FillCircle(x + dx, y + dy, 1.5f, glm::vec4(211, 211, 169, 255));
+    if (Workshop::IsFieldDevice(cell.type)) { DrawDevice(g,cell,x,y,details); return; }
     if (cell.type == M::WellPump) {
         const glm::vec4 iron(49,81,86,255), aqua(111,205,203,255);
         g->FillRect(x+7,y+37,37,6,iron); g->FillRect(x+14,y+17,13,21,iron);
@@ -1458,6 +1506,15 @@ int WorkshopScene::DrawReactorAlert(Graphics* g, int right) const {
 
 /** 两个视图都常驻展示基地生命。剩余格数和数字在色觉差异下仍可辨认。 */
 void WorkshopScene::DrawBaseHealth(Graphics* g, float x, float y, float width) const {
+    // 施工单暂停战斗。戴夫仅作 UI 头像，按素材帧率播放，不推进游戏或派发战斗事件。
+    if (mDeskDave && mDesk && mDesk->IsActive()) {
+        const auto& data = *mDeskDave->GetReanimation();
+        const auto [begin,end] = data.GetTrackFrameRange(mDeskDave->GetCurrentTrackName());
+        const float frame = mDeskDave->GetCurrentFrame() + data.mFPS * DeltaTime::GetUnscaledDeltaTime();
+        if (frame >= end && mDeskDave->GetCurrentTrackName() == "anim_idle") mDeskDave->SetCurrentFrame(static_cast<float>(begin));
+        else if (frame >= end) mDeskDave->PlayTrack("anim_idle",1,0);
+        else mDeskDave->SetCurrentFrame(std::max(frame,static_cast<float>(begin)));
+    }
     const int health = World().Health();
     const glm::vec4 panel = health <= 1 ? glm::vec4(127, 39, 34, 255) : glm::vec4(69, 60, 42, 255);
     const glm::vec4 filled = health <= 1 ? glm::vec4(255, 198, 122, 255) : glm::vec4(153, 215, 129, 255);
@@ -1530,6 +1587,7 @@ void WorkshopScene::DrawWorkshop(Graphics* g) {
         Text(preview.names, 655, 27, 13, kGreen);
     }
     DrawFactoryMap(g);
+    DrawArea(g);
     DrawFactoryPanel(g);
     const auto weather = WorkshopWeatherText();
     g->FillRect(17, 550, 12 + g->MeasureTextWidth(weather, ResourceKeys::Fonts::FONT_FZCQ, 13), 21, glm::vec4(241, 232, 193, 225));
@@ -1577,6 +1635,16 @@ nlohmann::json WorkshopScene::Inspect() const {
     j["factoryTextureReady"] = ResourceManager::GetInstance().GetTexture(ResourceKeys::Textures::IMAGE_BACKGROUND_WORKSHOP_GARDEN, false) != nullptr;
     j["savePath"] = mSavePath;
     j["frontView"] = mFrontView;
+    j["deskOpen"] = mDesk && mDesk->IsActive(); j["deskPage"] = static_cast<int>(mDeskPage);
+    j["areaFirst"] = mAreaFirst; j["areaLast"] = mAreaLast;
+    j["layoutSlots"] = GameAPP::GetInstance().mWorkshopLayouts;
+    j["deskNotice"] = mDeskNotice;
+    j["configNotice"] = mConfigNotice;
+    j["bindingMachine"] = mBindingMachine;
+    if (mDesk && mDesk->IsActive() && mDeskPage == Desk::Work) {
+        const auto quote = World().BatchQuote(mAreaFirst,mAreaLast,mUpgradeChoice);
+        j["quote"] = {{"cost",quote.cost},{"count",quote.count},{"skipped",quote.skipped},{"error",quote.error}};
+    }
     j["frontTool"] = static_cast<int>(mFrontTool); j["frontBuildType"] = static_cast<int>(mFrontBuildType);
     j["plantCatalogOpen"] = mPlantCatalog && mPlantCatalog->IsActive();
     j["guideOpen"] = mGuide && mGuide->IsActive(); j["guideSeenWave"] = mGuideSeenWave;
@@ -1678,6 +1746,10 @@ nlohmann::json WorkshopScene::Inspect() const {
             if (p->mPlantType == PlantType::PLANT_THREEPEATER || p->mPlantType == PlantType::PLANT_MAGNETSHROOM || p->mPlantType == PlantType::PLANT_MENDINGCOTTON) {
                 nlohmann::json extra; p->SaveExtraData(extra); plant["extra"] = std::move(extra);
             }
+            plant["attackMultiplier"] = p->GetAttackSpeedMultiplier();
+            plant["retrofit"] = static_cast<int>(p->GetRetrofit());
+            plant["controlRemaining"] = p->ControlRemaining();
+            plant["controlCooldown"] = p->ControlCooldownLeft();
             j["nativePlants"].push_back(plant);
             const auto layer = p->mPlantType == PlantType::PLANT_PUMPKINSHELL ? "nativePumpkinsByCell" : "nativePlantsByCell";
             j[layer][std::to_string(p->mRow) + "_" + std::to_string(p->mColumn)] = plant;
@@ -1701,7 +1773,7 @@ nlohmann::json WorkshopScene::Inspect() const {
     j["nativeBullets"] = nlohmann::json::array();
     for (int id : mBoard->mEntityRegistry.GetAllBulletIDs()) if (const auto* bullet = mBoard->mEntityRegistry.GetBullet(id); bullet && bullet->IsActive())
         j["nativeBullets"].push_back({{"id", id}, {"row", bullet->mRow}, {"damage", bullet->GetBulletDamage()},
-            {"heavy", bullet->IsWorkshopHeavyShot()}, {"flamed", bullet->IsWorkshopFlamedShot()}, {"deepFreeze", bullet->IsDeepFreezeShot()}, {"hitIDs", bullet->GetWorkshopHitZombieIDs()}});
+            {"enhanced",bullet->EnhancedWorkshopShot()}, {"heavy", bullet->IsWorkshopHeavyShot()}, {"flamed", bullet->IsWorkshopFlamedShot()}, {"deepFreeze", bullet->IsDeepFreezeShot()}, {"hitIDs", bullet->GetWorkshopHitZombieIDs()}});
     j["saveFailed"] = mSaveFailed;
     j["tooltipVisible"] = !mTooltipLines.empty();
     j["tooltipLines"] = mTooltipLines;

@@ -706,6 +706,255 @@
 [ZOMBIE_ENGINEERING_SHIP_DESCRIPTION]
 水岸植物园的两栖首领。船壳关闭时抵挡一半普通攻击，水炮预警后冲击前线三格，每轮炮击后派出护卫。半血增援后启用双连炮，每发重新锁格预警，后续护卫也更强。警铃草可打断整轮连射，锚藕只能阻止换行；抓住开舱散热的弱点，击沉船体并清场即可获胜。
 
+[WORKSHOP.retrofit.pumpkin.passive.name]
+厚壳
+[WORKSHOP.retrofit.pumpkin.passive.effect]
+最大生命提高 50%。
+[WORKSHOP.retrofit.pumpkin.wired.name]
+应急护壳
+[WORKSHOP.retrofit.pumpkin.wired.effect]
+5 秒内免受普通伤害。
+
+[WORKSHOP.retrofit.ice_nut.passive.name]
+加厚冰层
+[WORKSHOP.retrofit.ice_nut.passive.effect]
+最大生命提高 50%。
+[WORKSHOP.retrofit.ice_nut.wired.name]
+电力修复
+[WORKSHOP.retrofit.ice_nut.wired.effect]
+立即恢复 1500 点生命。
+
+[WORKSHOP.retrofit.wintermelon.passive.name]
+扩散冰雾
+[WORKSHOP.retrofit.wintermelon.passive.effect]
+横向溅射宽度翻倍。
+[WORKSHOP.retrofit.wintermelon.wired.name]
+急速蓄冷
+[WORKSHOP.retrofit.wintermelon.wired.effect]
+5 秒内下一颗普通冰瓜带深寒。
+
+[WORKSHOP.retrofit.heavy_gatling.passive.name]
+穿透弹头
+[WORKSHOP.retrofit.heavy_gatling.passive.effect]
+每颗重弹最多命中 3 个目标。
+[WORKSHOP.retrofit.heavy_gatling.wired.name]
+连射加速
+[WORKSHOP.retrofit.heavy_gatling.wired.effect]
+5 秒内攻速提高 50%。
+
+[WORKSHOP.retrofit.rapid_magnet.passive.name]
+双磁芯
+[WORKSHOP.retrofit.rapid_magnet.passive.effect]
+每次最多吸取 2 件装备。
+[WORKSHOP.retrofit.rapid_magnet.wired.name]
+强磁脉冲
+[WORKSHOP.retrofit.rapid_magnet.wired.effect]
+立即尝试吸取最多 3 件装备。
+
+[WORKSHOP.machine.proximity.description]
+有敌人跨过指定列的右边界时，发出高信号。
+[WORKSHOP.catalog.proximity.line1]
+越过警戒线就报警
+[WORKSHOP.catalog.proximity.line2]
+按路线与列数检测
+[WORKSHOP.guide.proximity.step1]
+1. 把感应器放在工厂，双击打开配置。
+[WORKSHOP.guide.proximity.step2]
+2. 选择要看的路线和警戒列。列号从房屋向右数。
+[WORKSHOP.guide.proximity.step3]
+3. 用 B 线先点感应器，再点装填口。
+[WORKSHOP.guide.proximity.tip]
+敌人离开警戒区后恢复低信号。想保留警报，可接记忆器。
+[WORKSHOP.guide.proximity.example]
+把装填口方案 2 设为第三路。有敌人越过第三路第六列，就切过去。
+
+[WORKSHOP.machine.health_probe.description]
+检测单格或本路某品种的剩余生命比例。
+[WORKSHOP.catalog.health_probe.line1]
+低于设定血量报警
+[WORKSHOP.catalog.health_probe.line2]
+可只看外层南瓜
+[WORKSHOP.guide.health_probe.step1]
+1. 双击设置路线、列和血量百分比。
+[WORKSHOP.guide.health_probe.step2]
+2. 选内层或南瓜，也可按同路某品种查找伤员。
+[WORKSHOP.guide.health_probe.step3]
+3. 从检测器接 B 线到装填口，方案 2 送维修包。
+[WORKSHOP.guide.health_probe.tip]
+按生命比例最低的在场目标判断，空格不报警。失去整株请用防线检测器。
+[WORKSHOP.guide.health_probe.example]
+冰仓坚果低于四成血时，调一条装填线给它补维修包。
+
+[WORKSHOP.machine.heavy_probe.description]
+本路有巨人、投篮车或冰车时输出高信号。
+[WORKSHOP.catalog.heavy_probe.line1]
+发现重型敌人就报警
+[WORKSHOP.catalog.heavy_probe.line2]
+按路线监测
+[WORKSHOP.guide.heavy_probe.step1]
+1. 配置想要防守的路线。
+[WORKSHOP.guide.heavy_probe.step2]
+2. 重型敌情器接与门 A，同路的敌情器门槛设为 3，接与门 B。
+[WORKSHOP.guide.heavy_probe.step3]
+3. 从与门接到装填口 A，两个条件都达成才放行。
+[WORKSHOP.guide.heavy_probe.tip]
+巨人和红眼巨人都能触发。敌人濒死或被魅惑后不再计入。
+[WORKSHOP.guide.heavy_probe.example]
+既有重型敌人又有大群敌人时，才开放备用装填口。
+
+[WORKSHOP.machine.vacancy.description]
+主植物或南瓜头消失时报警，两层分开看。
+[WORKSHOP.catalog.vacancy.line1]
+空格报警
+[WORKSHOP.catalog.vacancy.line2]
+可指定内层或外壳
+[WORKSHOP.guide.vacancy.step1]
+1. 双击指定路线、列和要保护的层。
+[WORKSHOP.guide.vacancy.step2]
+2. 把检测器接到装填口 B，方案 2 给失守路线。
+[WORKSHOP.guide.vacancy.step3]
+3. 补回指定层就能恢复原有供弹方案。
+[WORKSHOP.guide.vacancy.tip]
+一开始就是空格也会报警。补种机先记住目标，再把两台设备接起来。
+[WORKSHOP.guide.vacancy.example]
+比如第三路前排还有南瓜，壳里的射手没了。检测内层就能发现。
+
+[WORKSHOP.machine.fire_watch.description]
+有敌时，检测整轮缺弹或该路持续停火。
+[WORKSHOP.catalog.fire_watch.line1]
+断供或停火时报警
+[WORKSHOP.catalog.fire_watch.line2]
+空闲路线不报警
+[WORKSHOP.guide.fire_watch.step1]
+1. 选择路线，设置能容忍的停火秒数。
+[WORKSHOP.guide.fire_watch.step2]
+2. 有射手凑不齐一轮弹药，或本路持续没开火，就报警。
+[WORKSHOP.guide.fire_watch.step3]
+3. 接装填口 B，把备用方案指向这一路。
+[WORKSHOP.guide.fire_watch.tip]
+只有敌人在场才检测。重装机枪至少需要四颗普通弹才能开火。
+[WORKSHOP.guide.fire_watch.example]
+三路库存只剩三颗豆子，机枪开不了火。让备用装填口赶快补豆。
+
+[WORKSHOP.machine.charge_probe.description]
+检测全厂电池余量，占总容量的比例低于门槛时报警。
+[WORKSHOP.catalog.charge_probe.line1]
+储电低于门槛报警
+[WORKSHOP.catalog.charge_probe.line2]
+监测全厂，不分支路
+[WORKSHOP.guide.charge_probe.step1]
+1. 双击设定最低电量百分比。
+[WORKSHOP.guide.charge_probe.step2]
+2. 把检测器接到非门 A，再把非门接到次要配电箱 A。
+[WORKSHOP.guide.charge_probe.step3]
+3. 电量低时关闭次要支路，电量回升后重新开机。
+[WORKSHOP.guide.charge_probe.tip]
+非门会把信号反过来。主供弹和井泵请留在另一只配电箱上。
+[WORKSHOP.guide.charge_probe.example]
+光伏出力下降时，先给关键支路留电。
+
+[WORKSHOP.machine.overdrive.description]
+短时间提高一路射手的攻击速度，仍按原规则消耗弹药。
+[WORKSHOP.catalog.overdrive.line1]
+整路火力加速
+[WORKSHOP.catalog.overdrive.line2]
+消耗储电 · 同类共冷却
+[WORKSHOP.guide.overdrive.step1]
+1. 双击选择路线，给本路备足弹药。
+[WORKSHOP.guide.overdrive.step2]
+2. 把同路重型敌情器接到超频站 A。
+[WORKSHOP.guide.overdrive.step3]
+3. 有重敌和射手时自动启动，也能在配置页手动启动。
+[WORKSHOP.guide.overdrive.tip]
+没接线就等你下令。持续高信号会在冷却后再次尝试，全厂同类站共用冷却。
+[WORKSHOP.guide.overdrive.example]
+巨人进场后集中开火。先看前线弹仓，别让机枪提速后断粮。
+
+[WORKSHOP.machine.field_repair.description]
+用本路一个维修包修复一路中生命比例最低的一株。
+[WORKSHOP.catalog.field_repair.line1]
+优先修复最危险的植物
+[WORKSHOP.catalog.field_repair.line2]
+消耗储电和一个维修包
+[WORKSHOP.guide.field_repair.step1]
+1. 给目标路线留出维修包配额，装填口送来维修包。
+[WORKSHOP.guide.field_repair.step2]
+2. 血量检测器和维修站选同一路，接到维修站 A。
+[WORKSHOP.guide.field_repair.step3]
+3. 受伤植物和南瓜头都能修，阵亡的植物要补种。
+[WORKSHOP.guide.field_repair.tip]
+本路没包、没有伤员或电量不足时，不会消耗其他资源。
+[WORKSHOP.guide.field_repair.example]
+前排掉到四成血时自动抢修。相同设备共用全基地冷却。
+
+[WORKSHOP.machine.cryo_station.description]
+冻结指定一路仍可受冻的敌人。
+[WORKSHOP.catalog.cryo_station.line1]
+短时冻结整路
+[WORKSHOP.catalog.cryo_station.line2]
+尊重冻结免疫
+[WORKSHOP.guide.cryo_station.step1]
+1. 双击选定要拦截的路线。
+[WORKSHOP.guide.cryo_station.step2]
+2. 接同路越线感应器到发生器 A。
+[WORKSHOP.guide.cryo_station.step3]
+3. 敌人越过警戒线时发动冻结，给防线争取时间。
+[WORKSHOP.guide.cryo_station.tip]
+没有可受冻的目标就不扣电。同类设备全厂共用冷却。
+[WORKSHOP.guide.cryo_station.example]
+把警戒线放在第五列。等敌人追到坚果身边，再启动急冻。
+
+[WORKSHOP.machine.replanter.description]
+记住一格的一层和品种，失去目标时按正常条件补种。
+[WORKSHOP.catalog.replanter.line1]
+记住格位、层和品种
+[WORKSHOP.catalog.replanter.line2]
+逐级重种 · 正常付费
+[WORKSHOP.guide.replanter.step1]
+1. 先在前线种好目标，双击补种机，选「去前线记住」。
+[WORKSHOP.guide.replanter.step2]
+2. 点中心记内层，点外圈记南瓜。防线检测器接到 A。
+[WORKSHOP.guide.replanter.step3]
+3. 空缺触发后逐步补回原品种，每步照常付费、遵守冷却。
+[WORKSHOP.guide.replanter.tip]
+手动铲除会停用记忆，需重新指定。锁阵不能种。攻速等级和改装要重新买。
+[WORKSHOP.guide.replanter.example]
+冰瓜先补西瓜，再改造。每一步都需要储电，全厂补种机共用冷却。
+
+[WORKSHOP.machine.barrier.description]
+短时间保护一路植物和南瓜头，挡下普通扣血伤害。
+[WORKSHOP.catalog.barrier.line1]
+整路临时护盾
+[WORKSHOP.catalog.barrier.line2]
+消耗储电 · 同类共冷却
+[WORKSHOP.guide.barrier.step1]
+1. 配置要保护的路线。
+[WORKSHOP.guide.barrier.step2]
+2. 越线感应器接到防护站 A，检测同一路。
+[WORKSHOP.guide.barrier.step3]
+3. 有植物时启动，前线亮起防护提示。
+[WORKSHOP.guide.barrier.tip]
+压扁、直接移除等特殊效果仍保留。所有防护站共用冷却，请谨慎选时机。
+[WORKSHOP.guide.barrier.example]
+敌人冲进阵地时，给这一整路争取几秒。
+
+[WORKSHOP.machine.controller.description]
+向一株电控改装植物发出指令，使用储电和该株冷却。
+[WORKSHOP.catalog.controller.line1]
+激活电控植物
+[WORKSHOP.catalog.controller.line2]
+对准一格的一层
+[WORKSHOP.guide.controller.step1]
+1. 准备期点一株支持改装的植物，选「改装」和电控分支。
+[WORKSHOP.guide.controller.step2]
+2. 双击控制器，点「去前线指定」，再点改装好的植物。
+[WORKSHOP.guide.controller.step3]
+3. 越线感应器接控制器 A。也能在配置页试着手动启动。
+[WORKSHOP.guide.controller.tip]
+中心选内层，外圈选南瓜。常规改装不接线，电控效果和冷却随植物保存。
+[WORKSHOP.guide.controller.example]
+敌人逼近时，让机枪爆发、南瓜开盾，或命令冰瓜蓄冷。
+
 [WORKSHOP.machine.and.description]
 当 A、B 两个输入口同时满足条件时，才输出开启（高）信号。
 

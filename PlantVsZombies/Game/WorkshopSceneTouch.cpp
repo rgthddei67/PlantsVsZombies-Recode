@@ -42,11 +42,18 @@ void WorkshopScene::MoveGridPress(Vector point, float threshold) {
     if (delta.x * delta.x + delta.y * delta.y >= threshold * threshold) {
         mLeftPanning = true; mLastMachineClick = -1;
     }
-    if (mLeftPanning && !mFrontView) { mMapOffset = mLeftOffset + delta; ClampFactoryCamera(); }
+    if (mLeftPanning && !mFrontView && mTool != Tool::Region) { mMapOffset = mLeftOffset + delta; ClampFactoryCamera(); }
 }
 
 void WorkshopScene::EndGridPress(Vector point) {
     const int cell = mFrontView ? FrontCellAt(point) : FactoryCellAt(point);
+    if (!mFrontView && mTool == Tool::Region && mPressTool == Tool::Region && mLeftPending && mPressCell >= 0 && cell >= 0) {
+        const int start = mPressCell;
+        mLeftPending = mLeftPanning = false; mPressCell = -1;
+        if (start != cell || mRegionStart >= 0) CompleteArea(mRegionStart >= 0 ? mRegionStart : start,cell);
+        else mRegionStart = start;
+        return;
+    }
     const bool tap = mLeftPending && !mLeftPanning && cell >= 0 && cell == mPressCell
         && mPressTool == mTool && mFrontPressTool == mFrontTool;
     mLeftPending = mLeftPanning = false; mPressCell = -1;
@@ -72,7 +79,7 @@ bool WorkshopScene::UpdateViewportTouch() {
                 BeginGridPress(event.point);
             } else {
                 if (mMapFingers.empty()) continue; // 取消后的余指必须全部松开
-                mLeftPanning = true; mLastMachineClick = -1;
+                mLeftPanning = true; mLastMachineClick = -1; mPressCell = -1;
             }
             mMapFingers.push_back({event.finger, event.point});
             continue;

@@ -278,6 +278,7 @@ bool GameInfoSaver::SavePlayerInfoImpl(const AdventureProgression::PlayerProgres
 	j["encounteredEliteDancer"] = gameApp.mEncounteredEliteDancer;
 	j["crazyDaveTutorialsSeen"] = gameApp.mCrazyDaveTutorialsSeen;
 	j["workshopTutorialsSeen"] = gameApp.mWorkshopTutorialsSeen;
+	j["workshopLayouts"] = gameApp.mWorkshopLayouts;
 	j["stationCounterTutorialsSeen"]=gameApp.mStationCounterTutorialsSeen;
 	j["developerSelectedLevel"] = gameApp.mDeveloperSelectedLevel;
 	j["developerSelectedZombie"] = gameApp.mDeveloperSelectedZombie;
@@ -323,6 +324,7 @@ bool GameInfoSaver::LoadPlayerInfoImpl()
 	gameApp.mEncounteredEliteDancer = j.value("encounteredEliteDancer", false);
 	gameApp.mStationCounterTutorialsSeen=j.value("stationCounterTutorialsSeen",0u)&7u;
 	gameApp.mWorkshopTutorialsSeen = Workshop::ReadTutorialHistory(j);
+	gameApp.mWorkshopLayouts = Workshop::ReadLayoutLibrary(j);
 	gameApp.mCrazyDaveTutorialsSeen.clear();
 	if (auto it = j.find("crazyDaveTutorialsSeen"); it != j.end() && it->is_array()) {
 		// 旧档没有该字段时自然为空；损坏档只接收当前冒险流程内的整数关卡号。
@@ -662,6 +664,7 @@ bool GameInfoSaver::SerializeLevelDocument(Board* board, CardSlotManager* manage
 
 		nlohmann::json extraData;
 		plant->SaveExtraData(extraData);
+		if (board->IsWorkshop()) plant->SaveWorkshopRetrofit(extraData);
 		if (!extraData.empty()) {
 			p["extraData"] = extraData;
 		}
@@ -755,6 +758,7 @@ bool GameInfoSaver::SerializeLevelDocument(Board* board, CardSlotManager* manage
 		b["hitTorchwoodColumn"] = bullet->GetHitTorchwoodColumn();
 		b["workshopHeavyShot"] = bullet->IsWorkshopHeavyShot();
 		if (bullet->IsDeepFreezeShot()) b["deepFreezeShot"] = true;
+		if (bullet->EnhancedWorkshopShot()) b["workshopEnhanced"] = true;
 		b["workshopFlamedShot"] = bullet->IsWorkshopFlamedShot();
 		b["workshopHitZombieIDs"] = bullet->GetWorkshopHitZombieIDs();
 		b["hitAuroraTorchwoodColumn"] = bullet->GetHitAuroraTorchwoodColumn();
@@ -1590,6 +1594,7 @@ void GameInfoSaver::RestoreActorDocument(Board* board, const nlohmann::json& j)
 			RestoreAnimState(p, plant);
 			if (p.contains("extraData")) {
 				plant->LoadExtraData(p["extraData"]);
+				if (board->IsWorkshop()) plant->LoadWorkshopRetrofit(p["extraData"]);
 			}
 			if (p.value("imitated", false)) {
 				plant->SetImitatedAppearance(true);
@@ -1744,6 +1749,7 @@ void GameInfoSaver::RestoreRemainingDocument(Board* board, CardSlotManager* mana
 			bullet->SetRotationSpeedDegrees(
 				b.value("rotationSpeedDegrees", 0.0f));
 			bullet->SetTargetsFlying(b.value("targetsFlying", false));
+			if (b.value("workshopEnhanced", false)) bullet->EnhanceWorkshopShot();
 			bullet->RestoreWorkshopShot(b.value("workshopHeavyShot", false), b.value("workshopFlamedShot", false),
 				b.value("workshopHitZombieIDs", std::vector<int>{}));
 			bullet->SetDeepFreezeShot(b.value("deepFreezeShot", false));

@@ -1,4 +1,6 @@
+#include "Workshop/WorkshopGuide.h"
 #include "WorkshopScene.h"
+#include "Board/Board.h"
 #include "Workshop/WorkshopText.h"
 #include "../GameApp.h"
 #include <algorithm>
@@ -39,7 +41,7 @@ void WorkshopScene::OpenMachineConfig(int index) {
     auto action = [this](const std::string& name, int value = 0) { SubmitAction(name, mConfigMachine, "", value); };
     add("cfg_close", "返回", 888, 48, 88, [this] { CloseMachineConfig(); });
     add("cfg_reason", "看原因", 665, 48, 105, [this] { OpenMachineReason(mConfigMachine); });
-    add("cfg_guide", "图解", 785, 48, 88, [this, type] { OpenGuide(static_cast<int>(type)); });
+    add("cfg_guide", "图解", 785, 48, 88, [this, type] { OpenGuide(Workshop::MachineTopic(type)); });
     if (Workshop::CanUpgradeMachine(type))
         add("cfg_upgrade", "升级", 480, 48, 170, [action] { action("upgrade_machine"); });
     if (type == M::PowerBox || Workshop::IsPowerFacility(type) || Workshop::RatedPower(type) > 0)
@@ -49,6 +51,34 @@ void WorkshopScene::OpenMachineConfig(int index) {
     if (World().Unlocked(M::Switch)) {
         add("cfg_disconnect_a", "断开 A", 699, 124, 120, [action] { action("disconnect_a"); });
         add("cfg_disconnect_b", "断开 B", 835, 124, 120, [action] { action("disconnect_b"); });
+    }
+    if (Workshop::IsFieldDevice(type)) {
+        if (type != M::ChargeProbe && type != M::Controller && type != M::Replanter)
+            add("cfg_route0","选择路线",143,192,169,[this,action] { action("route0",(World().Cells()[mConfigMachine].route + 1) % Workshop::Rows); });
+        if (type == M::Proximity || type == M::HealthProbe || type == M::Vacancy)
+            add("cfg_column","切换列",327,192,130,[this] { ChangeFieldTarget(0,1); });
+        if (type == M::HealthProbe || type == M::Vacancy)
+            add("cfg_layer","选择层",470,192,137,[this] { ChangeFieldTarget(1,1); });
+        if (type == M::HealthProbe)
+            add("cfg_species","按品种",143,245,273,[this] { ChangeFieldTarget(2,1); });
+        if (Workshop::UsesPlantSlot(type)) add("cfg_bind",type == M::Replanter ? "去前线记住" : "去前线指定",
+            724,192,208,[this] { BeginFieldBinding(); });
+        if (type == M::HealthProbe || type == M::FireWatch || type == M::ChargeProbe) {
+            for (int i=0; i<4; ++i) {
+                const int delta = std::array{-5,-1,1,5}[i];
+                add("cfg_setting"+std::to_string(i),delta < 0 ? std::to_string(delta) : "+"+std::to_string(delta),
+                    481+i*114.f,302,101,[this,action,type,delta] {
+                        action("setting",std::clamp(World().Cells()[mConfigMachine].setting+delta,1,type == M::FireWatch ? 30 : 100));
+                    });
+            }
+        }
+        if (!Workshop::IsProbe(type)) {
+            add("cfg_manual","自动 / 待机",143,404,208,[action] { action("configure"); });
+            add("cfg_activate","手动启动",727,404,205,[this] {
+                mConfigNotice = mBoard->ActivateWorkshopDevice(mConfigMachine);
+                if (mConfigNotice.empty()) { mConfigNotice = "已启动，已扣除本次用电。"; SaveBase(); }
+            });
+        }
     }
     if (Workshop::HasSelectionInput(type)) {
         add("cfg_plan0", "手动方案 1", (type == M::Splitter || type == M::PowerBox ? 140.0f : 235.0f), (type == M::Splitter ? 172.0f : type == M::PowerBox ? 253.0f : 382.0f), 190, [action] { action("plan", 0); });
@@ -109,6 +139,9 @@ void WorkshopScene::OpenMachineConfig(int index) {
                 action("upper_setting", std::clamp(c.upperSetting + delta, c.setting + 1, 1000000));
             });
     }
+    if (Workshop::CanSwitchMachine(type) && !Workshop::IsFieldDevice(type) && type != M::Switch && type != M::PowerBox
+        && type != M::Cannon && type != M::Reactor && Workshop::RatedPower(type) == 0)
+        add("cfg_enabled","手动开关",140,455,190,[action] { action("configure"); });
     if (type == M::Switch || type == M::Cannon || type == M::PowerBox)
         add("cfg_manual", "自动 / 待机", type == M::Cannon ? 628.0f : type == M::PowerBox ? 565.0f : 140.0f, type == M::Cannon ? 458.0f : type == M::PowerBox ? 253.0f : 190.0f, 150, [action] { action("configure"); });
     if (Workshop::RatedPower(type) > 0 || type == M::Reactor)
@@ -196,15 +229,23 @@ void WorkshopScene::RefreshMachineConfig() {
         set("cfg_filter" + std::to_string(plan), std::string(Workshop::IsStockSensor(c.type) ? "检测：" : c.type == M::Counter ? "计量：" : "接收：") + (filter == 0 ? "普通豌豆" : filter == 1 ? "寒冰豌豆" : Workshop::AmmoName(filter)),
             !(c.type == M::Counter && c.counterMode == Workshop::CounterMode::Signal) && !(c.type == M::Splitter && c.strictSplit));
     }
+    if (Workshop::IsFieldDevice(c.type)) {
+        const auto* def = Workshop::FindPlant(static_cast<PlantType>(c.field.species));
+        set("cfg_route0",std::format("第 {} 路  ·  切换",c.route+1));
+        set("cfg_column",std::format("第 {} 列",c.field.column+1),!def);
+        set("cfg_layer",c.field.shell ? "外层南瓜" : "内层植物",!def);
+        set("cfg_species",def ? std::string("整路查找  ·  ")+def->name : "只看单格  ·  点此改查品种");
+    }
     set("cfg_counter_mode", std::string("计数：") + std::array<const char*, 3>{"信号从关到开", "来源机器产出", "来源机器出库 / 发射"}[static_cast<int>(c.counterMode)]);
     set("cfg_counter_output", c.counterOutput == Workshop::CounterOutput::Hold ? "输出：达标后保持开启" : "输出：每批完成翻转开 / 关");
+    set("cfg_enabled", c.manual ? "机器开启 · 点此关闭" : "机器关闭 · 点此开启");
     set("cfg_manual", (c.type == M::Switch || c.type == M::PowerBox) ? (c.manual ? "开关：开" : "开关：关") : (c.manual ? "自动：开" : "自动：待机"));
     if (c.type != M::Reactor) set("cfg_power", c.manual ? "加工电源：开" : "加工电源：关");
     set("cfg_fire", "手动齐射", c.type == M::Cannon && World().State() == Workshop::Phase::Assault && c.volleyRemaining == 0 && c.clock >= Workshop::CannonChargeSeconds
         && c.Inventory(static_cast<Workshop::Ammo>(World().ActiveFilter(mConfigMachine))) >= Workshop::CannonVolleySize);
     for (int i = 0; i < 4; ++i) if (auto it = mConfigControls.find("cfg_setting" + std::to_string(i)); it != mConfigControls.end()) {
         const int delta = std::array<int, 4>{-5, -1, 1, 5}[i];
-        it->second->SetEnabled(std::clamp(c.setting + delta, 1, Workshop::IsTimedLogic(c.type) ? 120 : c.type == M::StockRegulator ? c.upperSetting - 1 : 1000000) != c.setting);
+        it->second->SetEnabled(std::clamp(c.setting + delta, 1, c.type == M::FireWatch ? 30 : Workshop::IsProbe(c.type) ? 100 : Workshop::IsTimedLogic(c.type) ? 120 : c.type == M::StockRegulator ? c.upperSetting - 1 : 1000000) != c.setting);
     }
     for (int i = 0; i < 4; ++i) if (auto it = mConfigControls.find("cfg_upper" + std::to_string(i)); it != mConfigControls.end()) {
         const int delta = std::array<int, 4>{-5, -1, 1, 5}[i];
@@ -226,7 +267,7 @@ void WorkshopScene::DrawMachineConfig(Graphics* g) {
         Label(c.level == Workshop::MaxUpgradeLevel ? "已满级" : World().CompletedWaves() < Workshop::UpgradeWaves[c.level]
             ? std::format("守住第 {} 波后可升级", Workshop::UpgradeWaves[c.level]) : std::format("升级需 {} 阳光", cost), 480, 82, 12);
     }
-    Label(type == M::Feeder ? Workshop::Text("config.feeder_intro") : Workshop::Text("config.intro"), 130, 96, 15);
+    Label(Workshop::IsFieldDevice(type) ? Workshop::Describe(type).Description() : type == M::Feeder ? Workshop::Text("config.feeder_intro") : Workshop::Text("config.intro"), 130, 96, 15);
     auto connection = [&](int port) {
         const int source = c.inputs[port];
         const bool measuring = port == 0 && (Workshop::IsStockSensor(c.type) || (c.type == M::Counter && c.counterMode != Workshop::CounterMode::Signal));
@@ -242,7 +283,9 @@ void WorkshopScene::DrawMachineConfig(Graphics* g) {
     }
     if (type == M::Splitter) Label("当前方案 " + std::to_string(World().ActivePlan(mConfigMachine) + 1)
         + (!circuits ? " · 手动选择" : c.inputs[1] >= 0 ? " · B 关选1，开选2" : " · 未接 B，使用手动选择"), 530, 180, 15, kConfigGreen);
-    if (type == M::Feeder || type == M::Cannon || type == M::Cooler) {
+    if (Workshop::IsFieldDevice(type)) {
+        DrawFieldConfig(g);
+    } else if (type == M::Feeder || type == M::Cannon || type == M::Cooler) {
         DrawProfileCards(g);
     } else if (type == M::PowerBox) {
         const auto b = World().Distribution().branches[mConfigMachine];

@@ -1093,6 +1093,22 @@ bool TestDriver::ExecuteCurrent() {
 	const std::string op = cmd.value("op", "");
 	if (mInteractiveReady && op != "screenshot") return ExecuteInteractive(cmd);
 
+	// 图纸属于玩家，模拟重启时只读写测试输出目录，保持正式 PlayerInfo 的读写禁令。
+	if (op == "workshop_layout_history") {
+		auto& library = GameAPP::GetInstance().mWorkshopLayouts;
+		const auto path = FileManager::CombinePath(mOutDir, "layout-history.json");
+		const auto action = cmd.value("action", "save");
+		if (action == "clear") library = nlohmann::json::array();
+		else if (action == "save") {
+			if (!FileManager::SaveJsonFile(path, {{"workshopLayouts", library}})) Fail("方案库隔离保存失败");
+		} else if (action == "load") {
+			nlohmann::json document;
+			if (!FileManager::LoadJsonFile(path, document)) Fail("方案库隔离读取失败");
+			else library = Workshop::ReadLayoutLibrary(document);
+		} else Fail("未知方案库操作");
+		return true;
+	}
+
 	// 仅对玩家教程字段做隔离往返，正式 PlayerInfo 的读写禁令保持不变。
 	if (op == "workshop_tutorial_history") {
 		auto& history = GameAPP::GetInstance().mWorkshopTutorialsSeen;
@@ -1586,6 +1602,7 @@ bool TestDriver::ExecuteCurrent() {
 	}
 	if (op == "wait_value") {
 		// 只等待正式状态到达断言边沿，不推进动画、不直接触发能力。
+		if (!cmd.contains("equals")) { Fail("wait_value: 缺少 equals。区间检查请使用 assert_state"); return false; }
 		nlohmann::json state;
 		if (!BuildStateJson("wait_value",state)) return false;
 		std::string path = "/" + cmd.value("path","");

@@ -29,7 +29,7 @@ void ScaredyShroom::SetupPlant()
 			BulletType::BULLET_PUFF, mRow, bulletPosition, mPlantType);
 		if (!bullet) return;
 		bullet->SetBulletDamage(GetPuffDamage());
-        mBoard->RecordWorkshopPlantShot(mPlantType);
+        mBoard->RecordWorkshopPlantShot(mPlantType, mRow);
 		OnPuffFired();
 		}, true);
 }

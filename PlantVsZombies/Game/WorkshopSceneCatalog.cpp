@@ -1,3 +1,4 @@
+#include "Workshop/WorkshopGuide.h"
 #include "WorkshopScene.h"
 #include "Workshop/WorkshopText.h"
 #include "../GameApp.h"
@@ -16,8 +17,15 @@ const glm::vec4 kCatalogInk{66, 54, 35, 255}; // 图册正文颜色
 const glm::vec4 kCatalogGreen{62, 103, 48, 255}; // 分类与可建造提示颜色
 const glm::vec4 kCatalogRed{150, 53, 37, 255}; // 锁定及阳光不足提示颜色
 
+constexpr std::array kTabs{"生产", "物流 / 战术", "电路", "检测", "支援"};
+constexpr int kGuideIndex = 1 + static_cast<int>(kTabs.size());
+constexpr int kMachineCount = static_cast<int>(Workshop::Machine::Count) - 1;
+constexpr int kBoxIndex = kGuideIndex + 1 + 2*kMachineCount;
+
 int Category(Workshop::Machine type) {
     using M = Workshop::Machine;
+    if (Workshop::IsProbe(type)) return 3;
+    if (Workshop::IsSupport(type) || type == M::Controller) return 4;
     if (type == M::WellPump) return 0;
     if (Workshop::IsPowerFacility(type) || type == M::Solar || type == M::Grower || type == M::PressureGrower || type == M::Cooler || type == M::SporeGrower || type == M::MelonGrower || type == M::Recycler || type == M::RepairAssembler) return 0;
     return Workshop::IsLogic(type) ? 2 : 1;
@@ -57,9 +65,8 @@ void WorkshopScene::OpenCatalog() {
     mCatalogNotice.clear(); CancelMapGesture(); mTooltipLines.clear(); mHoverKey = -1;
     auto builder = GameMessageBox::Builder(Vector(550, 300)).Panel(1012, 552);
     builder.Button("返回", Vector(973, 47), Vector(64, 34), 16, [this] { CloseCatalog(); }, ResourceKeys::Textures::IMAGE_BUTTONSMALL, false);
-    constexpr std::array<const char*, 3> tabs{"生产", "物流 / 战术", "电路"};
-    for (int category = 0; category < 3; ++category)
-        builder.Button(tabs[category], Vector(72 + category * 172.0f, 99), Vector(160, 34), 18,
+    for (int category = 0; category < static_cast<int>(kTabs.size()); ++category)
+        builder.Button(kTabs[category], Vector(72 + category * 103.0f, 99), Vector(102, 34), 15,
             [this, category] { mCatalogCategory = category; mCatalogPage = 0; mCatalogNotice.clear(); RefreshCatalog(); }, ResourceKeys::Textures::IMAGE_BUTTONSMALL, false);
     builder.Button("图解指南", Vector(602, 99), Vector(140, 34), 16, [this] { OpenGuide(); }, ResourceKeys::Textures::IMAGE_BUTTONSMALL, false);
     for (int i = 1; i < static_cast<int>(Workshop::Machine::Count); ++i) {
@@ -73,23 +80,24 @@ void WorkshopScene::OpenCatalog() {
         }, ResourceKeys::Textures::IMAGE_BUTTONSMALL, false);
     }
     for (int i = 1; i < static_cast<int>(Workshop::Machine::Count); ++i)
-        builder.Button("图解", Vector(-2000, -2000), Vector(64, 23), 13, [this, i] { OpenGuide(i); }, ResourceKeys::Textures::IMAGE_BUTTONSMALL, false);
+        builder.Button("图解", Vector(-2000, -2000), Vector(64, 23), 13, [this, i] { OpenGuide(Workshop::MachineTopic(static_cast<Workshop::Machine>(i))); }, ResourceKeys::Textures::IMAGE_BUTTONSMALL, false);
     builder.Button("建造配电箱", Vector(790, 99), Vector(235, 34), 16, [this] {
         SelectBuild(Workshop::Machine::PowerBox); CloseCatalog(false);
     }, ResourceKeys::Textures::IMAGE_BUTTONSMALL, false);
     builder.Button("上一页", Vector(555, 47), Vector(80, 34), 14, [this] { --mCatalogPage; RefreshCatalog(); }, ResourceKeys::Textures::IMAGE_BUTTONSMALL, false);
     builder.Button("下一页", Vector(647, 47), Vector(80, 34), 14, [this] { ++mCatalogPage; RefreshCatalog(); }, ResourceKeys::Textures::IMAGE_BUTTONSMALL, false);
     mCatalog = builder.Show();
-    mCatalogPowerBoxButton = mCatalog->GetButton(5 + 2 * (static_cast<int>(Workshop::Machine::Count) - 1));
+    mCatalogPowerBoxButton = mCatalog->GetButton(kBoxIndex);
     mCatalogPowerBoxButton->SetText("　建造配电箱 · " + std::to_string(Workshop::Describe(Workshop::Machine::PowerBox).cost) + " 阳光", ResourceKeys::Fonts::FONT_FZCQ, 16);
     mCatalogPowerBoxButton->SetTextColor(glm::vec4(255, 228, 142, 255));
     mCatalog->SetCustomDraw([this](Graphics* g) { DrawCatalog(g); });
-    mCatalog->GetButton(4)->SetTextColor(glm::vec4(255, 228, 142, 255));
-    mCatalog->GetButton(4)->SetHoverTextColor(glm::vec4(255, 250, 201, 255));
+    mCatalogGuideButton = mCatalog->GetButton(kGuideIndex);
+    mCatalogGuideButton->SetTextColor(glm::vec4(255, 228, 142, 255));
+    mCatalogGuideButton->SetHoverTextColor(glm::vec4(255, 250, 201, 255));
     mMachineButtons.clear(); mMachineGuideButtons.clear();
     for (int i = 1; i < static_cast<int>(Workshop::Machine::Count); ++i) {
-        mMachineButtons.push_back(mCatalog->GetButton(i + 4));
-        mMachineGuideButtons.push_back(mCatalog->GetButton(i + 3 + static_cast<int>(Workshop::Machine::Count)));
+        mMachineButtons.push_back(mCatalog->GetButton(i + kGuideIndex));
+        mMachineGuideButtons.push_back(mCatalog->GetButton(i + kGuideIndex + kMachineCount));
         mMachineGuideButtons.back()->SetTextColor(glm::vec4(255, 228, 142, 255));
         mMachineGuideButtons.back()->SetHoverTextColor(glm::vec4(255, 250, 201, 255));
     }
@@ -99,7 +107,7 @@ void WorkshopScene::OpenCatalog() {
 void WorkshopScene::CloseCatalog(bool cancelTool) {
     if (cancelTool) CancelTool();
     if (mCatalog) mCatalog->Close();
-    mCatalog.reset(); mCatalogPowerBoxButton.reset(); mMachineButtons.clear(); mMachineGuideButtons.clear(); mCatalogNotice.clear();
+    mCatalog.reset(); mCatalogPowerBoxButton.reset(); mCatalogGuideButton.reset(); mMachineButtons.clear(); mMachineGuideButtons.clear(); mCatalogNotice.clear();
     mHoverKey = -1; mTooltipLines.clear();
 }
 
@@ -121,9 +129,9 @@ void WorkshopScene::RefreshCatalog() {
             guide->SetPosition(card.pos + Vector(card.size.x - 80, card.size.y - 28));
         } else { button->SetPosition(Vector(-2000, -2000)); guide->SetPosition(Vector(-2000, -2000)); }
     }
-    for (int category = 0; category < 3; ++category)
+    for (int category = 0; category < static_cast<int>(kTabs.size()); ++category)
         mCatalog->GetButton(category + 1)->SetTextColor(category == mCatalogCategory ? glm::vec4(255, 225, 135, 255) : glm::vec4(225, 225, 192, 255));
-    const int pager = 6 + 2 * (static_cast<int>(Workshop::Machine::Count) - 1);
+    const int pager = kBoxIndex + 1;
     mCatalog->GetButton(pager)->SetEnabled(mCatalogPage > 0);
     mCatalog->GetButton(pager + 1)->SetEnabled((mCatalogPage + 1) * kMachinesPerPage < slot);
 }
@@ -159,9 +167,9 @@ void WorkshopScene::DrawCatalog(Graphics* g) {
     Label("戴夫的施工图册", 75, 49, 27, kCatalogGreen);
     Label("阳光 " + Workshop::CompactSun(World().Energy()), 770, 55, 18);
     Label(std::format("第 {} 页", mCatalogPage + 1), 380, 59, 16);
-    for (int i = 0; i < 5; ++i) mCatalog->GetButton(i)->Draw(g);
+    for (int i = 0; i <= kGuideIndex; ++i) mCatalog->GetButton(i)->Draw(g);
     mCatalogPowerBoxButton->Draw(g);
-    const int pager = 6 + 2 * (static_cast<int>(Workshop::Machine::Count) - 1);
+    const int pager = kBoxIndex + 1;
     for (int i : {pager, pager + 1}) if (mCatalog->GetButton(i)->IsEnabled()) mCatalog->GetButton(i)->Draw(g);
     DrawMachineImage(g, Workshop::Machine::PowerBox, 800, 104, .42f);
     int slot = 0;
@@ -199,6 +207,25 @@ void WorkshopScene::DrawCatalog(Graphics* g) {
         Label(status, x + 16, y + h - 25, 13, unlocked && affordable ? kCatalogGreen : kCatalogRed);
         mMachineGuideButtons[i]->Draw(g);
         if (hover && mCatalogNotice.empty()) detail = info.Description();
+    }
+    if ((mCatalogCategory == 3 && World().Unlocked(Workshop::Machine::FireWatch))
+        || (mCatalogCategory == 4 && World().Unlocked(Workshop::Machine::Overdrive))) {
+        const bool support = mCatalogCategory == 4;
+        const bool cold = World().Unlocked(Workshop::Machine::CryoStation);
+        const auto source = !support ? Workshop::Machine::FireWatch : cold ? Workshop::Machine::Proximity : Workshop::Machine::HeavyProbe;
+        const auto target = !support ? Workshop::Machine::Feeder : cold ? Workshop::Machine::CryoStation : Workshop::Machine::Overdrive;
+        g->FillRect(72,401,956,99,glm::vec4(219,227,184,255));
+        DrawMachineImage(g,source,91,423,1.f);
+        const auto wire = SignalWireColor(support ? 0 : 1,false);
+        g->DrawLine(151,447,230,447,wire); g->DrawLine(223,440,230,447,wire); g->DrawLine(223,454,230,447,wire);
+        Label(support ? "接 A" : "接 B",170,419,16,kCatalogInk);
+        DrawMachineImage(g,target,241,423,1.f);
+        Label(!support ? "缺弹就调度" : cold ? "越线就冷冻" : "重敌来袭就加速",333,414,19,kCatalogGreen);
+        Label(support ? (cold ? "越线感应器和冷冻发生器选同一路。先点「接 A」，再依次点感应器和发生器。"
+            : "重型敌情器和火力超频站选同一路。点「接 A」，再依次点敌情器和超频站。")
+            : "把装填口的方案 2 设为缺弹路线。先点「接 B」，再依次点火力检测器和装填口。",333,445,15);
+        Label(support ? "支援成功才耗储电。双击设备可以手动启动，同类设备共用冷却。"
+            : "双击检测器设置目标和门槛。灯亮为高，能切换方案或自动启动支援。",333,472,14,kCatalogGreen);
     }
     Label(detail.empty() ? Text("catalog.build_hint") : detail, 75, 532, 15,
         mCatalogNotice.empty() ? kCatalogInk : kCatalogRed);

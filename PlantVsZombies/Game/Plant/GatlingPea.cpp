@@ -71,7 +71,8 @@ void GatlingPea::ShootBullet()
 		BulletType::BULLET_PEA, mRow, bulletPosition, mPlantType);
 	if (bullet && mBoard->IsWorkshop()) {
 		bullet->EnableWorkshopHeavyPea();
-		mBoard->RecordWorkshopPlantShot(mPlantType);
+		if (mRetrofit == Workshop::Retrofit::Passive) bullet->EnhanceWorkshopShot();
+		mBoard->RecordWorkshopPlantShot(mPlantType, mRow);
 	}
 }
 

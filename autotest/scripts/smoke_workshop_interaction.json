@@ -51,6 +51,19 @@
     },
     {
       "op": "workshop",
+      "action": "guide_close"
+    },
+    {
+      "op": "wait_frames",
+      "value": 3
+    },
+    {
+      "op": "assert_state",
+      "path": "workshop.modalOpen",
+      "equals": false
+    },
+    {
+      "op": "workshop",
       "action": "build",
       "index": 42,
       "type": "grower",

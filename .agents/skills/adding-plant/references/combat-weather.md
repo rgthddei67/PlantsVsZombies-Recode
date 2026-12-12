@@ -4,6 +4,8 @@
 
 ### 射击类惯例
 
+工坊射手在**实际发弹**时调用 `Board::RecordWorkshopPlantShot(plantType, row)`。预留弹药、前摇或空转都不应重置火力检测器的停火时间。改装分支和电控计时由 `Plant::SaveWorkshopRetrofit / LoadWorkshopRetrofit` 接在派生类 `extraData` 后统一处理，避免依赖各子类调用基类存档函数。在途弹丸自行保存发射时锁定的强化及已命中实体，读档和对象池复用都要验证。
+
 工坊供弹仅在 `Board::IsWorkshop()` 时生效：`Shooter`、`ScaredyShroom` 与 `MelonPult` 在前摇提交处通过 `ReserveWorkshopAmmo(row, plantType)` 预留对应弹种，吐弹继续走原有帧事件与 `CreatePlantBullet`，前摇和在途弹丸复用正式存档。弹种和开放名单以 `WorkshopRoster.h` 为准；单发攻击消费一份对应库存，缺弹时等待，不能互相代付。孢子只在真实发弹后增长精英胆小菇进度，断供不重置成长；冰瓜原位替换继承工坊等级和剩余生命比例。工坊冰仓坚果的手动/自动修复通过 `Workshop::World::SpendRepair` 原子扣除本路维修包与工坊阳光，`CanRepair` 用于可用性提示；缺少任一资源均不扣费。其他模式继续使用 `TrySpendPlantAbilityResource`，不可把工坊物料要求扩散到冒险或冷库。禁止给工坊复制简化射击/命中/死亡模拟。仅在该模式开放新品种时，才定义它的连发、多头或多弹耗弹契约；不能把基础豌豆射手的一次预留直接解释为所有品种的一颗弹药。实现与专项入口见 [戴夫工坊](../../../../docs/systems/WORKSHOP.md)。
 
 工坊多发攻击可通过 `ReserveWorkshopAmmo(row, plantType, count)` 原子预留整轮库存，不足时整轮等待；省略 count 仍为单发。`GatlingPea` 自己保存已付款的剩余发数，原帧事件逐发消费，Board 保存已飞出的弹丸；读档不重新付款或补发已消费事件。`Bullet` 保存工坊穿透身份、已命中实体 ID 与已点燃标记，对象池 Reset 必须一并清空，不能靠当前弹型或伤害反推这些承诺。回归入口为 `verify_workshop_commissions.py --generate` 及其可见脚本。

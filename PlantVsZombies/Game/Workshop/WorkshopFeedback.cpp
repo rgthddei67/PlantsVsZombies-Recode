@@ -7,6 +7,8 @@
 namespace Workshop {
 const char* SignalName(bool signal) { return signal ? "开（高）" : "关（低）"; }
 std::string PortLabel(const Cell& cell, int port) {
+    if (IsProbe(cell.type)) return port == 0 ? "无 A 口" : "无 B 口";
+    if (IsSupport(cell.type) || cell.type == Machine::Controller) return port == 0 ? "A 启动" : "无 B 口";
     if (cell.type == Machine::Reactor) return port == 0 ? "A 抢修许可" : "B 降至常规";
     if (port == 1) {
         if (cell.type == Machine::Cooler) return "B 配方";
@@ -40,6 +42,16 @@ std::vector<std::string> World::Explain(int index) const {
         if (depth == 0) return std::format("{}({},{})", Describe(node.type).name, at / MaxColumns + 1, at % MaxColumns + 1);
         if (node.type == Machine::EnemySensor) return node.setting == 1 ? std::format("第{}路有僵尸", node.route + 1) : std::format("第{}路敌数≥{}", node.route + 1, node.setting);
         if (node.type == Machine::StockSensor) return std::format("{}{}库存≥{}", node.inputs[0] < 0 ? std::format("第{}路", node.route + 1) : "指定机器的", AmmoName(node.filter), node.setting);
+        if (node.type == Machine::ChargeProbe) return std::format("全厂余电低于{}%",node.setting);
+        if (node.type == Machine::Proximity) return std::format("第{}路有敌人越过第{}列警戒线",node.route+1,node.field.column+1);
+        if (node.type == Machine::HeavyProbe) return std::format("第{}路出现重型敌人",node.route+1);
+        if (node.type == Machine::FireWatch) return std::format("第{}路有敌且缺弹或停火达{}秒",node.route+1,node.setting);
+        if (node.type == Machine::HealthProbe || node.type == Machine::Vacancy) {
+            const auto* plant = FindPlant(static_cast<PlantType>(node.field.species));
+            return std::format("第{}路{}{}",node.route+1,plant ? std::string(plant->name)
+                : std::format("第{}列{}",node.field.column+1,node.field.shell ? "外壳" : "内层"),
+                node.type == Machine::Vacancy ? "空缺" : std::format("血量低于{}%",node.setting));
+        }
         if (node.type == Machine::Not) {
             if (Valid(node.inputs[0]) && mCells[node.inputs[0]].type == Machine::EnemySensor) {
                 const auto& enemy = mCells[node.inputs[0]];
@@ -53,9 +65,9 @@ std::vector<std::string> World::Explain(int index) const {
     };
     for (int port = 0; circuits && port < 2; ++port) {
         const int source = c.inputs[port];
-        if (port == 1 && !HasSignalInput(c.type, 1)) continue;
+        if (IsProbe(c.type) || (port == 1 && !HasSignalInput(c.type, 1))) continue;
         if (source < 0) {
-            if (c.type == Machine::Reactor) { result.push_back(PortLabel(c, port) + "：未连接，手动控制。"); continue; }
+            if (c.type == Machine::Reactor || IsSupport(c.type) || c.type == Machine::Controller) { result.push_back(PortLabel(c, port) + "：未连接，手动控制。"); continue; }
             result.push_back(PortLabel(c, port) + "：未接线。" + (port == 1 && HasSelectionInput(c.type) ? "使用手动选择的方案。"
                 : port == 0 && !IsLogic(c.type) ? "默认允许运行。" : ""));
         } else {
@@ -63,6 +75,10 @@ std::vector<std::string> World::Explain(int index) const {
             result.push_back(PortLabel(c, port) + " ← " + rule(source, 3) + (measuring ? "（读取数量）" : std::string("；当前信号：") + SignalName(mCells[source].signal)));
         }
     }
+    if (IsProbe(c.type)) result.push_back("触发条件：" + rule(index,1));
+    if (IsSupport(c.type) || c.type == Machine::Controller)
+        result.push_back(std::format("自动请求{}，每次耗电 {:.2f} kWh。当前储电 {:.2f} kWh。",c.manual ? "开启" : "关闭",
+            IsSupport(c.type) ? Support(c.type).kwh : ControlKwh, mStoredKwh));
     if (c.type == Machine::EnemySensor) result.push_back(std::format("监视第{}路：当前{}只，门槛{}只。达到门槛才开；不能直接比较两路谁更多。", c.route + 1, mEnemyCounts[c.route], c.setting));
     if (IsStockSensor(c.type)) {
         const auto& lane = mLanes[c.route];

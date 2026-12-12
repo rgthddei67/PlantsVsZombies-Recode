@@ -74,6 +74,7 @@ void Board::RefreshWorkshopObservation()
             ++shooters[plant->mRow];
     }
     mWorkshop->ObserveFrontline(enemies, shooters);
+    ObserveWorkshopProbes();
 }
 
 std::string Board::WorkshopPlantPlacementReason(PlantType type, int row, int column) {
@@ -99,9 +100,11 @@ bool Board::PlaceWorkshopPlant(PlantType type, int row, int column) {
     const auto& info = *Workshop::FindPlant(type);
     const bool isUpgrade = IsUpgradePlantType(type);
     int inheritedLevel = 1, oldHealth = 1, oldMaximum = 1;
+    nlohmann::json inheritedRetrofit;
     if (isUpgrade) {
         const auto* base = GetNormalPlantAt(row, column);
         inheritedLevel = base->GetWorkshopUpgradeLevel();
+        if (type == PlantType::PLANT_DEEPWINTERMELON) base->SaveWorkshopRetrofit(inheritedRetrofit);
         oldHealth = base->mPlantHealth;
         oldMaximum = base->mPlantMaxHealth;
     }
@@ -115,6 +118,8 @@ bool Board::PlaceWorkshopPlant(PlantType type, int row, int column) {
     } else if (type == PlantType::PLANT_WINTERMELON || type == PlantType::PLANT_DEEPWINTERMELON) {
         static_cast<MelonPult*>(plant)->InheritWorkshopLevel(inheritedLevel);
     }
+    if (!inheritedRetrofit.is_null()) plant->LoadWorkshopRetrofit(inheritedRetrofit);
+    mWorkshop->InterruptReplant(row,column,type == PlantType::PLANT_PUMPKINSHELL,false);
     if (isUpgrade) plant->mPlantHealth = RescaleLivingPlantHealth(oldHealth, oldMaximum, plant->mPlantMaxHealth);
     if (info.ammo != Workshop::Ammo::Count) mWorkshop->EnsureAmmoQuota(row, info.ammo);
     if (type == PlantType::PLANT_ICESTORAGENUT) mWorkshop->EnsureAmmoQuota(row, Workshop::Ammo::RepairKit);
@@ -147,6 +152,7 @@ bool Board::RemoveWorkshopPlant(int plantID) {
     if (!mWorkshop || mWorkshop->State() == Workshop::Phase::Dead) return false;
     auto* plant = mEntityRegistry.GetPlant(plantID);
     if (!plant || !plant->IsActive() || plant->mPlantHealth <= 0 || plant->IsIceSealed()) return false;
+    mWorkshop->InterruptReplant(plant->mRow, plant->mColumn, plant->mPlantType == PlantType::PLANT_PUMPKINSHELL,true);
     plant->Die(); RefreshWorkshopObservation(); return true;
 }
 
@@ -182,13 +188,10 @@ bool Board::ReserveWorkshopAmmo(int row, PlantType type, int count)
     const auto* info = Workshop::FindPlant(type);
     return info && info->ammo != Workshop::Ammo::Count && mWorkshop->ReserveAmmo(row, info->ammo, count);
 }
-void Board::RecordWorkshopShot(bool ice)
-{
-    if (mWorkshop) mWorkshop->RecordShot(ice ? Workshop::Ammo::Ice : Workshop::Ammo::Pea);
-}
-
-void Board::RecordWorkshopPlantShot(PlantType type) {
-    if (mWorkshop) if (const auto* info = Workshop::FindPlant(type); info && info->ammo != Workshop::Ammo::Count) mWorkshop->RecordShot(info->ammo);
+void Board::RecordWorkshopPlantShot(PlantType type, int row) {
+    if (!mWorkshop) return;
+    mWorkshop->ObserveShot(row);
+    if (const auto* info = Workshop::FindPlant(type); info && info->ammo != Workshop::Ammo::Count) mWorkshop->RecordShot(info->ammo);
 }
 /** 只收真实死亡的敌方尸骸；直接清理存活对象、越线及时间替换均不领取。 */
 void Board::RecordWorkshopKill(const Zombie& zombie) {
@@ -224,7 +227,7 @@ void Board::UpdateWorkshop()
     UpdatePolarFinaleRituals(dt);
     mShakeTimer = std::max(0.0f, mShakeTimer - dt);
     RefreshWorkshopObservation();
-    mWorkshop->Tick(dt);
+    const bool signalUpdated = mWorkshop->Tick(dt);
     mBoardFrameAccum += dt / DeltaTime::GetFixedStep();
     while (mBoardFrameAccum >= 1) { mBoardFrameAccum -= 1; ++mBoardFrame; }
     // 高密度波允许多路同一步入场；创建失败保留序号，交给下一逻辑步重试。
@@ -233,6 +236,7 @@ void Board::UpdateWorkshop()
         if (!CreateZombie(type, row, kWorkshopSpawnX)) break;
         mWorkshop->CommitSpawn();
     }
+    UpdateWorkshopAutomation(dt,signalUpdated);
     UpdateWorkshopCannons();
     bool anyZombie = false;
     for (int id : mEntityRegistry.GetAllZombieIDs()) {

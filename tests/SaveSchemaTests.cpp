@@ -674,6 +674,8 @@ int main() {
         nlohmann::json player = {{"schemaVersion", 14}, {"adventureLevel", 1}};
         Expect(SaveSchema::UpgradePlayerDocument(player, error) && player["workshopTutorialsSeen"] == nlohmann::json::array(),
             "old players get empty workshop history for later base import");
+        Expect(player["workshopLayouts"] == nlohmann::json::array(), "v15 players start with an empty layout library");
+        player["workshopLayouts"] = nlohmann::json::array({nullptr});
         player["workshopTutorialsSeen"] = {"practice:intro", "machine:grower"};
         const auto saved = player;
         Expect(SaveSchema::UpgradePlayerDocument(player, error) && player == saved,

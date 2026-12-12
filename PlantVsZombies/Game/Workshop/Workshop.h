@@ -45,7 +45,9 @@ inline constexpr std::array<int, 3> UpgradeWaves{0, 2, 5}; // 达到对应等级
 enum class Machine { Empty, Solar, Grower, Belt, Splitter, Store, Feeder,
     Switch, EnemySensor, StockSensor, And, Or, Not, Timer, Latch, Cooler,
     SporeGrower, MelonGrower, SalvagePort, Recycler, Counter, Cannon, PowerBox, RepairAssembler, PressureGrower,
-    DelayRelay, Pulse, StockRegulator, Battery, Photovoltaic, Windmill, Reactor, WellPump, Count };
+    DelayRelay, Pulse, StockRegulator, Battery, Photovoltaic, Windmill, Reactor, WellPump,
+    Proximity, HealthProbe, HeavyProbe, Vacancy, FireWatch, ChargeProbe,
+    Overdrive, FieldRepair, CryoStation, Replanter, Barrier, Controller, Count };
 // 弹药与维修包进入前线弹仓，残骸只参与工厂物流；本版存档单独校验。
 enum class Ammo { Pea, Ice, Spore, Melon, IceMelon, RepairKit, Scrap, Count };
 inline constexpr int AmmoCount = static_cast<int>(Ammo::Scrap);
@@ -62,7 +64,7 @@ inline constexpr float RepairKitEnergy = 10; // 每份维修包加工消耗的�
 inline constexpr std::array<float, 3> RepairKitPeriods{4, 3.2f, 2.5f}; // 维修机各级生产周期，游戏秒/包
 inline constexpr int MainPowerSource = -2; // 固定总站身份，不占工厂格；-1 表示未接电
 inline constexpr int StarterPowerBox = 2 * MaxColumns; // 开局配电箱格位，位于两台集光器下方
-inline constexpr int SaveVersion = 16; // v16 追加南瓜头蓝图，迁移旧委托的无奖励编号
+inline constexpr int SaveVersion = 17; // v17 保存战场联动与全基地冷却，施工方案另外随玩家保存
 inline constexpr float SpringSquashRearm = 20.0f; // 弹簧倭瓜领到维修包后重新上弦所需的袭击秒数
 inline constexpr int DeepMelonCycle = 4; // 每株深寒冰瓜实际投出几发触发一次强化
 inline constexpr float DeepMelonFreeze = 1.5f; // 强化冰瓜命中可冻结目标的定身秒数
@@ -126,6 +128,8 @@ bool HasSelectionInput(Machine type);
 bool HasSignalInput(Machine type, int port);
 const char* DirectionName(int direction);
 bool CanUpgradeMachine(Machine type);
+/** 可手动开关的设备；逻辑元件只允许切换开关本体。 */
+bool CanSwitchMachine(Machine type);
 /** 当前等级升一级的阳光费用；满级或无效等级返回 0。 */
 int UpgradeCost(int baseCost, int currentLevel);
 int Capacity(Machine type, int level = 1);
@@ -154,11 +158,42 @@ struct PowerNetwork {
     std::array<BranchPower, CellCount> branches{};
 };
 
+constexpr bool IsProbe(Machine type) { return type >= Machine::Proximity && type <= Machine::ChargeProbe; }
+constexpr bool IsSupport(Machine type) { return type >= Machine::Overdrive && type <= Machine::Barrier; }
+constexpr bool IsFieldDevice(Machine type) { return IsProbe(type) || IsSupport(type) || type == Machine::Controller; }
+constexpr bool UsesPlantSlot(Machine type) {
+    return type == Machine::HealthProbe || type == Machine::Vacancy || type == Machine::Replanter || type == Machine::Controller;
+}
+enum class Retrofit { None, Passive, Wired };
+inline constexpr int RetrofitWave = 20; // 开放前线分支改装所需守波数
+inline constexpr int RetrofitCost = 1200; // 每次改装或换装花费的阳光
+inline constexpr float OverdriveFactor = 1.6f; // 支援站射速倍率
+inline constexpr float WiredBurstFactor = 1.5f; // 机枪电控爆发倍率
+inline constexpr float ArmorFactor = 1.5f; // 南瓜头与冰仓坚果常规改装生命倍率
+inline constexpr float WideSplashFactor = 2.f; // 改装冰瓜的横向溅射宽度倍率
+inline constexpr int FieldRepairHealth = 1000; // 紧急维修站每包治疗单株的生命值
+inline constexpr int WiredRepairHealth = 1500; // 电控坚果单次电力修复量
+inline constexpr double ControlKwh = .15; // 控制器成功触发一次的储电消耗，kWh
+inline constexpr float ControlCooldown = 15.f; // 每株电控改装触发冷却，游戏秒
+inline constexpr float ControlDuration = 5.f; // 电控超频、护盾持续秒数
+struct SupportSpec { double kwh; float cooldown, duration; };
+const SupportSpec& Support(Machine type);
+struct FieldTarget {
+    int column = 5; // 前线列，从 0 起
+    bool shell = false;
+    int species = -1; // 补种绑定的稳定 PlantType；血量检测可绑定同路某品种
+    bool disarmed = false; // 玩家铲除后停用原补种委托
+    bool pending = false; // 已按信号补回基础株，后续升级不会因空格警报解除而中断
+    bool bound = false; // 控制器在明确指定植物前不发指令
+    bool observed = false; // Board 最近一次采样，下一拍由电路读取
+};
+
 struct Cell {
     Machine type = Machine::Empty;
     int level = 1;
     int direction = 0;
     int powerSource = -1; // 配电箱只能接总站；耗电机器只能接一个配电箱
+    FieldTarget field;
     int stock = 0;
     int iceStock = 0;
     int route = 0;
@@ -215,6 +250,30 @@ struct OutputInfo {
     std::string message;
 };
 
+bool ValidField(const Cell& cell);
+/** 仅判断信号来源与目标端口是否相容。施工图、手工接线和读档共用，不含当前波次限制。 */
+bool SignalCompatible(Machine source, const Cell& target, int port);
+/** 施工图只含相对格、机器配置和内部引用；任何物资和运行进度都留在原基地。 */
+struct LayoutPart {
+    int offset = 0;
+    Cell config;
+    std::array<int, 2> pumps{-1, -1};
+};
+struct Layout {
+    int width = 0, height = 0;
+    std::vector<LayoutPart> parts;
+    nlohmann::json Save() const;
+    static Layout Read(const nlohmann::json& data);
+};
+inline constexpr int LayoutSlots = 8; // 玩家施工方案库的槽位数
+nlohmann::json ReadLayoutLibrary(const nlohmann::json& document);
+enum class Batch { Upgrade, Maximize, Start, Stop, Connect, Remove };
+struct Quote {
+    int count = 0, skipped = 0, cost = 0, cargo = 0;
+    std::string error;
+    bool Ready() const { return count > 0 && error.empty(); }
+};
+
 class World {
 public:
     World();
@@ -230,6 +289,32 @@ public:
     /** 共享的升级付款事务；射手自身拥有并保存等级。 */
     bool BuyUpgrade(int baseCost, int currentLevel);
     bool Rotate(int index);
+    /** 框选按两对角格界定，核电站左右格归为一台。只在整笔可提交时写入。 */
+    std::vector<int> SelectedMachines(int first, int last) const;
+    Layout CaptureLayout(int first, int last) const;
+    Quote BatchQuote(int first, int last, Batch action, int box = -1) const;
+    bool ApplyBatch(int first, int last, Batch action, int box = -1);
+    /** 图纸总价按新基地当前解锁与免费次数估算；指定落点后再检查边界和占用。 */
+    Quote LayoutQuote(const Layout& layout) const;
+    Quote PasteQuote(const Layout& layout, int origin) const;
+    bool Paste(const Layout& layout, int origin);
+    /** 按受纳能力退回单一弹种，未退数量继续留在前线；不产生配送或生产业绩。 */
+    int ReturnAmmo(int row, Ammo item, int store, bool commit);
+    /** 设置前线检测或联动目标；设置不推进电路或补种。 */
+    bool SetFieldTarget(int index, int column, bool shell, int species = -1);
+    void SampleProbe(int index, bool high);
+    void ObserveShot(int row);
+    float QuietSeconds(int row) const { return mQuiet.at(row); }
+    /** 铲除撤销同格同层委托，人工种植仅取消等待中的逐级升级。 */
+    void InterruptReplant(int row, int column, bool shell, bool shovel);
+    void ContinueReplant(int index, bool pending);
+    bool CanDischarge(double kwh) const;
+    bool Discharge(double kwh);
+    float SupportRemaining(Machine type) const;
+    bool CommitSupport(Machine type, int row);
+    float OverdriveRemaining(int row) const;
+    float BarrierRemaining(int row) const;
+    bool PoweredSignal(int index) const;
     bool Connect(int source, int target, int input);
     bool CanConnect(int source, int target, int input) const;
     bool CanConnectPower(int source, int target) const;
@@ -338,7 +423,8 @@ public:
     std::string AssaultStatus() const;
     bool OptionalSiege() const { return mOptionalSiege; }
     const char* DifficultyName() const;
-    void Tick(float seconds);
+    /** 推进经营模拟，返回本次是否提交过新的物流/电路采样。 */
+    bool Tick(float seconds);
     /** 同种植物共享补种冷却，单位游戏秒；准备阶段返回零且不启动冷却。 */
     float PlantCooldown(const std::string& key) const;
     void StartPlantCooldown(const std::string& key, float seconds);
@@ -408,6 +494,8 @@ public:
 
 private:
     std::vector<int> CargoCleanupCells(int index) const;
+    std::array<float, 5> mSupportCooldowns{};
+    std::array<float, Rows> mOverdrive{}, mBarrier{}, mQuiet{};
     std::array<Cell, CellCount> mCells{};
     std::array<Lane, Rows> mLanes{};
     std::array<int, Rows> mEnemyCounts{};

@@ -147,7 +147,12 @@ void MelonPult::FireMelon()
 		melon->SetDeepFreezeShot(mDeepMelonCharge == 0);
 		RefreshDeepMelonPayload();
 	}
-    mBoard->RecordWorkshopPlantShot(mPlantType);
+    if (mRetrofit == Workshop::Retrofit::Passive) melon->EnhanceWorkshopShot();
+    if (mControlRemaining > 0 && !melon->IsDeepFreezeShot()) {
+        melon->SetDeepFreezeShot(true);
+        mControlRemaining = 0;
+    }
+    mBoard->RecordWorkshopPlantShot(mPlantType, mRow);
 	const bool polarGuided = mBoard->IsPolarWindDangerous()
 		&& mBoard->PreparePolarLobbedNavigation(this);
 	melon->ConfigureLobbedMotion(landingPosition, kFlightDuration,

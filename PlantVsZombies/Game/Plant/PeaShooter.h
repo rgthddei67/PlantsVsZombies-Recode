@@ -15,7 +15,7 @@ protected:
 		if (!mBoard) return;
 		Vector bulletPosition = GetPosition() + Vector(30, -30);
 		if (mBoard->CreatePlantBullet(BulletType::BULLET_PEA, mRow, bulletPosition, mPlantType))
-			mBoard->RecordWorkshopShot();
+			mBoard->RecordWorkshopPlantShot(mPlantType, mRow);
 	}
 };
 

@@ -1141,6 +1141,9 @@
       "op": "set_timescale",
       "value": 8
     },
+    {"op":"spawn_zombie","type":"ZOMBIE_NORMAL","row":1,"x":460},
+    {"op":"spawn_zombie","type":"ZOMBIE_NORMAL","row":2,"x":460},
+    {"op":"spawn_zombie","type":"ZOMBIE_NORMAL","row":3,"x":460},
     {
       "op": "wait_value",
       "path": "workshop.phaseName",
@@ -1163,6 +1166,7 @@
       "op": "workshop",
       "action": "reload"
     },
+    {"op":"wait_frames","value":3},
     {
       "op": "click",
       "hold_frames": 6,

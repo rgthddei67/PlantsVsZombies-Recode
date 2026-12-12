@@ -4,7 +4,7 @@
 #include <string>
 
 namespace SaveSchema {
-	inline constexpr int kCurrentPlayerVersion = 15;
+	inline constexpr int kCurrentPlayerVersion = 16;
 	inline constexpr int kCurrentLevelVersion = 43;
 
 	/**

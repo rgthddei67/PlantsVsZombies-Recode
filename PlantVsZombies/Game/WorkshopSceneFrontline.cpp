@@ -42,6 +42,7 @@ void WorkshopScene::CreateFrontControls() {
         const bool removing = mFrontTool == FrontTool::Remove; CancelTool();
         if (!removing) mFrontTool = FrontTool::Remove;
     }, 31, 14);
+    mRetrofitButton = MakeButton("植物改装", 615, 48, 125, [this] { OpenDesk(Desk::Retrofit); }, 31, 15);
     mFrontUpgradeButton = MakeButton("选中植物升级", 462, 48, 145, [this] { SubmitAction("upgrade"); }, 31, 14);
     mAbilityButton = MakeButton("　修复", 615, 48, 115, [this] { SubmitAction("plant_ability"); }, 31, 14);
     mAutomaticButton = MakeButton("　自动：关", 738, 48, 125, [this] { SubmitAction("plant_auto"); }, 31, 13);
@@ -115,6 +116,14 @@ void WorkshopScene::UpdateFrontInput() {
 
 void WorkshopScene::HandleFrontClick(int cell, Vector point) {
     const int row = cell / mBoard->mColumns, col = cell % mBoard->mColumns;
+    if (mFrontTool == FrontTool::Bind) {
+        const auto* chosen = FrontPlantAt(point);
+        const int machine = mBindingMachine;
+        if (!mBoard->BindWorkshopPlant(machine,row,col,chosen && chosen->mPlantType == PlantType::PLANT_PUMPKINSHELL)) {
+            ShowError("补种机需要一株在场植物，控制器需要一株电控改装植物。请点左侧六列。"); return;
+        }
+        SaveBase(); SetFrontView(false); mSelected = machine; OpenMachineConfig(machine); return;
+    }
     if (mFrontTool == FrontTool::Plant) {
         const auto* definition = Workshop::FindPlant(mFrontBuildType);
         if (SubmitAction("plant", row, definition->key, col)) Act("select_shooter", row, definition->key, col);
@@ -240,7 +249,14 @@ void WorkshopScene::OpenAmmoQuotas(int row) {
     if (row >= 0) builder.Button("调整全部路线", Vector(610, 95), Vector(175, 30), 14, [this] {
         mQuotaDialog->Close(); OpenAmmoQuotas(-1);
     }, ResourceKeys::Textures::IMAGE_BUTTONSMALL, false);
+    if (row >= 0) builder.Button("退回仓库", Vector(460, 95), Vector(135, 30), 14, [this,row] {
+        mQuotaDialog->Close(); mReturnRow = row; OpenDesk(Desk::ReturnAmmo);
+    }, ResourceKeys::Textures::IMAGE_BUTTONSMALL, false);
     mQuotaDialog = builder.Show(); mDismissibleDialog = mQuotaDialog;
+    for (size_t i=0; auto button = mQuotaDialog->GetButton(i); ++i) {
+        button->SetTextColor(glm::vec4(255,229,144,255));
+        button->SetHoverTextColor(glm::vec4(255,250,211,255));
+    }
     mQuotaDialog->SetCustomDraw([this, row](Graphics* g) { DrawAmmoQuotas(g, row); });
 }
 void WorkshopScene::DrawAmmoQuotas(Graphics* g, int row) {
@@ -258,7 +274,10 @@ void WorkshopScene::DrawAmmoQuotas(Graphics* g, int row) {
         if (plant->mPlantType == PlantType::PLANT_ICESTORAGENUT) used[static_cast<int>(Workshop::Ammo::RepairKit)] = true;
     }
     mQuotaDialog->GetButton(0)->Draw(g);
-    if (!all) mQuotaDialog->GetButton(1 + Workshop::AmmoCount * 2)->Draw(g);
+    if (!all) {
+        mQuotaDialog->GetButton(1 + Workshop::AmmoCount * 2)->Draw(g);
+        mQuotaDialog->GetButton(2 + Workshop::AmmoCount * 2)->Draw(g);
+    }
     for (int a = 0; a < Workshop::AmmoCount; ++a) {
         if (!World().ItemUnlocked(a)) {
             mQuotaDialog->GetButton(1 + a * 2)->SetEnabled(false); mQuotaDialog->GetButton(2 + a * 2)->SetEnabled(false); continue;
@@ -286,6 +305,7 @@ void WorkshopScene::DrawAmmoQuotas(Graphics* g, int row) {
 
 void WorkshopScene::DrawFrontOverlay(Graphics* g) {
     if (!mFrontView || mLoadFailed) return;
+    DrawFieldIndicators(g);
     if (mTouchActionButton->IsEnabled()) mTouchActionButton->Draw(g);
     if (mUIManager.GetTopActiveMessageBox()) {
         DrawReactorAlert(g, kFrontNoticeRight);
@@ -335,6 +355,7 @@ void WorkshopScene::DrawFrontOverlay(Graphics* g) {
         const auto reason = mBoard->WorkshopPlantPlacementReason(mFrontBuildType, cell / mBoard->mColumns, cell % mBoard->mColumns);
         if (!reason.empty()) status = reason + cancel;
     }
+    if (mFrontTool == FrontTool::Bind) status = "指定前线目标 · 点中心选内层，点外圈选南瓜头 · 点工厂取消";
     if (mFrontTool == FrontTool::Inspect && World().ChallengeRules().mechanisms > 0)
         status = std::string("本波委托：") + World().ChallengeRules().name + " · 全部效果见戴夫委托详情";
     g->FillRect(216, 575, 872, 25, mFrontTool == FrontTool::Remove ? kFrontRed : glm::vec4(232, 220, 168, 245));

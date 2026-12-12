@@ -457,6 +457,8 @@ namespace {
 				upgraded["schemaVersion"] = version;
 				break;
 			case 15:
+				if (kind == DocumentKind::Player && !upgraded.contains("workshopLayouts"))
+					upgraded["workshopLayouts"] = nlohmann::json::array();
 				// v16 可保存补强岩墙模板；保留旧布局字段，并让不认识版本2的旧程序拒绝新档。
 				version = 16;
 				upgraded["schemaVersion"] = version;

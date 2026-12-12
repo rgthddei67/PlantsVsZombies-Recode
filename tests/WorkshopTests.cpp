@@ -15,6 +15,7 @@ void TestWorkshopPower();
 void TestWorkshopPractice();
 void TestWorkshopMaintenance();
 void TestWorkshopCommissions();
+void TestWorkshopAutomation();
 namespace {
 // 这些用例隔离物流/配方行为，生产机显式接入起始箱；断电与配电由专项测试覆盖。
 bool Build(Workshop::World& world, int index, Workshop::Machine type, int direction) {
@@ -220,6 +221,7 @@ int main() {
         Check(ReadTutorialHistory(history).empty(), "malformed optional history defaults to unseen");
     }
     TestWorkshopCommissions();
+    TestWorkshopAutomation();
     CheckLateAssaults();
     {
         for (const auto& threat : Threats) for (std::uint32_t seed = 1; seed <= 30; ++seed) {

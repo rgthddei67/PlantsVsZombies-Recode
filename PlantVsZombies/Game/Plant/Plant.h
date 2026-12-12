@@ -18,6 +18,7 @@
 #include "../Zombie/ZombieType.h"
 
 class Board;
+namespace Workshop { enum class Retrofit; }
 class Zombie;
 
 /** 一次车辆碾压的植物侧响应；存活阻挡者可要求车辆退回，距离为当前场景像素。 */
@@ -105,6 +106,11 @@ public:
 
 	~Plant() = default;
     /** 工坊展示与购买统一查询；非升级品种保持一级并拒绝购买。 */
+    Workshop::Retrofit GetRetrofit() const { return mRetrofit; }
+    float ControlRemaining() const { return mControlRemaining; }
+    float ControlCooldownLeft() const { return mControlCooldown; }
+    void SaveWorkshopRetrofit(nlohmann::json& data) const;
+    void LoadWorkshopRetrofit(const nlohmann::json& data);
     virtual int GetWorkshopUpgradeLevel() const { return 1; }
     virtual bool TryUpgradeWorkshop() { return false; }
 	void Start() override;
@@ -368,6 +374,8 @@ public:
 
 protected:
 	friend class Board;
+    Workshop::Retrofit mRetrofit{};
+    float mControlRemaining = 0, mControlCooldown = 0; // 电控效果与冷却剩余的袭击秒数
 	bool mIsImitated = false; // 变身后目标的持久视觉身份；不改变实际 PlantType
 	/** 推进阵风换格的纯视觉插值；暂停时 DeltaTime 为 0，逻辑占格不受影响。 */
 	void UpdateGridMoveVisual();

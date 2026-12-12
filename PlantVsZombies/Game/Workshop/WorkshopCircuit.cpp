@@ -26,13 +26,23 @@ bool World::SetStrictSplit(int i, bool strict) {
     mCells[i].strictSplit = strict; return true;
 }
 
-bool World::CanCountSource(int source, CounterMode mode) const {
-    if (!Valid(source)) return false;
-    const auto type = mCells[source].type;
+namespace {
+bool CountCompatible(Machine type, CounterMode mode) {
     if (mode == CounterMode::Signal) return HasSignalOutput(type);
     if (mode == CounterMode::Produced) return type == Machine::Grower || type == Machine::PressureGrower || type == Machine::SporeGrower || type == Machine::MelonGrower
         || type == Machine::Cooler || type == Machine::SalvagePort || type == Machine::RepairAssembler;
     return mode == CounterMode::Transferred && (HasDirectionalOutput(type) || type == Machine::Feeder || type == Machine::Cannon);
+}
+}
+
+bool World::CanCountSource(int source, CounterMode mode) const {
+    return Valid(source) && CountCompatible(mCells[source].type,mode);
+}
+
+bool SignalCompatible(Machine source, const Cell& target, int port) {
+    if (!HasSignalInput(target.type,port) || source == Machine::Empty) return false;
+    if (port == 0 && target.type == Machine::Counter) return CountCompatible(source,target.counterMode);
+    return HasSignalOutput(source) || (port == 0 && IsStockSensor(target.type));
 }
 
 /** 累计物料量由正式产出/移交处递增，不把同一拍的连续物料压成一个布尔边沿。 */
@@ -62,6 +72,10 @@ bool World::SetCounterOutput(int i, CounterOutput output) {
 bool World::SetSetting(int i, int setting) {
     if (!Valid(i) || mPhase == Phase::Dead || setting < 1 || setting > 1000000) return false;
     auto& c = mCells[i];
+    if (c.type == Machine::HealthProbe || c.type == Machine::ChargeProbe || c.type == Machine::FireWatch) {
+        if (setting > (c.type == Machine::FireWatch ? 30 : 100)) return false;
+        c.setting = setting; return true;
+    }
     if (!IsTimedLogic(c.type) && !IsStockSensor(c.type) && c.type != Machine::EnemySensor && c.type != Machine::Counter) return false;
     if (IsTimedLogic(c.type) && setting > 120) return false;
     if (c.type == Machine::StockRegulator && setting >= c.upperSetting) return false;

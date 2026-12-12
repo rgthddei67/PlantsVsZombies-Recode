@@ -114,6 +114,7 @@ bool World::CanProcess(int index) const {
 }
 
 bool HasSignalInput(Machine type, int port) {
+    if (IsProbe(type)) return false;
     if (type == Machine::Reactor) return port == 0 || port == 1;
     if (port == 1) return HasSelectionInput(type) || type == Machine::And || type == Machine::Or || type == Machine::Latch || type == Machine::Counter;
     return port == 0 && !IsPowerFacility(type) && type != Machine::Empty && RatedPower(type) == 0 && type != Machine::Switch && type != Machine::EnemySensor;

@@ -70,8 +70,8 @@
       "op": "click",
       "hold_frames": 6,
       "trace": true,
-      "target": "message_box_button",
-      "index": 4
+      "target": "workshop_control",
+      "control": "catalog_guide"
     },
     {
       "op": "wait_frames",

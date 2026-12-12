@@ -38,6 +38,8 @@
 
 ### 工坊补种与配置图卡
 
+自动补种复用 `Board::WorkshopPlantPlacementReason / PlaceWorkshopPlant`。新增原位改造时核对 `Board::UpgradeBasePlantType` 的完整前置链。空位信号在基础株落地后就会消失，后续步骤由补种机保存的 `pending` 接续。主动铲除撤销同格同层委托，阵亡后的新株不继承购买的等级和改装。用 `autotest/verify_workshop_automation.py --generate` 检查中途读档、分层选格和人工接管。
+
 前线和冒险共用 `Shovel::TargetAt`，按格内落点区分主植物与南瓜头。触屏抬指后指针可能已消失，提交须传入释放坐标。工坊 `nativePlantsByCell` 只投影主植物，外壳用 `nativePumpkinsByCell`，同格两层分开验证；旧档 `lanes[].shooters` 只计主植物占位。专项见 `verify_workshop_pumpkin.py`。
 
 工坊种植资格和成功提交都走 BoardWorkshop.cpp；同植物 key 的补种冷却由 Workshop::World 持有，读取现有卡牌冷却时长，与植物自身攻击/升级冷却分开。准备期无冷却，袭击中成功种植后计时，暂停/存档/失败重试按基地状态处理；不要只在 UI 禁用按钮而漏掉其他购买入口。多区域方案卡应在 GameMessageBox 内注册互不重叠的点击区域，避开内部编辑按钮；Scene::Update 后场景鼠标已经被模态门禁屏蔽，不能用场景鼠标轮询补做弹窗点击。专项入口：smoke_workshop_usability。

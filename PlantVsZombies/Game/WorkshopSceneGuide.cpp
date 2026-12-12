@@ -15,7 +15,7 @@ const glm::vec4 kGreen{59, 102, 47, 255}; // 标题与物料箭头颜色
 using M = Workshop::Machine;
 using Workshop::Text;
 using Workshop::FormatText;
-int Topic(M type) { return static_cast<int>(type); }
+int Topic(M type) { return Workshop::MachineTopic(type); }
 int PlantTopic(PlantType type) {
     for (size_t i = 0; i < Workshop::Plants.size(); ++i) if (Workshop::Plants[i].type == type) return Workshop::PlantGuideBase + static_cast<int>(i);
     return 0;
@@ -31,7 +31,7 @@ std::string TopicName(int topic) {
     if (topic == -3) return Text("guide.station.title");
     if (topic == 0) return Text("guide.production.title");
     if (topic >= Workshop::PlantGuideBase) return Workshop::Plants[topic - Workshop::PlantGuideBase].name;
-    return Workshop::Describe(static_cast<M>(topic)).name;
+    return Workshop::Describe(Workshop::TopicMachine(topic)).name;
 }
 void Label(const std::string& text, float x, float y, int size = 16, glm::vec4 color = kInk) {
     GameAPP::GetInstance().DrawText(text, Vector(x, y), color, ResourceKeys::Fonts::FONT_FZCQ, size);
@@ -84,6 +84,28 @@ void Gate(Lesson& lesson, M gate, M first, M second) {
 }
 Lesson Explain(int topic, bool circuits) {
     Lesson lesson;
+    const auto fieldType = Workshop::TopicMachine(topic);
+    if (Workshop::IsFieldDevice(fieldType)) {
+        const auto& def = Workshop::Describe(fieldType);
+        const std::string key = std::string("guide.") + def.key;
+        lesson.purpose = def.Description();
+        lesson.steps = GuideSteps(key);
+        lesson.tip = Text(key + ".tip");
+        lesson.example = Text(key + ".example");
+        if (Workshop::IsProbe(fieldType)) {
+            if (fieldType == M::ChargeProbe) Chain(lesson, {topic, Topic(M::Not), Topic(M::PowerBox)}, Link::SignalA);
+            else if (fieldType == M::HeavyProbe) {
+                Gate(lesson, M::And, M::HeavyProbe, M::EnemySensor);
+                lesson.nodes[3].topic = Topic(M::Feeder);
+            }
+            else Chain(lesson, {topic, Topic(M::Feeder)}, Link::SignalB);
+        } else {
+            const auto trigger = fieldType == M::FieldRepair ? M::HealthProbe : fieldType == M::Overdrive ? M::HeavyProbe
+                : fieldType == M::Replanter ? M::Vacancy : M::Proximity;
+            Chain(lesson, {Topic(trigger), topic}, Link::SignalA);
+        }
+        return lesson;
+    }
     if (topic == Topic(M::WellPump)) {
         lesson = ReadLesson("guide.well_pump");
         Chain(lesson, {Topic(M::PowerBox), topic, Topic(M::Reactor)});
@@ -405,7 +427,8 @@ void WorkshopScene::ImportLegacyTutorials() {
     std::vector<std::string> keys{"practice:intro"};
     for (const int topic : Workshop::GuideTopics(mGuideSeenWave)) {
         if (topic == Workshop::CommissionGuide || topic == Workshop::ReactorServiceGuide || topic == static_cast<int>(M::PressureGrower)
-            || (topic >= static_cast<int>(M::DelayRelay) && topic < static_cast<int>(M::Count))
+            || (topic >= static_cast<int>(M::DelayRelay) && topic <= static_cast<int>(M::WellPump))
+            || Workshop::IsFieldDevice(Workshop::TopicMachine(topic))
             || topic >= Workshop::PlantGuideBase + 8) continue;
         if (topic != Workshop::PowerGuide || mPowerGuideSeen) keys.push_back(Workshop::GuideKey(topic));
     }
@@ -513,6 +536,7 @@ void WorkshopScene::CheckGuideUnlocks() {
     std::vector<int> topics;
     if (World().CompletedWaves() > mGuideSeenWave)
         topics = Workshop::AvailableGuideTopics(World(), mGuideSeenWave);
+    // 已过解锁波次的老基地从工具栏主动查看新增电路，不再叠加一组强制弹窗。
     const int umbrella = PlantTopic(PlantType::PLANT_UMBRELLA);
     if (mGuideSeenWave >= Workshop::GuideUnlockWave(umbrella) && !TutorialSeen(Workshop::GuideKey(umbrella)))
         topics.push_back(umbrella);
@@ -551,7 +575,7 @@ void WorkshopScene::DrawGuide(Graphics* g) {
         else if (id == -2) DrawItemIcon(g, Workshop::Ammo::Scrap, x, y, size);
         else if (id == -1) g->DrawTexture(ResourceManager::GetInstance().GetTexture("IMAGE_REANIM_SUN1", false), x, y, size, size);
         else if (id >= Workshop::PlantGuideBase) DrawPlantPicture(g, Workshop::Plants[id - Workshop::PlantGuideBase].type, x, y, size, size);
-        else DrawMachineImage(g, static_cast<M>(id), x, y, size / 57);
+        else DrawMachineImage(g, Workshop::TopicMachine(id), x, y, size / 57);
     };
     Label(TopicName(topic), 280, 93, 25, kGreen);
     picture(topic, 288, 144, 100);

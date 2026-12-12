@@ -53,6 +53,12 @@ inline int PlantCost(const World& world, const PlantDefinition& plant) {
     return world.Tasks().FreeUses(plant.blueprint) > 0 ? 0 : plant.cost;
 }
 
+inline bool CanRetrofit(PlantType type) {
+    return type == PlantType::PLANT_GATLINGPEA || type == PlantType::PLANT_WINTERMELON
+        || type == PlantType::PLANT_DEEPWINTERMELON || type == PlantType::PLANT_PUMPKINSHELL
+        || type == PlantType::PLANT_MAGNETSHROOM || type == PlantType::PLANT_ICESTORAGENUT;
+}
+
 /** 首尾出兵时刻沿用的参考数量，也是旧版普通波的累计出兵数。wave 从 1 开始。 */
 inline constexpr int AssaultPacingCount(int wave) {
     return 5 + 2 * std::clamp(wave - 1, 0, 50);

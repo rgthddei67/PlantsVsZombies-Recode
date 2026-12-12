@@ -33,7 +33,7 @@
 #include <unordered_map>
 
 class GameInfoSaver;
-namespace Workshop { class World; }
+namespace Workshop { class World; enum class Retrofit; }
 class BoardPresentation;
 namespace ColdStorageSearch { class Planner; struct Snapshot; struct Result; struct QueueRevision; struct Probe; struct AssaultObservation; }
 class CardSlotManager;
@@ -216,7 +216,9 @@ private:
 	void UpdateWorkshop();
     void PrepareWorkshopWeather();
     void RefreshWorkshopPowerWeather();
-	void UpdateWorkshopCannons();
+    void UpdateWorkshopCannons();
+    void UpdateWorkshopAutomation(float seconds, bool signalUpdated);
+    void ObserveWorkshopProbes();
     Zombie* FindWorkshopCannonTarget(int row);
 	BoardState mBoardState = BoardState::CHOOSE_CARD;
 	int mSun = 50;
@@ -275,13 +277,16 @@ public:
     void ScaleWorkshopPlantHealth(Plant* plant, float multiplier);
     /** 只铲除选中的实体，保留同格另一层与其升级进度。 */
     bool RemoveWorkshopPlant(int plantID);
-    void RecordWorkshopPlantShot(PlantType type);
+    /** 支援站与改装控制器共用手动/信号提交；失败不消耗储电或启动冷却。 */
+    std::string ActivateWorkshopDevice(int index);
+    bool RetrofitWorkshopPlant(int plantID, Workshop::Retrofit branch);
+    bool BindWorkshopPlant(int index, int row, int column, bool shell);
+    void RecordWorkshopPlantShot(PlantType type, int row);
     void RecordWorkshopKill(const Zombie& zombie);
     bool BeginWorkshopAssault(bool reconnectPipes = false);
     bool ReserveWorkshopAmmo(int row, PlantType type = PlantType::PLANT_PEASHOOTER, int count = 1);
     /** 工坊重装机枪由普通射手改造，其他模式沿用经典升级底座。 */
     PlantType UpgradeBasePlantType(PlantType type) const;
-    void RecordWorkshopShot(bool ice = false);
     void RecordWorkshopBreach(int zombieID);
     nlohmann::json SaveWorkshopDocument();
     bool RestoreWorkshopDocument(const nlohmann::json& document, std::string& error);

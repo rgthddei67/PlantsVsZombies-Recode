@@ -177,7 +177,8 @@ void ThreePeater::FireRow(int targetRow)
 		BulletType::BULLET_PEA, targetRow, bulletPosition, mPlantType);
 	if (bullet && mBoard->IsWorkshop()) {
 		bullet->SetBulletDamage(bullet->GetBulletDamage() * Workshop::HeavyThreepeaterDamageMultiplier);
-		mBoard->RecordWorkshopPlantShot(mPlantType);
+		// 消耗来自种植行的整轮库存，火力检测按每颗弹实际覆盖的路线记账。
+		mBoard->RecordWorkshopPlantShot(mPlantType, targetRow);
 	}
 	if (bullet && isBoundaryCompensation) {
 		bullet->SetVelocityX(kBoundaryCompensationBulletSpeed);

@@ -63,7 +63,7 @@ void Board::UpdateWorkshopCannons() {
             AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_SHOOTER_SHOOT, kLaunchVolume);
             if (ice) AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_SNOW_PEA_SPARKLES, kLaunchVolume);
             mWorkshop->CommitCannonShot(i);
-            RecordWorkshopPlantShot(ice ? PlantType::PLANT_WINTERMELON : PlantType::PLANT_MELONPULT);
+            RecordWorkshopPlantShot(ice ? PlantType::PLANT_WINTERMELON : PlantType::PLANT_MELONPULT, row);
         }
     }
 }

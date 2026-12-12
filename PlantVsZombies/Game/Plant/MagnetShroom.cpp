@@ -70,6 +70,7 @@ void MagnetShroom::SetupPlant()
 	mPhase = Phase::READY;
 	mRechargeTime = 0.0f;
 	mHasCapturedItem = false;
+	mAdditionalCaptures.clear();
 	if (!mIsSleeping) PlayTrack(GetAwakeIdleTrackName());
 }
 
@@ -77,7 +78,8 @@ void MagnetShroom::PlantUpdate()
 {
 	UpdateCapturedItem();
 	if (mPhase == Phase::READY) {
-		TryStartMagnetizing();
+		if (TryStartMagnetizing() && IsActive() && mRetrofit == Workshop::Retrofit::Passive)
+			TryStartMagnetizing(true);
 		return;
 	}
 
@@ -93,7 +95,15 @@ void MagnetShroom::PlantUpdate()
 	}
 }
 
-bool MagnetShroom::TryStartMagnetizing()
+bool MagnetShroom::TriggerWorkshopMagnet()
+{
+	if (!mBoard || !mBoard->IsWorkshop() || mRetrofit != Workshop::Retrofit::Wired) return false;
+	int captured = 0;
+	while (captured < 3 && IsActive() && TryStartMagnetizing(captured > 0)) ++captured;
+	return captured > 0;
+}
+
+bool MagnetShroom::TryStartMagnetizing(bool additional)
 {
 	if (!mBoard) return false;
 	Zombie* nearest = nullptr;
@@ -143,7 +153,7 @@ bool MagnetShroom::TryStartMagnetizing()
 			mBoard->MarkTemporalTargetEquipmentExtracted(nearest->mZombieID,
 				extractedLayer == MagneticSimulationLayer::SHIELD);
 			const int backlashDamage = item.extractorSelfDamage;
-			BeginMagnetizing(std::move(item));
+			BeginMagnetizing(std::move(item),additional);
 			OnZombieMagneticItemExtracted(mCapturedItem, targetCenter, targetRow);
 			ApplyExtractionBacklash(backlashDamage);
 			return true;
@@ -152,14 +162,23 @@ bool MagnetShroom::TryStartMagnetizing()
 
 	// C# 仅在附近没有可吸僵尸装备时，按两格 Chebyshev 距离搜索场景扶梯。
 	if (mBoard->ExtractNearestLadderForMagnet(mRow, mColumn, item)) {
-		BeginMagnetizing(std::move(item));
+		BeginMagnetizing(std::move(item),additional);
 		return true;
 	}
 	return false;
 }
 
-void MagnetShroom::BeginMagnetizing(MagneticItem item)
+void MagnetShroom::BeginMagnetizing(MagneticItem item, bool additional)
 {
+	// 一次磁吸只播一次动画与音效。每件装备都从原位置飞来，在磁极两边错开落点。
+	if (additional) {
+		constexpr float spread = 17.f; // 同批次相邻装备的横向偏移，逻辑像素
+		mCapturedItem.destinationOffset.x += mAdditionalCaptures.empty() ? -spread : spread;
+		mAdditionalCaptures.push_back(std::move(mCapturedItem));
+		mCapturedItem = std::move(item);
+		return;
+	}
+	mAdditionalCaptures.clear();
 	mPhase = Phase::SUCKING;
 	mRechargeTime = GetRechargeSeconds();
 	mHasCapturedItem = true;
@@ -183,16 +202,18 @@ void MagnetShroom::ApplyExtractionBacklash(int damage)
 void MagnetShroom::UpdateCapturedItem()
 {
 	if (!mHasCapturedItem) return;
-	const Vector delta = GetCapturedItemDestination() - mCapturedItem.worldPosition;
-	const float distance = delta.magnitude();
-	if (distance < kArrivalDistance) return;
 
 	const float fixedStep = DeltaTime::GetFixedStep();
 	const float steps = fixedStep > 0.0f
 		? DeltaTime::GetDeltaTime() / fixedStep : 1.0f;
 	const float factor = 1.0f - std::pow(
 		1.0f - kAttractionPerFixedStep, std::max(0.0f, steps));
-	mCapturedItem.worldPosition += delta * factor;
+	auto advance = [this,factor](MagneticItem& item) {
+		const Vector delta = GetCapturedItemDestination(item) - item.worldPosition;
+		if (delta.magnitude() >= kArrivalDistance) item.worldPosition += delta * factor;
+	};
+	advance(mCapturedItem);
+	for (auto& item : mAdditionalCaptures) advance(item);
 }
 
 void MagnetShroom::FinishRecharge()
@@ -200,53 +221,55 @@ void MagnetShroom::FinishRecharge()
 	mPhase = Phase::READY;
 	mRechargeTime = 0.0f;
 	mHasCapturedItem = false;
+	mAdditionalCaptures.clear();
 	mCapturedItem = MagneticItem{};
 	SetAnimationSpeed(GameRandom::Range(
 		kIdleMinFps / kReanimationFps, kIdleMaxFps / kReanimationFps));
 	PlayTrack(GetAwakeIdleTrackName(), 0.0f, 0.0f);
 }
 
-Vector MagnetShroom::GetCapturedItemDestination() const
+Vector MagnetShroom::GetCapturedItemDestination(const MagneticItem& item) const
 {
-	Vector destination = GetVisualPosition() + mCapturedItem.destinationOffset;
+	Vector destination = GetVisualPosition() + item.destinationOffset;
 	const Texture* texture = ResourceManager::GetInstance().GetTexture(
-		mCapturedItem.textureKey, false);
+		item.textureKey, false);
 	if (!texture) return destination;
 
 	// C# 的 MagnetItem 目标偏移指向未缩放贴图左上角；本项目用中心点绘制，
 	// 必须按各装备的实际缩放尺寸转换，不能用统一补偿冒充锚点换算。
 	destination.x += static_cast<float>(texture->width)
-		* mCapturedItem.drawScale * 0.5f;
+		* item.drawScale * 0.5f;
 	destination.y += static_cast<float>(texture->height)
-		* mCapturedItem.drawScale * 0.5f;
+		* item.drawScale * 0.5f;
 	return destination;
 }
 
 float MagnetShroom::GetCapturedItemDistance() const
 {
 	return mHasCapturedItem
-		? (GetCapturedItemDestination() - mCapturedItem.worldPosition).magnitude()
+		? (GetCapturedItemDestination(mCapturedItem) - mCapturedItem.worldPosition).magnitude()
 		: 0.0f;
 }
 
-void MagnetShroom::DrawCapturedItem(Graphics* g) const
+void MagnetShroom::DrawCapturedItem(Graphics* g, const MagneticItem& item) const
 {
-	if (!g || !mHasCapturedItem || mCapturedItem.textureKey.empty()) return;
+	if (!g || !mHasCapturedItem || item.textureKey.empty()) return;
 	const Texture* texture = ResourceManager::GetInstance().GetTexture(
-		mCapturedItem.textureKey, false);
+		item.textureKey, false);
 	if (!texture) return;
-	const float width = static_cast<float>(texture->width) * mCapturedItem.drawScale;
-	const float height = static_cast<float>(texture->height) * mCapturedItem.drawScale;
+	const float width = static_cast<float>(texture->width) * item.drawScale;
+	const float height = static_cast<float>(texture->height) * item.drawScale;
 	g->DrawTexture(texture,
-		mCapturedItem.worldPosition.x - width * 0.5f,
-		mCapturedItem.worldPosition.y - height * 0.5f,
+		item.worldPosition.x - width * 0.5f,
+		item.worldPosition.y - height * 0.5f,
 		width, height);
 }
 
 void MagnetShroom::Draw(Graphics* g)
 {
 	Plant::Draw(g);
-	DrawCapturedItem(g);
+	for (const auto& item : mAdditionalCaptures) DrawCapturedItem(g,item);
+	DrawCapturedItem(g,mCapturedItem);
 }
 
 void MagnetShroom::SaveExtraData(nlohmann::json& j) const
@@ -255,12 +278,20 @@ void MagnetShroom::SaveExtraData(nlohmann::json& j) const
 	j["rechargeTime"] = mRechargeTime;
 	j["hasCapturedItem"] = mHasCapturedItem;
 	if (!mHasCapturedItem) return;
-	j["capturedTextureKey"] = mCapturedItem.textureKey;
-	j["capturedX"] = mCapturedItem.worldPosition.x;
-	j["capturedY"] = mCapturedItem.worldPosition.y;
-	j["capturedDestX"] = mCapturedItem.destinationOffset.x;
-	j["capturedDestY"] = mCapturedItem.destinationOffset.y;
-	j["capturedScale"] = mCapturedItem.drawScale;
+	auto save = [](nlohmann::json& data, const MagneticItem& item) {
+		data["capturedTextureKey"] = item.textureKey;
+		data["capturedX"] = item.worldPosition.x;
+		data["capturedY"] = item.worldPosition.y;
+		data["capturedDestX"] = item.destinationOffset.x;
+		data["capturedDestY"] = item.destinationOffset.y;
+		data["capturedScale"] = item.drawScale;
+	};
+	save(j,mCapturedItem);
+	for (const auto& item : mAdditionalCaptures) {
+		nlohmann::json saved;
+		save(saved,item);
+		j["workshopCaptures"].push_back(std::move(saved));
+	}
 }
 
 void MagnetShroom::LoadExtraData(const nlohmann::json& j)
@@ -271,21 +302,36 @@ void MagnetShroom::LoadExtraData(const nlohmann::json& j)
 	mRechargeTime = std::clamp(j.value("rechargeTime", 0.0f),
 		0.0f, GetRechargeSeconds());
 	mHasCapturedItem = j.value("hasCapturedItem", false);
-	if (mHasCapturedItem) {
-		mCapturedItem.textureKey = j.value("capturedTextureKey", std::string{});
-		mCapturedItem.worldPosition = Vector(
-			j.value("capturedX", GetVisualPosition().x),
-			j.value("capturedY", GetVisualPosition().y));
-		mCapturedItem.destinationOffset = Vector(
-			j.value("capturedDestX", 0.0f),
-			j.value("capturedDestY", 0.0f));
-		mCapturedItem.drawScale = std::clamp(
-			j.value("capturedScale", 0.8f), 0.1f, 2.0f);
+	mAdditionalCaptures.clear();
+	auto restore = [this](const nlohmann::json& data, MagneticItem& item) {
+		item.textureKey = data.value("capturedTextureKey", std::string{});
+		item.worldPosition = Vector(
+			data.value("capturedX", GetVisualPosition().x),
+			data.value("capturedY", GetVisualPosition().y));
+		item.destinationOffset = Vector(
+			data.value("capturedDestX", 0.0f),
+			data.value("capturedDestY", 0.0f));
+		item.drawScale = std::clamp(
+			data.value("capturedScale", 0.8f), 0.1f, 2.0f);
+	};
+	if (mHasCapturedItem) restore(j,mCapturedItem);
+	if (j.contains("workshopCaptures")) {
+		const auto& extra = j.at("workshopCaptures");
+		if (!mBoard || !mBoard->IsWorkshop() || mPlantType != PlantType::PLANT_MAGNETSHROOM
+			|| !mHasCapturedItem || mPhase == Phase::READY || !extra.is_array() || extra.size() > 2)
+			throw std::runtime_error("工坊磁吸批次错误");
+		for (const auto& saved : extra) {
+			auto& item = mAdditionalCaptures.emplace_back();
+			restore(saved,item);
+			if (item.textureKey.empty() || !ResourceManager::GetInstance().GetTexture(item.textureKey,false))
+				throw std::runtime_error("工坊磁吸装备资源缺失");
+		}
 	}
 	if (mPhase == Phase::READY || !mHasCapturedItem) {
 		mPhase = Phase::READY;
 		mRechargeTime = 0.0f;
 		mHasCapturedItem = false;
+		mAdditionalCaptures.clear();
 		mCapturedItem = MagneticItem{};
 	}
 }

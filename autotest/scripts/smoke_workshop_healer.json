@@ -5,6 +5,15 @@
     {"op":"click","target":"main_menu_workshop","hold_frames":6,"trace":true},
     {"op":"wait_frames","value":15},
     {"op":"workshop","action":"pause"},
+    {"op":"workshop","action":"start"},
+    {"op":"workshop_snapshot","action":"save","name":"start"},
+    {"op":"workshop_snapshot","action":"load","name":"start","patch":[
+      {"op":"replace","path":"/state/remainingSpawns","value":0},
+      {"op":"replace","path":"/state/assaultTypes","value":[]},
+      {"op":"replace","path":"/state/spawned","value":0},
+      {"op":"replace","path":"/battle/plants","value":[]}
+    ]},
+    {"op":"assert_state","path":"workshop.phaseName","equals":"assault"},
     {"op":"spawn_zombie","type":"ZOMBIE_HEALER","row":0,"x":760,"stationary":true},
     {"op":"spawn_zombie","type":"ZOMBIE_NORMAL","row":0,"x":790,"stationary":true},
     {"op":"spawn_zombie","type":"ZOMBIE_HEALER","row":4,"x":760,"stationary":true},

@@ -9,6 +9,16 @@ inline constexpr int PowerGuide = 40, DispatchGuide = 41, FocusGuide = 42; // �
 inline constexpr int CommissionGuide = 43; // 戴夫委托与随机蓝图奖励图解页
 inline constexpr int ReactorServiceGuide = 44; // 核电现场抢修和准备期交接图解页
 
+/** 40～44 是既有专题页；扩展设备另占一段，保留旧图解入口与页号。 */
+constexpr int MachineTopic(Machine type) {
+    return static_cast<int>(type) + (IsFieldDevice(type) ? 20 : 0);
+}
+constexpr Machine TopicMachine(int topic) {
+    if (topic >= MachineTopic(Machine::Proximity) && topic <= MachineTopic(Machine::Controller))
+        return static_cast<Machine>(topic - 20);
+    return topic >= 0 && topic <= static_cast<int>(Machine::WellPump) ? static_cast<Machine>(topic) : Machine::Count;
+}
+
 /** 玩家级提示记录使用稳定资源名，不依赖目录排序或机器/植物枚举值。 */
 inline std::string GuideKey(int topic) {
     if (topic == 0) return "production";
@@ -18,7 +28,7 @@ inline std::string GuideKey(int topic) {
     if (topic == CommissionGuide) return "commissions";
     // v12 的 reactor_service 可能由旧波次误标，且当时未讲解检修后的冷却开波。
     if (topic == ReactorServiceGuide) return "reactor_service_restart";
-    if (topic > 0 && topic < static_cast<int>(Machine::Count)) return std::string("machine:") + Describe(static_cast<Machine>(topic)).key;
+    if (topic > 0 && TopicMachine(topic) != Machine::Count) return std::string("machine:") + Describe(TopicMachine(topic)).key;
     if (topic >= PlantGuideBase && topic < PlantGuideBase + static_cast<int>(Plants.size())) return std::string("plant:") + Plants[topic - PlantGuideBase].key;
     return {};
 }
@@ -33,7 +43,7 @@ inline std::vector<std::string> ReadTutorialHistory(const nlohmann::json& docume
         const auto key = entry.get<std::string>();
         bool known = key == "practice:intro";
         for (int topic : {0, PowerGuide, DispatchGuide, FocusGuide, CommissionGuide, ReactorServiceGuide}) known |= key == GuideKey(topic);
-        for (int topic = 1; topic < static_cast<int>(Machine::Count); ++topic) known |= key == GuideKey(topic);
+        for (int topic = 1; topic < static_cast<int>(Machine::Count); ++topic) known |= key == GuideKey(MachineTopic(static_cast<Machine>(topic)));
         for (int topic = PlantGuideBase; topic < PlantGuideBase + static_cast<int>(Plants.size()); ++topic) known |= key == GuideKey(topic);
         if (known) result.push_back(key);
     }
@@ -49,7 +59,7 @@ inline int GuideUnlockWave(int topic) {
     if (topic == ReactorServiceGuide) return ReactorUnlockWave;
     if (topic == DispatchGuide) return std::max(Describe(Machine::StockSensor).unlockWave, Describe(Machine::Not).unlockWave);
     if (topic == FocusGuide) return Describe(Machine::EnemySensor).unlockWave;
-    if (topic > 0 && topic < static_cast<int>(Machine::Count)) return Describe(static_cast<Machine>(topic)).unlockWave;
+    if (topic > 0 && TopicMachine(topic) != Machine::Count) return Describe(TopicMachine(topic)).unlockWave;
     if (topic >= PlantGuideBase && topic < PlantGuideBase + static_cast<int>(Plants.size())) return Plants[topic - PlantGuideBase].unlockWave;
     return -1;
 }
@@ -63,7 +73,7 @@ inline std::vector<int> GuideTopics(int completedWaves, int afterWave = -1) {
     };
     add(0);
     add(PowerGuide); add(DispatchGuide); add(FocusGuide); add(CommissionGuide);
-    for (int i = 1; i < static_cast<int>(Machine::Count); ++i) add(i);
+    for (int i = 1; i < static_cast<int>(Machine::Count); ++i) add(MachineTopic(static_cast<Machine>(i)));
     add(ReactorServiceGuide);
     for (int i = 0; i < static_cast<int>(Plants.size()); ++i) add(PlantGuideBase + i);
     std::stable_sort(topics.begin(), topics.end(), [](int a, int b) { return GuideUnlockWave(a) < GuideUnlockWave(b); });

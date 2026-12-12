@@ -1,4 +1,5 @@
 #include "Plant.h"
+#include "Game/Workshop/WorkshopRoster.h"
 #include "Game/Zombie/FloodMortarRules.h"
 #include "Game/Zombie/SludgeZombieRules.h"
 #include "Game/Board/Board.h"
@@ -153,6 +154,8 @@ void Plant::UpdateParallel(std::vector<DeferredEvent>& outBuf)
 
 void Plant::TakeDamage(int damage, DamageSource source) {
 	if (!IsActive() || mPlantHealth <= 0 || mIsPreview || mIsSquished || IsBungeeTargeted() || IsIceSealed()) return;
+	if (mBoard && mBoard->IsWorkshop() && (mBoard->GetWorkshop().BarrierRemaining(mRow) > 0
+        || (mPlantType == PlantType::PLANT_PUMPKINSHELL && mControlRemaining > 0))) return;
 	if (damage <= 0 || mUnyieldingRootsTimer > 0.0f || IsDamageImmune()) return;
 	// 僵尸增伤只放大僵尸来源；植物韧性则对所有实际承伤生效。两者均在 0 层返回单位元。
 	int scaledDamage = damage;
@@ -619,7 +622,12 @@ float Plant::GetSunProductionDeltaTime() const
 
 float Plant::GetAttackSpeedMultiplier() const
 {
-	return GetSkillSpeedMultiplier() * (1.0f + (mBoard ? mBoard->GetAreaPlantAttackSpeedBonus(this) : 0.0f))
+	float workshop = 1.f;
+    if (mBoard && mBoard->IsWorkshop()) {
+        if (mBoard->GetWorkshop().OverdriveRemaining(mRow) > 0) workshop *= Workshop::OverdriveFactor;
+        if (mPlantType == PlantType::PLANT_GATLINGPEA && mControlRemaining > 0) workshop *= Workshop::WiredBurstFactor;
+    }
+	return workshop * GetSkillSpeedMultiplier() * (1.0f + (mBoard ? mBoard->GetAreaPlantAttackSpeedBonus(this) : 0.0f))
         // 技能倍率已包含挂泥；先消去这一份，再取两种攻击减速中较强者。
         * std::min(GetSludgeActionMultiplier(), mFloodSlowRemaining > 0 ? FloodMortarRules::AttackMultiplier : 1.0f)
         / GetSludgeActionMultiplier();

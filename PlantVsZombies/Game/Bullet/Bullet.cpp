@@ -352,7 +352,7 @@ void Bullet::Reset(Board* board, int row,
 	mHitTorchwoodColumn = -1;
 	mHitAuroraTorchwoodColumn = -1;
 	mWorkshopHeavyShot = mWorkshopFlamedShot = false;
-	mDeepFreezeShot = false;
+	mDeepFreezeShot = mWorkshopEnhanced = false;
 	mWorkshopHitZombieIDs.clear();
 	if (mSpikeState) mSpikeState->count = 0;
 	mAuroraState.reset();
@@ -952,12 +952,13 @@ void Bullet::HitMelonZombie(Zombie* zombie)
 	PlayMelonImpactSound();
 	const int directDamage = GetWindAdjustedDamage();
 	std::vector<int> secondaryIDs;
-	const float impactLeft = GetPosition().x - kMelonSplashWidth * 0.5f;
-	const float impactRight = impactLeft + kMelonSplashWidth;
+	const float width = kMelonSplashWidth * (mWorkshopEnhanced ? Workshop::WideSplashFactor : 1.f);
+	const float impactLeft = GetPosition().x - width * 0.5f;
+	const float impactRight = impactLeft + width;
 	const int firstRow = std::max(0, mRow - kMelonSplashRowRadius);
 	const int lastRow = std::min(mBoard->mRows - 1, mRow + kMelonSplashRowRadius);
 
-	// 行桶已表达垂直溅射范围；只沿 X 比较原版 60px 命中窗口，
+	// 行桶已表达垂直溅射范围；只沿 X 比较由基础宽度和工坊改装决定的命中窗口，
 	// 避免把 800x600 左上坐标系的绝对 Y 碰撞框搬进当前 Board 网格。
 	for (int row = firstRow; row <= lastRow; ++row) {
 		mBoard->mEntityRegistry.ForEachZombieInRow(row, [&](Zombie* candidate) {
@@ -1702,16 +1703,19 @@ void Bullet::EnableWorkshopHeavyPea() {
 
 void Bullet::RestoreWorkshopShot(bool heavy, bool flamed, const std::vector<int>& hitIDs) {
 	if ((heavy || flamed || !hitIDs.empty()) && (!mBoard || !mBoard->IsWorkshop())) throw std::runtime_error("非工坊弹丸带有工坊强化状态");
-	if (hitIDs.size() > 1 || (!heavy && !hitIDs.empty()) || (!hitIDs.empty() && hitIDs.front() < 0)
+	if (hitIDs.size() > (mWorkshopEnhanced ? 2u : 1u) || (!heavy && !hitIDs.empty())
+        || std::any_of(hitIDs.begin(), hitIDs.end(), [](int id) { return id < 0; })
+        || (hitIDs.size() == 2 && hitIDs.front() == hitIDs.back())
+        || (mWorkshopEnhanced && (!mBoard || !mBoard->IsWorkshop() || (!heavy && mBulletType != BulletType::BULLET_WINTERMELON)))
 		|| (heavy && mBulletType != BulletType::BULLET_PEA && mBulletType != BulletType::BULLET_FIREBALL)
 		|| (flamed && mBulletType != BulletType::BULLET_FIREBALL && mBulletType != BulletType::BULLET_TOXICFIREBALL))
 		throw std::runtime_error("工坊弹丸穿透或点燃状态错误");
 	mWorkshopHeavyShot = heavy; mWorkshopFlamedShot = flamed; mWorkshopHitZombieIDs = hitIDs;
 }
 
-/** 按飞行次序击中两名不同敌人；第二名固定半伤，点燃只改变基准伤害，不叠加火球溅射。 */
+/** 按飞行次序命中不同敌人；改装多穿透一名，后续均为半伤，点燃只改变基准伤害，不叠加火球溅射。 */
 void Bullet::HitWorkshopHeavyZombie(Zombie* zombie) {
-	if (!zombie || !zombie->IsActive() || mWorkshopHitZombieIDs.size() >= 2
+	if (!zombie || !zombie->IsActive() || mWorkshopHitZombieIDs.size() >= (mWorkshopEnhanced ? 3u : 2u)
 		|| std::find(mWorkshopHitZombieIDs.begin(), mWorkshopHitZombieIDs.end(), zombie->mZombieID) != mWorkshopHitZombieIDs.end()) return;
 	const int damage = mWorkshopHitZombieIDs.empty() ? GetWindAdjustedDamage() : GetWindAdjustedDamage() / 2;
 	mWorkshopHitZombieIDs.push_back(zombie->mZombieID);
@@ -1719,7 +1723,7 @@ void Bullet::HitWorkshopHeavyZombie(Zombie* zombie) {
 	zombie->TakeProjectileDamage(zombie->ModifyProjectileDamage(damage, mBulletType), DamageSource::PLANT,
 		mVelocityX, false, false, false, mPlantDamageOrigin);
 	if (auto* particles = GetParticleSystem()) particles->EmitEffect("PeaBulletHit", GetPosition());
-	if (mWorkshopHitZombieIDs.size() == 2) { mHasHit = true; Die(); }
+	if (mWorkshopHitZombieIDs.size() == (mWorkshopEnhanced ? 3u : 2u)) { mHasHit = true; Die(); }
 }
 
 void Bullet::HitAuroraZombie(Zombie* zombie)
