@@ -96,7 +96,7 @@ void CrystalHornMinerZombie::TryBeginCharge()
 	if ((mEnd-pos).sqrMagnitude() < 1.0f) return;
 	CancelEatingForSpecialAction();
 	PlayWalkAnimation(0.0f);
-	mChargeSpeed = GetUncontrolledHorizontalMoveSpeed() * kChargeSpeedMultiplier;
+	mChargeSpeed = GetWalkSpeedBeforeMoveModifiers() * kChargeSpeedMultiplier;
 	mPhase = Phase::WINDUP;
 	mRemaining = kWindupSeconds;
 	mTravelled = 0.0f;
@@ -104,16 +104,20 @@ void CrystalHornMinerZombie::TryBeginCharge()
 	AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_SWING,0.3f);
 }
 
+// 蓄力只受普通减速和硬控影响，完成本步后才允许下一步冲撞。
+void CrystalHornMinerZombie::ZombieUpdate(float scaledTime)
+{
+	if (mPhase != Phase::WINDUP) return;
+	mRemaining = std::max(0.0f,mRemaining-scaledTime);
+	if (mRemaining == 0.0f) {
+		mPhase = Phase::CHARGING;
+		PlayWalkAnimation(0.05f);
+	}
+}
+
 void CrystalHornMinerZombie::ZombieMove(float delta, Transform* transform)
 {
-	if (mPhase == Phase::WINDUP) {
-		mRemaining = std::max(0.0f,mRemaining-delta);
-		if (mRemaining == 0.0f) {
-			mPhase = Phase::CHARGING;
-			PlayWalkAnimation(0.05f);
-		}
-		return;
-	}
+	if (mPhase == Phase::WINDUP) return;
 	if (mPhase != Phase::CHARGING) { Zombie::ZombieMove(delta,transform); return; }
 	const Vector pos = GetPosition();
 	const float remaining = std::max(0.0f,(mEnd-pos).x*mDirection.x+(mEnd-pos).y*mDirection.y);
@@ -238,7 +242,7 @@ void CrystalHornMinerZombie::ZombieItemUpdate() const
 void CrystalHornMinerZombie::SaveExtraData(nlohmann::json& j) const
 {
 	j["chargePhase"] = static_cast<int>(mPhase); j["chargeRemaining"] = mRemaining;
-	j["chargeTravelled"] = mTravelled; j["chargeSpeed"] = mChargeSpeed;
+	j["chargeTravelled"] = mTravelled; j["chargeBaseSpeed"] = mChargeSpeed;
 	j["chargeDirection"] = {mDirection.x,mDirection.y}; j["chargeEnd"] = {mEnd.x,mEnd.y};
 }
 
@@ -247,7 +251,9 @@ void CrystalHornMinerZombie::LoadExtraData(const nlohmann::json& j)
 	mPhase = static_cast<Phase>(std::clamp(j.value("chargePhase",0),0,3));
 	mRemaining = std::clamp(j.value("chargeRemaining",0.0f),0.0f,kCooldownSeconds);
 	mTravelled = std::clamp(j.value("chargeTravelled",0.0f),0.0f,kChargeCells);
-	mChargeSpeed = std::max(0.0f,j.value("chargeSpeed",0.0f));
+	// 旧档锁速时已乘过移动增益，按读档时有效倍率还原基础速度，避免续局再次放大。
+	mChargeSpeed = std::max(0.0f, j.contains("chargeBaseSpeed") ? j.at("chargeBaseSpeed").get<float>()
+		: j.value("chargeSpeed",0.0f) / GetMoveSpeedMultiplier());
 	if (j.contains("chargeDirection") && j["chargeDirection"].size() == 2)
 		mDirection = Vector(j["chargeDirection"][0].get<float>(),j["chargeDirection"][1].get<float>());
 	if (j.contains("chargeEnd") && j["chargeEnd"].size() == 2)
@@ -273,5 +279,5 @@ ZombieMovementRules::BirthProfile CrystalHornMinerZombie::GetBirthMovementProfil
 float CrystalHornMinerZombie::GetMineSimulationMoveSpeed() const
 {
 	if (mPhase!=Phase::CHARGING) return Zombie::GetMineSimulationMoveSpeed();
-	return std::abs(mDirection.x)*mChargeSpeed*AmplifySpeedMultiplierForGoldenIce(GetDrumMoveMultiplier())*GetAmberMovementMultiplier();
+	return std::abs(mDirection.x)*mChargeSpeed*GetMoveSpeedMultiplier();
 }

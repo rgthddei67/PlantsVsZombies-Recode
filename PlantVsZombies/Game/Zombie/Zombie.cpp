@@ -866,9 +866,7 @@ void Zombie::Update()
         // 啃食只阻止水平移动；保留先位移、后阶段结算，避免跳跃/落地丢失最后一步位移。
         if (!mIsEating && !IsAnchorRooted()) {
             // 移动增益只进入位移，不能加速技能倒计时。
-            ZombieMove(scaledDelta * (mBoard ? mBoard->GetStationFogMoveMultiplier(this) : 1.0f)
-                * AmplifySpeedMultiplierForGoldenIce(GetDrumMoveMultiplier()) * GetAmberMovementMultiplier()
-                * (mBoard ? mBoard->GetWorkshopMoveMultiplier() : 1), transform);
+            ZombieMove(scaledDelta * mBoard->GetStationFogMoveMultiplier(this) * GetMoveSpeedMultiplier(), transform);
             SyncToRoofTerrain(transform);
             if (ResolveHouseEntry(*this, *mBoard, transform->GetPosition().x, deltaTime)) return;
         }
@@ -2230,6 +2228,12 @@ void Zombie::TakeBodyDamage(int damage)
 	}
 }
 
+int Zombie::ScalePlantSourceDamage(int damage) const
+{
+	return SurvivalPerkManager::ScaleNumericDamage(
+		mBoard->GetPerkManager().ScalePlantDamage(damage), mBoard->GetWorkshopDamageMultiplier());
+}
+
 // 结算来源倍率、防护与分层耐久；小推车的处决哨兵不参与承压代伤和限伤。
 void Zombie::TakeDamage(
 	int damage, DamageSource source, bool penetrateShield, bool discardShieldOverflow,
@@ -2246,8 +2250,7 @@ void Zombie::TakeDamage(
 
 	// 植物增伤只放大植物来源（普通/灰烬）；僵尸免伤则对所有实际承伤生效。两者均在 0 层返回单位元。
 	if (source == DamageSource::PLANT || source == DamageSource::PLANT_ASH) {
-		damage = mBoard->GetPerkManager().ScalePlantDamage(damage);
-		damage = SurvivalPerkManager::ScaleNumericDamage(damage, mBoard->GetWorkshopDamageMultiplier());
+		damage = ScalePlantSourceDamage(damage);
 	}
 	damage = mBoard->GetPerkManager().ScaleDamageToZombie(damage);
 	damage = ScaleStatusDamage(damage);
@@ -3072,13 +3075,22 @@ float Zombie::GetCurrentHorizontalMoveSpeed() const
 		velocity *= AmplifySpeedMultiplierForGoldenIce(
 			mBoard->GetZombieWindMoveMultiplier(IsMovingRight()));
 	}
-	velocity *= GetRoofMarshalAssaultMoveMultiplier()
-		* AmplifySpeedMultiplierForGoldenIce(GetDrumMoveMultiplier()) * GetAmberMovementMultiplier()
-		* (mBoard ? mBoard->GetWorkshopMoveMultiplier() : 1);
+	velocity *= GetRoofMarshalAssaultMoveMultiplier() * GetMoveSpeedMultiplier();
 	return std::max(0.0f, velocity);
 }
 
+float Zombie::GetMoveSpeedMultiplier() const
+{
+	return AmplifySpeedMultiplierForGoldenIce(GetDrumMoveMultiplier()) * GetAmberMovementMultiplier()
+		* (mBoard ? mBoard->GetWorkshopMoveMultiplier() : 1);
+}
+
 float Zombie::GetUncontrolledHorizontalMoveSpeed() const
+{
+	return GetWalkSpeedBeforeMoveModifiers() * GetMoveSpeedMultiplier();
+}
+
+float Zombie::GetWalkSpeedBeforeMoveModifiers() const
 {
 	if (mIsDying || mIsDead || !mHasHead || mTangleKelpPlantID != NULL_PLANT_ID
 		|| IsGarlicRedirectPaused() || !mAnimator || !mAnimator->IsPlaying()) {
@@ -3092,9 +3104,7 @@ float Zombie::GetUncontrolledHorizontalMoveSpeed() const
 		velocity *= AmplifySpeedMultiplierForGoldenIce(
 			mBoard->GetZombieWindMoveMultiplier(IsMovingRight()));
 	}
-	velocity *= GetRoofMarshalAssaultMoveMultiplier()
-		* AmplifySpeedMultiplierForGoldenIce(GetDrumMoveMultiplier()) * GetAmberMovementMultiplier()
-		* (mBoard ? mBoard->GetWorkshopMoveMultiplier() : 1);
+	velocity *= GetRoofMarshalAssaultMoveMultiplier();
 	return std::max(0.0f, velocity);
 }
 
@@ -3109,9 +3119,7 @@ float Zombie::ScaleSimulationMoveSpeed(float speed) const
 	const float rain = mBoard ? mBoard->GetZombieRainSpeedMultiplier() : 1;
 	const float wind = mBoard ? mBoard->GetZombieWindMoveMultiplier(IsMovingRight()) : 1;
 	return speed * GetAmplifiedAbilitySpeedMultiplier() * AmplifySpeedMultiplierForGoldenIce(rain)
-		* AmplifySpeedMultiplierForGoldenIce(wind) * GetRoofMarshalAssaultMoveMultiplier()
-		* AmplifySpeedMultiplierForGoldenIce(GetDrumMoveMultiplier()) * GetAmberMovementMultiplier()
-		* (mBoard ? mBoard->GetWorkshopMoveMultiplier() : 1);
+		* AmplifySpeedMultiplierForGoldenIce(wind) * GetRoofMarshalAssaultMoveMultiplier() * GetMoveSpeedMultiplier();
 }
 
 std::array<float,9> Zombie::GetSimulationGoldenMoveRatios(bool excludeAbility) const

@@ -35,7 +35,7 @@ bool LotusParasolZombie::CanInterceptLobbedFor(int row, float x) const
 bool LotusParasolZombie::InterceptLobbedProjectile(int damage)
 {
     if (!IsParasolActive()) return false;
-    const int scaled = mBoard->GetPerkManager().ScalePlantDamage(std::max(0, damage));
+    const int scaled = ScalePlantSourceDamage(std::max(0, damage));
     mParasolHealth = std::max(0.0f, mParasolHealth - scaled * LotusParasolRules::DamageMultiplier);
     ++mReflectedCount;
     mReflectPulse = LotusParasolRules::ReflectPulse;

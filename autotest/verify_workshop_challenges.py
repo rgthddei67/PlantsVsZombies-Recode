@@ -117,7 +117,7 @@ def generate():
     # Native birth health/armor and move-only multiplier; restored entities must not be rescaled.
     base("stats_base")
     act("start")
-    for row, kind in enumerate(("ZOMBIE_TRAFFIC_CONE", "ZOMBIE_LADDER", "ZOMBIE_CATAPULT")):
+    for row, kind in enumerate(("ZOMBIE_TRAFFIC_CONE", "ZOMBIE_LADDER", "ZOMBIE_CATAPULT", "ZOMBIE_GILDED_ZAMBONI")):
         op("spawn_zombie", type=kind, row=row, x=950)
     wait(2)
     act("pause")
@@ -153,6 +153,33 @@ def generate():
         wait(20)
         act("pause")
         snap(f"imp_walk_{challenge}")
+
+    # Replay identical miners and two single melon shots, with and without the legendary damage bonus.
+    base("late_base", [("/state/completedWaves", 53), ("/guideSeenWave", 53)])
+    for row in (0, 4):
+        act("plant", row, "melon", 0)
+    act("start")
+    act("pause")
+    op("spawn_zombie", type="ZOMBIE_CRYSTAL_HORN_MINER", row=2, x=820)
+    op("spawn_zombie", type="ZOMBIE_NORMAL", row=0, x=710, stationary=True)
+    op("spawn_zombie", type="ZOMBIE_LOTUS_PARASOL", row=4, x=710, stationary=True)
+    snap("late_units")
+    for tag, challenge in (("plain", 0), ("miracle", 0), ("runners", 43), ("blitz", 50)):
+        changes = [("/state/waveChallenge", challenge), ("/state/spawnClock", 5),
+                   ("/state/commissions/traits", [0] * 7 + [int(tag == "miracle"), 0])]
+        changes.extend((f"/state/lanes/{row}/extraAmmo", [0, 1, 0, 0]) for row in (0, 4))
+        load("late_units", changes)
+        act("pause")
+        wait(41)
+        snap(tag + "_windup")
+        wait(31)
+        snap(tag + "_charge")
+        wait(10)
+        snap(tag + "_advanced")
+        if challenge == 0:
+            wait(214)
+            snap(tag + "_impact")
+        act("pause")
 
     # Exercise the offer, accepted terms, native movement and reload at each tier boundary.
     for wave in (16, 20, 21, 30, 31, 36, 51):
@@ -343,9 +370,11 @@ def verify():
         assert before[key] == after[key], key
     assert before["spawned"] >= 5 and len(before["assaultTypes"]) == 70
     assert state("abandoned_combination")["waveChallenge"] == 17
-    baseline = sorted(state("native_baseline")["nativeZombies"], key=lambda z: z["id"])
-    speed = sorted(state("native_double_speed")["nativeZombies"], key=lambda z: z["id"])
-    for a, b in zip(baseline, speed):
+    baseline = state("native_baseline")["nativeZombiesByID"]
+    speed = state("native_double_speed")["nativeZombiesByID"]
+    assert baseline.keys() == speed.keys() == {"1", "2", "3", "4"}
+    for entity_id, a in baseline.items():
+        b = speed[entity_id]
         assert a["moveSpeed"] > 0 and math.isclose(b["moveSpeed"], a["moveSpeed"] * 2, rel_tol=1e-5)
         assert a["track"] == b["track"] and a["hp"] == b["hp"]
 
@@ -358,6 +387,26 @@ def verify():
     for challenge, multiplier in ((3, 1.5), (10, 2)):
         assert math.isclose(imp_x(f"imp_land_{challenge}"), landing, abs_tol=.001)
         assert math.isclose(landing - imp_x(f"imp_walk_{challenge}"), walked * multiplier, abs_tol=.01)
+
+    def actor(snapshot, entity_id):
+        return next(z for z in snapshot["battle"]["zombies"] if z["id"] == entity_id)
+
+    for tag, multiplier in (("plain", 1), ("miracle", 1), ("runners", 1.5), ("blitz", 2)):
+        windup = actor(read(tag + "_windup"), 1)["extraData"]
+        start, end = read(tag + "_charge"), read(tag + "_advanced")
+        a, b = (actor(doc, 1)["extraData"] for doc in (start, end))
+        assert windup["chargePhase"] == 1 and a["chargePhase"] == b["chargePhase"] == 2
+        travel = b["chargeTravelled"] - a["chargeTravelled"]
+        if tag == "plain":
+            reference_time, reference_travel = windup["chargeRemaining"], travel
+            assert reference_travel > 0
+        assert math.isclose(windup["chargeRemaining"], reference_time, abs_tol=1e-5)
+        assert math.isclose(travel, reference_travel * multiplier, rel_tol=1e-4)
+        if tag in ("plain", "miracle"):
+            impact = read(tag + "_impact")
+            parasol = actor(impact, 3)["extraData"]
+            assert impact["state"]["fired"] == 2 and parasol["reflectedCount"] == 1
+            assert parasol["parasolHealth"] == (1440 if tag == "plain" else 1380)
 
     for wave, multiplier in ((16, 1.5), (20, 1.5), (21, 1.65), (30, 1.65), (31, 1.8), (36, 1.8), (51, 1.8)):
         restored = state(f"fast_horde_{wave}_restored")
@@ -376,8 +425,8 @@ def verify():
         assert baseline_zombie["moveSpeed"] > 0
         assert math.isclose(zombie["moveSpeed"], baseline_zombie["moveSpeed"] * multiplier, rel_tol=1e-5)
     assert state("restored_health_not_rescaled")["nativeZombies"] == state("native_baseline")["nativeZombies"]
-    armored = sorted(state("native_double_health")["nativeZombies"], key=lambda z: z["id"])
-    for a, b in ((baseline[0], armored[3]), (baseline[1], armored[4])):
+    armored = state("native_double_health")["nativeZombiesByID"]
+    for a, b in ((baseline["1"], armored["5"]), (baseline["2"], armored["6"])):
         for key in ("hp", "maxHp", "helmetHp", "helmetMaxHp", "shieldHp"):
             assert b[key] == a[key] * 2, (key, a, b)
     assert math.isclose(state("power_preview")["power"]["capacity"], state("restriction_ended")["power"]["capacity"] * .7, rel_tol=1e-5)

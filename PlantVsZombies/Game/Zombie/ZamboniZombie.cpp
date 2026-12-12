@@ -336,7 +336,7 @@ float ZamboniZombie::GetCurrentHorizontalMoveSpeed() const
 		speed *= AmplifySpeedMultiplierForGoldenIce(
 			mBoard->GetZombieWindMoveMultiplier(false));
 	}
-	return std::max(0.0f, speed * AmplifySpeedMultiplierForGoldenIce(GetDrumMoveMultiplier()) * GetAmberMovementMultiplier());
+	return std::max(0.0f, speed * GetMoveSpeedMultiplier());
 }
 
 void ZamboniZombie::Die()

@@ -647,6 +647,12 @@ public:
 	}
 
 protected:
+	/** 当前步态的平均速度（像素/游戏秒），不含 ZombieMove 时间步中已叠加的移速倍率。 */
+	float GetWalkSpeedBeforeMoveModifiers() const;
+	/** 普通移动、冲撞与速度预测共用的鼓舞、琥珀和工坊倍率，不含减速和雾区。 */
+	float GetMoveSpeedMultiplier() const;
+	/** 植物及炮台的来源增伤，在目标本体或独立拦截层结算一次。 */
+	int ScalePlantSourceDamage(int damage) const;
 	/** 把当前 Animator 轨道局部锚点换算为稳定世界坐标，供离体装备取得起点。 */
 	Vector GetTrackWorldPosition(const std::string& trackName) const;
 	/** 把轨道原点按 Animator 水平镜像和最终渲染缩放换算为画面世界坐标。 */

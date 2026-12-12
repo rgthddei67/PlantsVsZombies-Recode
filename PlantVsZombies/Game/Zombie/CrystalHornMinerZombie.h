@@ -11,6 +11,7 @@ public:
 	using Zombie::Zombie;
 	enum class Phase { READY, WINDUP, CHARGING, COOLDOWN };
 	void Update() override;
+	void ZombieUpdate(float scaledTime) override;
 	void StartEat(ColliderComponent* other) override;
 	void HelmDrop() override;
 	void ResolvePlantAshDamage(int damage) override;
@@ -44,5 +45,5 @@ private:
 	float mTravelled = 0.0f;
 	Vector mDirection{-1,0};
 	Vector mEnd{};
-	float mChargeSpeed = 0.0f;
+	float mChargeSpeed = 0.0f; // 锁定步态的冲撞速度，像素/游戏秒，动态移速由 ZombieMove 的时间步提供
 };
