@@ -94,7 +94,7 @@ inline constexpr std::array<Threat, 8> LegacyThreats{{
     {22, ZombieType::ZOMBIE_CRYSTAL_DRUMMER, "震晶鼓手", 20, 16}, {26, ZombieType::ZOMBIE_ADAPTIVE_HELMET, "适应头盔", 14, 10}
 }}; // wave 是首次登场波次，顺序也表示重合时的替换优先级；预告与正式出兵共用
 
-inline constexpr std::array<Threat, 31> Threats{{
+inline constexpr std::array<Threat, 37> Threats{{
     LegacyThreats[0], LegacyThreats[1], LegacyThreats[2], LegacyThreats[3],
     {9, ZombieType::ZOMBIE_DOOR, "铁门", 8, 0},
     {10, ZombieType::ZOMBIE_POLEVAULTER, "撑杆", 8, 0},
@@ -118,7 +118,13 @@ inline constexpr std::array<Threat, 31> Threats{{
     {50, ZombieType::ZOMBIE_CRYSTAL_HORN_MINER, "晶角矿工", 24, 0},
     {52, ZombieType::ZOMBIE_ELITE_JACK_IN_THE_BOX, "精英小丑", 24, 0},
     {54, ZombieType::ZOMBIE_LOTUS_PARASOL, "荷伞", 24, 0},
-    {56, ZombieType::ZOMBIE_PRESSURE_GUARD, "承压护卫", 24, 0}
+    {56, ZombieType::ZOMBIE_PRESSURE_GUARD, "承压护卫", 24, 0},
+    {58, ZombieType::ZOMBIE_FLOOD_MORTAR, "蓄洪", 24, 0},
+    {60, ZombieType::ZOMBIE_SNOW_BURROW, "潜雪", 24, 0},
+    {62, ZombieType::ZOMBIE_BUNGEE, "蹦极", 24, 0},
+    {64, ZombieType::ZOMBIE_AURORA_PRIEST, "极光祭司", 24, 0},
+    {66, ZombieType::ZOMBIE_FASTBUCKET, "狂暴铁桶", 24, 0},
+    {68, ZombieType::ZOMBIE_ELITE_DANCER, "精英舞王", 24, 0}
 }}; // period 保留为混编稀有度：越大越少；首次登场固定一只，其后进入随机池
 
 /** 同波首发逐种核对，旧名单可能只包含其中一部分。 */
@@ -136,10 +142,21 @@ inline ThreatPreview NextThreatPreview(int completedWaves, const std::vector<int
     return preview;
 }
 
-/** 工坊混编只对鎏金冰车保留每波累计上限；跨波残兵不占新波名额。 */
-inline constexpr int ThreatWaveLimit(ZombieType type) {
-    return type == ZombieType::ZOMBIE_GILDED_ZAMBONI
-        ? WaveSpawnRules::kGildedZamboniMaxPerWave : std::numeric_limits<int>::max();
+/** 整波总量与各品种上限共用未取整的增兵倍率，避免从已取整的总只数反推。 */
+struct AssaultScale {
+    int millionths = 1'000'000; // 快攻、围攻和攻坚的三个百分数连乘，含委托数量倍率
+    constexpr int Apply(int base) const {
+        return static_cast<int>((static_cast<std::int64_t>(base) * millionths + 500'000) / 1'000'000);
+    }
+};
+
+/** 每次进攻排入名单的累计上限，跨波残兵和现场召唤不占名额。 */
+inline constexpr int ThreatWaveLimit(ZombieType type, AssaultScale scale) {
+    switch (type) {
+    case ZombieType::ZOMBIE_GILDED_ZAMBONI: return scale.Apply(WaveSpawnRules::kGildedZamboniMaxPerWave);
+    case ZombieType::ZOMBIE_ELITE_DANCER: return scale.Apply(WaveSpawnRules::kEliteDancerMaxPerWave);
+    default: return std::numeric_limits<int>::max();
+    }
 }
 
 /** 仅供 v7 正在进行的袭击迁移，保持旧档已经承诺的后续编成。 */
@@ -155,34 +172,37 @@ inline ZombieType SpawnType(int wave, int number) {
 }
 
 /** 每波一次性抽选：普通僵尸固定保留，首次开放品种保证一只；结果必须随本波保存。 */
-inline std::vector<int> RollAssaultTypes(int wave, int count, std::uint32_t& random, int eliteWeight = 1) {
+inline std::vector<int> RollAssaultTypes(int wave, int count, std::uint32_t& random, int eliteWeight = 1, AssaultScale scale = {}) {
     constexpr int kNormalWeight = 12; // 前期随机名额的普通僵尸权重，另每三只保留一只普通
     constexpr int kMixStartWave = 20, kMixEndWave = 30; // 此区间逐步降低额外普通权重，成熟池约三分之一普通
     constexpr int kMatureNormalWeight = 1; // 保留少量普通随机候选，让精锐挑战的特殊权重倍率仍能提高占比
     const int normalWeight = std::max(kMatureNormalWeight, kNormalWeight * std::clamp(kMixEndWave - wave, 0, kMixEndWave - kMixStartWave) / (kMixEndWave - kMixStartWave));
     auto next = [&] { random ^= random << 13; random ^= random >> 17; random ^= random << 5; return random; };
     std::vector<int> result(count, static_cast<int>(ZombieType::ZOMBIE_NORMAL));
-    std::array<int, Threats.size()> chosen{};
+    std::array<int, Threats.size()> remaining{};
+    for (size_t t = 0; t < Threats.size(); ++t) {
+        if (Threats[t].wave < wave) remaining[t] = ThreatWaveLimit(Threats[t].type, scale);
+    }
     int debutSlot = std::min(4, count - 1);
     for (size_t t = 0; t < Threats.size() && count > 1; ++t) if (Threats[t].wave == wave) {
         // 同波多种首发各占独立名额；不覆盖已放入的首发或每三只保留的普通。
         while (debutSlot < count && debutSlot % 3 == 0) ++debutSlot;
         if (debutSlot >= count) break;
-        result[debutSlot++] = static_cast<int>(Threats[t].type); ++chosen[t];
+        result[debutSlot++] = static_cast<int>(Threats[t].type);
     }
     for (int i = 0; i < count; ++i) {
         if (i % 3 == 0 || result[i] != static_cast<int>(ZombieType::ZOMBIE_NORMAL)) continue;
         int total = normalWeight;
-        for (size_t t = 0; t < Threats.size(); ++t) if (Threats[t].wave < wave && chosen[t] < ThreatWaveLimit(Threats[t].type))
+        for (size_t t = 0; t < Threats.size(); ++t) if (remaining[t] > 0)
             total += std::max(1, 24 / Threats[t].period) * eliteWeight;
         if (total == 0) continue;
         int choice = static_cast<int>(next() % total) - normalWeight;
         if (choice < 0) continue;
         for (size_t t = 0; t < Threats.size(); ++t) {
             const auto& threat = Threats[t];
-            if (threat.wave >= wave || chosen[t] >= ThreatWaveLimit(threat.type)) continue;
+            if (remaining[t] == 0) continue;
             choice -= std::max(1, 24 / threat.period) * eliteWeight;
-            if (choice < 0) { result[i] = static_cast<int>(threat.type); ++chosen[t]; break; }
+            if (choice < 0) { result[i] = static_cast<int>(threat.type); --remaining[t]; break; }
         }
     }
     return result;

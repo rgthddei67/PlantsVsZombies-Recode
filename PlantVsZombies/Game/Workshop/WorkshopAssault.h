@@ -25,15 +25,17 @@ struct AssaultPlan {
         if (difficulty == Difficulty::Hard) return (wave - SiegeStartWave) % HardSiegeCycle == 0 ? 3 : 0;
         return (difficulty == Difficulty::Easy ? optionalSiege : wave % NormalSiegeCycle == 0) ? 2 : 0;
     }
-    /** 所有数量因子按百分比连乘，最终四舍五入一次；legacyGrid 保留最早一代前八波排期。 */
+    /** 只计增兵效果；精锐权重改变抽取概率，不重复放大名额。 */
+    AssaultScale CountScale(Challenge challenge) const {
+        const int lanes = SiegeLanes();
+        const int siegePercent = lanes == 3 ? 135 : lanes == 2 ? 115 : 100; // 双路/三路围攻的数量百分比
+        return {DescribeChallenge(challenge).count * (Rush() ? 110 : 100) * siegePercent * (Breach() ? 160 : 100)};
+    }
+    /** 困难开局额外的一只普通兵只计入总数；legacyGrid 保留最早一代前八波排期。 */
     int Count(Challenge challenge, bool legacyGrid) const {
         const int base = oldSchedule && !legacyGrid && wave > 8 ? AssaultPacingCount(wave) : BaseAssaultCount(wave, legacyGrid);
         const int extra = !oldSchedule && difficulty == Difficulty::Hard && wave >= 5 && wave <= 8 ? 1 : 0;
-        const int lanes = SiegeLanes();
-        const int siegePercent = lanes == 3 ? 135 : lanes == 2 ? 115 : 100; // 双路/三路围攻的数量百分比
-        const auto scaled = static_cast<std::int64_t>(base + extra) * DescribeChallenge(challenge).count
-            * (Rush() ? 110 : 100) * siegePercent * (Breach() ? 160 : 100);
-        return static_cast<int>((scaled + 500000) / 1000000);
+        return CountScale(challenge).Apply(base + extra);
     }
     int FirstGroup(int total) const { return (total * 2 + 2) / 5; }
     int Lead() const { return ((wave - 1) * 2) % Rows; }
@@ -100,18 +102,19 @@ struct AssaultPlan {
     }
 
     /** 编队仅使用已经首发过的常规兵种，跳过本波固定首发位。 */
-    void Arrange(std::vector<int>& types) const {
+    void Arrange(std::vector<int>& types, AssaultScale scale) const {
         if (Formation() && types.size() >= 3) {
             types[1] = static_cast<int>(Rush() || wave <= 16 ? ZombieType::ZOMBIE_BUCKET : ZombieType::ZOMBIE_LADDER);
             types[2] = static_cast<int>(Rush() ? ZombieType::ZOMBIE_FOOTBALL : wave > 10 ? ZombieType::ZOMBIE_POLEVAULTER : ZombieType::ZOMBIE_NORMAL);
         }
         if (!oldSchedule && wave >= 5 && wave <= 8) {
-            // 短波的上波残兵仍在场。每波每类只保留一名报纸和铁桶，避免早期随机混编反复集中重兵。
-            bool newspaper = false, bucket = false;
+            // 短波中报纸和铁桶各有独立名额，超额改为普通兵，保留开局供弹节奏。
+            const int limit = scale.Apply(1);
+            int newspaper = 0, bucket = 0;
             for (int& type : types) {
-                if (type == static_cast<int>(ZombieType::ZOMBIE_NEWSPAPER) && std::exchange(newspaper, true))
+                if (type == static_cast<int>(ZombieType::ZOMBIE_NEWSPAPER) && ++newspaper > limit)
                     type = static_cast<int>(ZombieType::ZOMBIE_NORMAL);
-                if (type == static_cast<int>(ZombieType::ZOMBIE_BUCKET) && std::exchange(bucket, true))
+                if (type == static_cast<int>(ZombieType::ZOMBIE_BUCKET) && ++bucket > limit)
                     type = static_cast<int>(ZombieType::ZOMBIE_NORMAL);
             }
             if (difficulty == Difficulty::Hard && !types.empty()) types.back() = static_cast<int>(ZombieType::ZOMBIE_NORMAL);

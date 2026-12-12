@@ -40,11 +40,13 @@ void Step(World& world, float seconds) {
     }
 }
 
-/** 三档走正式排兵入口，首发与预告同步；高密度混编只有鎏金冰车受累计限制。 */
+/** 三档走正式排兵入口，首发与预告同步；高密度混编及重试沿用本次进攻的完整名单。 */
 void CheckLateAssaults() {
     constexpr std::array newcomers{ZombieType::ZOMBIE_PRESSURE_SHOOTER, ZombieType::ZOMBIE_SLUDGE,
         ZombieType::ZOMBIE_CRYSTAL_HORN_MINER, ZombieType::ZOMBIE_ELITE_JACK_IN_THE_BOX,
-        ZombieType::ZOMBIE_LOTUS_PARASOL, ZombieType::ZOMBIE_PRESSURE_GUARD};
+        ZombieType::ZOMBIE_LOTUS_PARASOL, ZombieType::ZOMBIE_PRESSURE_GUARD,
+        ZombieType::ZOMBIE_FLOOD_MORTAR, ZombieType::ZOMBIE_SNOW_BURROW, ZombieType::ZOMBIE_BUNGEE,
+        ZombieType::ZOMBIE_AURORA_PRIEST, ZombieType::ZOMBIE_FASTBUCKET, ZombieType::ZOMBIE_ELITE_DANCER};
     World& world = TestWorld();
     auto base = world.Save();
     std::string error;
@@ -63,14 +65,16 @@ void CheckLateAssaults() {
         }
     }
     base["state"]["completedWaves"] = 99;
-    base["state"]["spawnRandom"] = 15772;
+    base["state"]["spawnRandom"] = 22092;
     Check(world.Load(base, error) && world.StartAssault(), "start hard mixed siege");
     const auto wave = world.Save();
     const auto roster = wave["state"]["assaultTypes"].get<std::vector<int>>();
     for (const auto& threat : Threats) {
         const auto count = std::ranges::count(roster, static_cast<int>(threat.type));
-        Check(threat.type == ZombieType::ZOMBIE_GILDED_ZAMBONI ? count == 1 : count > 4,
-            "only gilded zamboni stays capped in a dense mixed wave");
+        // 第100波困难三路围攻叠加攻坚，数量倍率为 1.35 × 1.6。
+        if (threat.type == ZombieType::ZOMBIE_GILDED_ZAMBONI) Check(count == 2, "stacked siege ice cap");
+        else if (threat.type == ZombieType::ZOMBIE_ELITE_DANCER) Check(count == 4, "stacked siege dancer cap");
+        else Check(count > 4, "other threats stay uncapped in a dense mixed wave");
     }
     Check(world.Load(wave, error) && world.Save() == wave, "dense roster survives reload");
     world.RecordBreach(); world.RecordBreach(); world.RecordBreach();
@@ -271,7 +275,7 @@ int main() {
             Check(normalCount >= LegacyMaxAssaultSpawns / 3 && normalCount < LegacyMaxAssaultSpawns / 2,
                 "mature challenge preserves ordinary slots while most of the expanded pool stays special");
             Check(std::ranges::count(roster, static_cast<int>(ZombieType::ZOMBIE_GILDED_ZAMBONI)) <= 1,
-                "triple hordes still allow at most one gilded zamboni per wave");
+                "special draw weight alone does not raise the gilded zamboni limit");
         }
         const auto preview = NextThreatPreview(33);
         Check(preview.wave == 34 && preview.names.find("钟匠") != std::string::npos && preview.names.find("报纸") != std::string::npos,

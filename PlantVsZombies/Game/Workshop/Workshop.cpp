@@ -498,8 +498,10 @@ bool World::StartAssault(bool reconnectPipes) {
         mAssaultTypes = std::move(mRetryRoster->types);
         mSpawnRandom = mRetryRoster->randomAfter;
     } else {
-        mAssaultTypes = RollAssaultTypes(wave, mRemainingSpawns, mSpawnRandom, DescribeChallenge(mWaveChallenge).eliteWeight);
-        AssaultPlan{wave, mDifficulty, mOldSchedule, mOptionalSiege}.Arrange(mAssaultTypes);
+        const AssaultPlan plan{wave, mDifficulty, mOldSchedule, mOptionalSiege};
+        const auto scale = plan.CountScale(mWaveChallenge);
+        mAssaultTypes = RollAssaultTypes(wave, mRemainingSpawns, mSpawnRandom, DescribeChallenge(mWaveChallenge).eliteWeight, scale);
+        plan.Arrange(mAssaultTypes, scale);
     }
     mRetryRoster.reset();
     mSpawnClock = 1; return true;

@@ -5,7 +5,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "build/clang-release/autotest/out/smoke_workshop_spawn_pool"
-LATE = {46: "气压射手", 48: "淤泥", 50: "晶角矿工", 52: "精英小丑", 54: "荷伞", 56: "承压护卫"}
+LATE = {46: "气压射手", 48: "淤泥", 50: "晶角矿工", 52: "精英小丑", 54: "荷伞", 56: "承压护卫",
+        58: "蓄洪", 60: "潜雪", 62: "蹦极", 64: "极光祭司", 66: "狂暴铁桶", 68: "精英舞王"}
 WAVES = (9, 10, 12, 16, 20, 24, 28, 30, 32, 34, 36, 38, 39, 40, 42, 44, *LATE)
 
 
@@ -34,13 +35,30 @@ def generate():
             dict(op="screenshot", name=f"wave_{wave}.png"), dict(op="workshop", action="save"),
             dict(op="workshop", action="reload"), dict(op="wait_frames", value=4),
             dict(op="dump_state", name=f"restored_{wave}.json")]
+    # The same normal base with no siege. Change only the signed horde challenge.
+    for multiplier, challenge in ((1, 0), (2, 1), (3, 8)):
+        patch = [dict(op="add", path="/state/completedWaves", value=120),
+                 dict(op="add", path="/state/difficulty", value=1),
+                 dict(op="add", path="/state/spawnRandom", value=22092),
+                 dict(op="add", path="/guideSeenWave", value=120)]
+        if challenge:
+            for key, value in dict(challenge=challenge, difficulty=1 if multiplier == 2 else 2,
+                                   goal=5, target=1, remaining=0, timeLimit=0).items():
+                patch.append(dict(op="add", path="/state/commissions/offers/4/" + key, value=value))
+        commands += [dict(op="workshop", action="reset"), dict(op="wait_frames", value=5),
+                     dict(op="workshop_snapshot", action="load", name="starter", patch=patch),
+                     dict(op="wait_frames", value=5), dict(op="workshop", action="guide_close")]
+        if challenge:
+            commands.append(dict(op="workshop", action="commission_accept", index=4))
+        commands += [dict(op="workshop", action="start"),
+                     dict(op="workshop_snapshot", action="save", name=f"limits_{multiplier}")]
     # A real hard siege with three overlapping clocks, multiple guards and parasols.
     # Seed the roster RNG before starting. No entities or anchors are injected.
     commands += [dict(op="workshop", action="reset"), dict(op="wait_frames", value=5),
         dict(op="workshop_snapshot", action="load", name="starter", patch=[
             dict(op="add", path="/state/completedWaves", value=99),
             dict(op="add", path="/state/difficulty", value=2),
-            dict(op="add", path="/state/spawnRandom", value=15772),
+            dict(op="add", path="/state/spawnRandom", value=22092),
             dict(op="add", path="/guideSeenWave", value=99),
             dict(op="add", path="/selectedTimeScale", value=3)]),
         dict(op="wait_frames", value=5), dict(op="workshop", action="guide_close"),
@@ -54,7 +72,7 @@ def generate():
         # Each anchor covers a different one of these targets. Bypass guard sharing to test rewinds.
         dict(op="damage_zombie_body", type="ZOMBIE_PRESSURE_GUARD", row=4, damage=10000),
         dict(op="damage_zombie_body", type="ZOMBIE_PRESSURE_GUARD", row=3, damage=10000),
-        dict(op="damage_zombie_body", type="ZOMBIE_PRESSURE_SHOOTER", row=3, damage=10000),
+        dict(op="damage_zombie_body", type="ZOMBIE_PRESSURE_SHOOTER", row=4, damage=10000),
         dict(op="workshop_snapshot", action="save", name="dense_damaged"),
         dict(op="workshop", action="pause"),
         # A rewind can restore another clock's windup. Follow the saved anchors, not a global lull.
@@ -89,7 +107,14 @@ def verify():
         for key in ("assaultTypes", "spawnRandom", "spawned", "remainingSpawns", "nativeZombies"):
             assert before[key] == after[key], (wave, key)
     assert len(set(newcomers)) == len(WAVES), newcomers
+    dancer = read("plan_68")["state"]["assaultTypes"][4]
+    ice = read("plan_39")["state"]["assaultTypes"][4]
+    for multiplier in (1, 2, 3):
+        plan = read(f"limits_{multiplier}")["state"]["assaultTypes"]
+        assert (plan.count(dancer), plan.count(ice)) == (2 * multiplier, multiplier), multiplier
     dense, restored = read("dense"), read("dense_restored")
+    plan = dense["state"]["assaultTypes"]
+    assert (plan.count(dancer), plan.count(ice)) == (4, 2)
     anchors = dense["battle"]["temporalAnchors"]
     assert len({a["ownerZombieID"] for a in anchors}) == 3
     assert restored["battle"]["temporalAnchors"] == anchors

@@ -33,6 +33,45 @@ void BattleOffer(nlohmann::json& document, Challenge challenge) {
     c["blueprint"] = BlueprintCount;
 }
 
+/** 从接单走到正式排兵，固定种子让两种限额都抽满，同时验证权重与数量独立。 */
+void CheckScaledAssaultLimits() {
+    auto world = std::make_unique<World>();
+    const auto starter = world->Save();
+    std::string error;
+    auto roll = [&](int wave, Difficulty difficulty, Challenge challenge) {
+        auto base = starter;
+        base["state"]["completedWaves"] = wave - 1;
+        base["state"]["difficulty"] = static_cast<int>(difficulty);
+        base["state"]["spawnRandom"] = 22092;
+        if (challenge != Challenge::None) BattleOffer(base, challenge);
+        Check(world->Load(base, error), "load assault limit fixture");
+        if (challenge != Challenge::None) Check(world->AcceptCommission(4), "sign assault limit challenge");
+        Check(world->StartAssault(), "start scaled assault");
+        return world->Save()["state"]["assaultTypes"].get<std::vector<int>>();
+    };
+    auto checkLate = [&](int wave, Difficulty difficulty, Challenge challenge, int dancers, int ice) {
+        const auto roster = roll(wave, difficulty, challenge);
+        Check(std::ranges::count(roster, static_cast<int>(ZombieType::ZOMBIE_ELITE_DANCER)) == dancers,
+            "elite dancer cap follows the combined count multiplier");
+        Check(std::ranges::count(roster, static_cast<int>(ZombieType::ZOMBIE_GILDED_ZAMBONI)) == ice,
+            "gilded zamboni cap follows the combined count multiplier");
+    };
+    checkLate(121, Difficulty::Normal, Challenge::None, 2, 1);
+    checkLate(121, Difficulty::Normal, Challenge::VeteranBlackout, 2, 1);
+    checkLate(121, Difficulty::Normal, Challenge::DoubleHorde, 4, 2);
+    checkLate(121, Difficulty::Normal, Challenge::TripleHorde, 6, 3);
+    checkLate(121, Difficulty::Hard, Challenge::None, 3, 1); // 1.1 × 1.35，冰车上限不能先取整到 2
+    checkLate(100, Difficulty::Hard, Challenge::TripleHorde, 13, 6); // 3 × 1.35 × 1.6，两个攻坚阶段共用上限
+    checkLate(68, Difficulty::Normal, Challenge::TripleHorde, 1, 3); // 首发只安排一名舞王
+    for (const auto c : {Challenge::None, Challenge::DoubleHorde, Challenge::TripleHorde}) {
+        const auto roster = roll(8, Difficulty::Hard, c);
+        for (const auto type : {ZombieType::ZOMBIE_NEWSPAPER, ZombieType::ZOMBIE_BUCKET})
+            Check(std::ranges::count(roster, static_cast<int>(type)) == DescribeChallenge(c).count,
+                "opening newspaper and bucket limits scale independently");
+        Check(roster.back() == 0, "last hard opening slot stays ordinary");
+    }
+}
+
 /** 签约专用编号只接受适用波次；检查未接、已接、本波和重试检查点四条读档路径。 */
 void CheckSavedChallengeTiers() {
     auto world = std::make_unique<World>();
@@ -239,6 +278,7 @@ void TestWorkshopCommissions() {
     using namespace Workshop;
     CheckLateRewardOdds();
     CheckSavedChallengeTiers();
+    CheckScaledAssaultLimits();
     {
         auto oldWorld = std::make_unique<World>(); auto old = oldWorld->Save(); std::string error;
         old["schemaVersion"] = 9; old["state"]["completedWaves"] = 14;
