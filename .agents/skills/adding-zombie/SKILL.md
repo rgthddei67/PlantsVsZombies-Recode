@@ -27,7 +27,7 @@ description: Use when adding or modifying PvZ zombies, armor, abilities, animati
 - 查询索引与战斗推演：[references/indexes-simulation.md](references/indexes-simulation.md)。
 - 天气、出怪与掉落：[references/weather-spawns.md](references/weather-spawns.md)。
 - 存档与时间回溯：[references/save-temporal.md](references/save-temporal.md)。
-- 僵尸专项验证：[references/verification.md](references/verification.md)。
+- [僵尸强度与反制验证](references/verification.md#僵尸强度与反制验证)及[其他专项验证](references/verification.md)。
 - 矿道、施工与搬运：[references/mine-relocation.md](references/mine-relocation.md)。
 - 修改冒险关卡节奏：[出怪编排](references/adventure-spawnlist-pacing.md)。
 - 新增脱离建造者仍存在、可承伤/拦截弹道的对象：[持久世界对象](references/persistent-built-world-object.md)。
