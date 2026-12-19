@@ -1,0 +1,42 @@
+{
+  "description": "工坊前线返回后检查普通关卡的空槽、满槽和开战画面。用 verify_workshop_seedbank.ps1 检查底板实际像素。",
+  "commands": [
+    { "op": "wait_frames", "value": 90 },
+    { "op": "click", "target": "main_menu_workshop", "hold_frames": 6 },
+    { "op": "wait_frames", "value": 15 },
+    { "op": "assert_state", "path": "workshop.resourcesReady", "equals": true },
+    { "op": "click", "target": "workshop_control", "control": "view", "hold_frames": 6 },
+    { "op": "wait_frames", "value": 10 },
+    { "op": "assert_state", "path": "workshop.frontView", "equals": true },
+    { "op": "screenshot", "name": "frontline.png" },
+    { "op": "click", "target": "workshop_control", "control": "back", "hold_frames": 6 },
+    { "op": "wait_frames", "value": 15 },
+    { "op": "assert_state", "path": "scene", "equals": "MainMenuScene" },
+
+    { "op": "set_all_owned_cards" },
+    { "op": "set_last_selected_cards", "cards": [
+      "PLANT_SUNSHROOM", "PLANT_ELITE_SCAREDYSHROOM", "PLANT_PUMPKINSHELL",
+      "PLANT_PLANTERN", "PLANT_DOOMSHROOM", "PLANT_JALAPENO", "PLANT_RAINBAMBOO",
+      "PLANT_ICESTORAGENUT", "PLANT_CHERRYBOMB", "PLANT_MARIGOLD", "PLANT_FLOWERPOT"
+    ] },
+    { "op": "goto_level", "level": 46 },
+    { "op": "wait_seconds", "value": 5.0 },
+    { "op": "assert_state", "path": "chooseCardReady", "equals": true },
+    { "op": "screenshot", "name": "empty.png" },
+    { "op": "click", "target": "restore_last_cards", "hold_frames": 4 },
+    { "op": "wait_seconds", "value": 2.0 },
+    { "op": "assert_state", "path": "chooseCardSelectedCount", "equals": 11 },
+    { "op": "assert_state", "path": "chooseCardSelectedMovingCount", "equals": 0 },
+    { "op": "screenshot", "name": "full.png" },
+    { "op": "click", "x": 430, "y": 570, "hold_frames": 4 },
+    { "op": "wait_state", "state": "GAME" },
+    { "op": "assert_state", "path": "cardCount", "equals": 11 },
+    { "op": "screenshot", "name": "game.png" },
+    { "op": "dump_state", "name": "state.json" },
+    { "op": "spawn_bullet", "type": "BULLET_PEA", "row": 0, "x": 220, "xStep": 1, "y": 42, "count": 448, "velocityX": 0, "damage": 0 },
+    { "op": "wait_frames", "value": 4 },
+    { "op": "assert_state", "path": "bulletCount", "equals": 448 },
+    { "op": "screenshot", "name": "busy.png" },
+    { "op": "quit" }
+  ]
+}

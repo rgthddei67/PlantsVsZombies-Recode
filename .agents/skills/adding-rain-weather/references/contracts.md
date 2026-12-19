@@ -175,6 +175,8 @@ pending 并清空，不能临时重抽。`GameScene` 的累计条与坡面水膜
 天气覆盖层位于世界粒子之后、UI 之前。`Scene` 的 `isUI=true` 贴图必须由 pre-overlay 接缝在
 `DrawWorldOverlay()` 后绘制，再继续画 UI GameObject；否则卡片虽可见，`IMAGE_SEEDBANK_LONG`
 这类 Scene 卡槽底板仍会被全屏黑幕遮掉。不要按当前卡槽坐标给黑幕挖洞。
+场景临时改变合成顺序时用 `GameObjectManager::DrawAll(g, hook)`。覆盖再清空 `SetPreOverlayHook`
+会让后续关卡跳过粒子、天气和卡槽底板。跨场景回归用 `smoke_workshop_seedbank` 和 `verify_workshop_seedbank.ps1`。
 
 昼夜屋顶各有只作用于静态背景的雨景变体：`GameScene::DrawRoofRainBackground` 以
 `LAYER_BACKGROUND + 1` 位于原背景贴图之后、冰道和战场实体之前，复用

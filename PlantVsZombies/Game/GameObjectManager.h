@@ -113,10 +113,13 @@ public:
 	/** 按稳定加入顺序执行本地预推进、主线程事件提交和玩法更新；串并行阶段相同。 */
 	void Update(bool simulate = true); // 暂停模拟时仍提交创建/移除，准备期布阵可立即显示
 
-	// 绘制所有GameObject对象
-	void DrawAll(Graphics* g);
+	/** 绘制所有对象，默认使用 GameAPP 注册的世界粒子、天气和场景 UI 贴图合成顺序。 */
+	void DrawAll(Graphics* g) { DrawAll(g, mPreOverlayHook); }
 
-	// 设置主体与 UI GameObject 之间的绘制注入点。
+	/** 仅本次绘制在主体与 UI 对象之间同步调用指定逻辑，不保存回调或替换全局钩子。 */
+	void DrawAll(Graphics* g, const std::function<void()>& preOverlayHook);
+
+	// 设置应用级默认绘制钩子。场景专用逻辑通过 DrawAll 的参数传入。
 	void SetPreOverlayHook(std::function<void()> hook) { mPreOverlayHook = std::move(hook); }
 
 	// 查找在gameObjects中的符合条件游戏对象 (根据tag标签)

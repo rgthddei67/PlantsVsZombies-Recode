@@ -207,7 +207,7 @@ void GameObjectManager::Update(bool simulate) {
 }
 
 /** 对非拥有视图排序并提交绘制；不修改逻辑更新容器。 */
-void GameObjectManager::DrawAll(Graphics* g) {
+void GameObjectManager::DrawAll(Graphics* g, const std::function<void()>& preOverlayHook) {
 	// 增删或显式改序后重排；同号用创建序号打破并列，预览不能扰动已有对象的先后。
 	{
 		PROFILE_SCOPE("4.Draw_sort(serial)");
@@ -287,7 +287,7 @@ void GameObjectManager::DrawAll(Graphics* g) {
 		// 串行 fallback：主体 → 世界粒子/天气覆盖/Scene UI 贴图 → UI GameObject。
 		PROFILE_SCOPE("6.Draw_submit(serial-fallback)");
 		drawSerialRange(0, splitIdx);
-		if (mPreOverlayHook) mPreOverlayHook();
+		if (preOverlayHook) preOverlayHook();
 		drawSerialRange(splitIdx, total);
 		return;
 	}
@@ -371,7 +371,7 @@ void GameObjectManager::DrawAll(Graphics* g) {
 	}
 
 	// 主体 replay 后统一插入世界粒子、天气覆盖与 Scene UI 贴图（主线程串行，保序）。
-	if (mPreOverlayHook) mPreOverlayHook();
+	if (preOverlayHook) preOverlayHook();
 
 	// UI 层（renderOrder ≥ LAYER_UI）在接缝之后主线程串行绘制，保证恒在最上层。
 	// 串行路径走 m_batchVertices / AppendReanimInstance 的主线程分支，自带 cross-flush 严格保序。

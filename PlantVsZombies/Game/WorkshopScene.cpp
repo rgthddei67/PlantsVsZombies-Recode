@@ -145,12 +145,11 @@ void WorkshopScene::DrawGameObjects(Graphics* g) {
     // 与 CardSlotManager 一样，在世界对象提交前使用本帧最终相机定位手持预览。
     UpdateFrontPreview(g);
     if (mFrontView && !mLoadFailed) {
-        GameObjectManager::GetInstance().SetPreOverlayHook([this, g] {
+        // 前线特效先于世界粒子绘制，仅覆盖本次调用，离开工坊后普通关卡仍需默认钩子绘制卡槽。
+        GameObjectManager::GetInstance().DrawAll(g, [this, g] {
             mBoard->DrawPolarFinaleEffects(g);
             if (auto* particles = GetParticleSystem()) particles->DrawBelow(LAYER_UI);
         });
-        Scene::DrawGameObjects(g);
-        GameObjectManager::GetInstance().SetPreOverlayHook(nullptr);
     }
 }
 
