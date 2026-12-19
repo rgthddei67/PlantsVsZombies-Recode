@@ -369,6 +369,7 @@ void GargantuarZombie::TakeBodyDamage(int damage)
 	PlayTrack("anim_death", kDeathClipSpeed, 0.3f);
 	if (mCollider) mCollider->mEnabled = false;
 	mIsDying = true;
+	UpdateAnimSpeed(); // 工坊巨人的行军加速不能带入死亡轨
 	if (!mDeathSoundPlayed) {
 		AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_GARGANTUDEATH,
 			kOneShotVolume);
@@ -422,6 +423,7 @@ void GargantuarZombie::AbortAction(bool playWalkingTrack)
 	mTargetZombieID = NULL_ZOMBIE_ID;
 	mThrowDistance = 0.0f;
 	if (playWalkingTrack && !mIsDying && !mIsDead) {
+		UpdateAnimSpeed();
 		PlayWalkAnimation(0.1f);
 	}
 }

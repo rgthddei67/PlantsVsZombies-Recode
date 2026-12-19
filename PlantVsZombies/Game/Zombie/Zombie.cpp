@@ -3016,9 +3016,10 @@ void Zombie::StopEat(ColliderComponent* other)
 		if (!target || target->mZombieID != mEatZombieID) return;
 
 		if (mIsEating) {
+			// 停吃钩子按当前状态恢复步速和朝向，与目标失效、技能打断的收尾顺序一致。
+			mIsEating = false;
 			this->ResumeWalkAfterEat(0.2f);   // 回落走路（子类可覆写选轨道+clip）
 		}
-		mIsEating = false;
 		mEatZombieID = NULL_ZOMBIE_ID;
 		return;
 	}
@@ -3029,10 +3030,10 @@ void Zombie::StopEat(ColliderComponent* other)
 			if (mEatPlantID != plant->mPlantID || plant->mRow != this->mRow) return;
 
 			if (mIsEating) {
+				mIsEating = false;
 				this->ResumeWalkAfterEat(0.2f);   // 收尾+回走路（经模板方法，子类钩子自动生效）
 				plant->mEaterCount--;
 			}
-			mIsEating = false;
 			mEatPlantID = NULL_PLANT_ID;
 		}
 	}

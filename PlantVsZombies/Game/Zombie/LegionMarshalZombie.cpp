@@ -110,8 +110,14 @@ void LegionMarshalZombie::ZombieMove(float delta, Transform* transform) {
     if (!IsCommanding()) Zombie::ZombieMove(delta, transform);
 }
 
+/** 急行军只在首令前生效。Animator 的额外倍率跨轨道保留，切阶段和恢复存档时都要重算。 */
+void LegionMarshalZombie::SetOrder(Order order) {
+    mOrder = order;
+    UpdateAnimSpeed();
+}
+
 void LegionMarshalZombie::ResumeMarch() {
-    mOrder = Order::March;
+    SetOrder(Order::March);
     mRemaining = kMarch;
     mDispatched = 0;
     if (!IsDying() && !IsEating()) PlayWalkAnimation(kBlend);
@@ -129,7 +135,7 @@ void LegionMarshalZombie::ZombieUpdate(float delta) {
     if (mOrder == Order::March) {
         // 仅按军令时钟停步。首排有坚果或持续冰缓时也能在草坪入口发令。
         CancelEatingForSpecialAction();
-        mOrder = Order::Signal;
+        SetOrder(Order::Signal);
         mRemaining = kSignal;
         PlayTrack("anim_idle", .8f, kBlend);
         SyncTool();
@@ -151,7 +157,7 @@ void LegionMarshalZombie::ZombieUpdate(float delta) {
         ++mDispatched;
     }
     if (rank % 4 == 0) AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_GARGANTUAR_THUMP, rank ? .14f : .36f);
-    mOrder = Order::Muster;
+    if (mOrder != Order::Muster) SetOrder(Order::Muster);
     mRemaining = kCadence - overshoot;
     if (mDispatched >= OrderSize()) {
         ++mOrders;
@@ -171,7 +177,7 @@ bool LegionMarshalZombie::InterruptUncommittedSpecialAction() {
 
 void LegionMarshalZombie::HeadDrop() {
     const bool stopped = IsCommanding();
-    mOrder = Order::Disabled;
+    SetOrder(Order::Disabled);
     mRemaining = 0;
     mDispatched = 0;
     Zombie::HeadDrop();
@@ -183,7 +189,7 @@ void LegionMarshalZombie::HeadDrop() {
 
 void LegionMarshalZombie::OnMindControlled() {
     const bool stopped = mOrder == Order::Signal || mOrder == Order::Muster;
-    mOrder = Order::Disabled;
+    SetOrder(Order::Disabled);
     mRemaining = 0;
     mDispatched = 0;
     if (stopped && !IsDying()) PlayWalkAnimation(kBlend);
@@ -222,9 +228,9 @@ void LegionMarshalZombie::LoadExtraData(const nlohmann::json& data) {
 
 /** 读档仅恢复已经确认的游标，不重新播放号角或立刻生成一队。 */
 void LegionMarshalZombie::RestoreOrder(int phase, float remaining, int orders, int dispatched) {
-    mOrder = static_cast<Order>(std::clamp(phase, 0, static_cast<int>(Order::Disabled)));
-    if (IsDying() || !HasHead() || IsMindControlled()) mOrder = Order::Disabled;
     mOrders = std::clamp(orders, 0, 100000000);
+    SetOrder(IsDying() || !HasHead() || IsMindControlled() ? Order::Disabled
+        : static_cast<Order>(std::clamp(phase, 0, static_cast<int>(Order::Disabled))));
     mDispatched = mOrder == Order::Muster ? std::clamp(dispatched, Gates, OrderSize() - 1)
         : mOrder == Order::Signal ? std::clamp(dispatched, 0, Gates - 1) : 0;
     const float limit = mOrder == Order::March ? kMarch : mOrder == Order::Signal ? kSignal : mOrder == Order::Muster ? kCadence : 0.f;

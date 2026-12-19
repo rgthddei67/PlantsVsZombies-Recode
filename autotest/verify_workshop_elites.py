@@ -40,6 +40,8 @@ def legion():
         t.save("held")
         # 两个计划名额放入撑杆，便于把所有召唤步兵与本波名单分开。
         t.load("held", [("/state/assaultTypes", [2, 2]), ("/state/remainingSpawns", 2), ("/state/spawnClock", 5)])
+        # 固定晴天，避免开波雨势渐变把额外的天气倍率混入步态、啃食和死亡轨断言。
+        t.op("set_weather", intensity="CLEAR", duration=100)
 
     def cut(index, amount):
         t.op("damage_zombie", type=KEYS[index], source="PLANT", damage=amount,
@@ -64,6 +66,9 @@ def legion():
     capture("restored")
     advance(.60)
     capture("closed")
+    # 出完首令后保存，同一实体恢复时不能重新获得入场的急行军倍率。
+    t.load("closed_save")
+    t.dump("closed_restored")
     t.load("signal_save", [("/battle/zombies/0/frozenTimer", 2.4), ("/battle/zombies/0/butterTimer", 2.4)])
     t.op("apply_zombie_control", row=2, effect="FROZEN", expectedApplied=False)
     t.op("butter_zombie", row=2, expectedApplied=False)
@@ -127,6 +132,18 @@ def legion():
         cut(i, HEALTH[i] // 6)
     advance(.28)
     capture("dropped")
+    # 行军中直接击倒，死亡轨不能沿用步态加速。两名巨人各自沿用出生时的基础倍率。
+    for i in (2, 5):
+        cut(i, HEALTH[i])
+    advance(.1)
+    t.dump("giants_dying")
+    t.act("reset")
+    t.load("planning")
+    t.plant("ice_nut", 0, 7)
+    start()
+    t.op("spawn_zombie", type=commander, row=0, x=880)
+    advance(.6)
+    t.dump("early_bite")
     t.write()
 
 
@@ -435,6 +452,15 @@ def verify_legion(group="legion"):
     assert doc("status")["status"] == "passed"
     assert state("march")["resourcesReady"] and state("march")["orderSubmissions"] == [0, 0, 0]
     assert commander("march")["banner"] and commander("march")["armor"] and commander("march")["toolVisible"]
+    assert commander("march")["animMultiplier"] == 2
+    assert commander("early_bite")["eating"] and commander("early_bite")["animMultiplier"] == 1
+    for label in ("signal", "army", "restored", "closed", "closed_restored"):
+        assert commander(label)["animMultiplier"] == 1, label
+    assert commander("closed")["moveSpeed"] == commander("closed_restored")["moveSpeed"] > 0
+    assert commander("closed")["orders"] == commander("closed_restored")["orders"] == 1
+    base = {z["id"]: z["extraData"]["animSpeedMultiplier"] for z in saved("dropped") if z["type"] in (71, 74)}
+    dying = {z["id"]: z["animMultiplier"] for z in state("giants_dying")["nativeZombies"] if z["dying"]}
+    assert len(base) == 2 and all(dying.get(key) == speed for key, speed in base.items())
     assert 0 < commander("signal")["orderProgress"] < commander("open")["orderProgress"] < 1
     stopped = commander("paralyzed")
     assert stopped["chilled"] and not stopped["buttered"] and stopped["frozenSeconds"] == 0

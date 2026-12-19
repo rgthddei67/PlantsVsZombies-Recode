@@ -150,6 +150,12 @@ void CheckWorkshopElites() {
     old["state"]["commissions"]["offers"][4]["challenge"] = static_cast<int>(signedOld);
     Check(world->Load(old, error) && world->StartAssault() && world->RemainingSpawns() == 1498
         && world->ScheduledElites(142, signedOld).count == 0, "old signed multiplier is not combined with new elites");
+    old["state"]["completedWaves"] = 71;
+    old["state"]["commissions"]["active"][0]["targetWave"] = 72;
+    Check(world->Load(old, error) && world->NextThreatPreview().wave == 85 && world->StartAssault()
+        && world->NextThreatPreview().wave == 85, "legacy contract skips absent elite debut before and after launch");
+    Check(world->Load(old, error) && world->AbandonCommission(0) && world->NextThreatPreview().wave == 72
+        && world->StartAssault() && world->NextThreatPreview().wave == 72, "dropping the legacy contract restores the debut");
 
     // 这个种子会抽中三次铸帅。委托优先预占一个，另一个自然铸帅和它同型但倍率不同。
     base["state"]["spawnRandom"] = 214;
@@ -175,12 +181,15 @@ void CheckWorkshopElites() {
     lines["state"]["cells"][2]["stock"] = lines["state"]["cells"][3]["stock"] = 1;
     Check(world->Load(lines, error) && world->StartAssault(), "loaded two lanes");
     world->CutSupply(2);
+    Check(world->Status(2).contains("第3路截料") && world->Status(3) == "装填中", "feeder status follows the interrupted route");
     Check(world->ReserveAmmo(2, Ammo::Pea, 3), "can still fire from inventory");
     world->Tick(TransportPeriod + .01f);
     Check(world->Lanes()[2].ammo == 1 && world->Cells()[2].stock == 1 && world->Lanes()[3].ammo == 1, "only target lane dispatch pauses");
     Check(world->Load(world->Save(), error), "restore partial cutoff");
+    Check(world->Status(2).contains("停补"), "restored feeder still reports the cutoff");
     for (int i = 0; i < 60; ++i) world->Tick(.1f);
-    Check(world->Lanes()[2].ammo == 2 && world->Cells()[2].stock == 0, "buffer released once after interruption");
+    Check(world->Lanes()[2].ammo == 2 && world->Cells()[2].stock == 0 && !world->Status(2).contains("停补"),
+        "buffer released once after interruption");
 }
 
 /** 签约专用编号只接受适用波次；检查未接、已接、本波和重试检查点四条读档路径。 */

@@ -101,9 +101,13 @@ def generate():
     zombie(2,755)
     dump('crossing_start')
     op('set_timescale',value=5)
-    for i in range(10): wait(2); dump('crossing_' + str(i))
+    for in_pool, name in [(True, 'entered_water'), (False, 'left_water')]:
+        op('wait_value',path='zombies.0.inPool',equals=in_pool,timeout=25)
+        dump(name)
     op('set_timescale',value=1)
-    op('summon_next_wave',count=12,clearPrevious=True)
+    # 第 10 波起参与抽选。保留连续多波的正式出兵，单独第 12 波未必抽中重潜。
+    op('summon_next_wave',count=10,clearPrevious=True)
+    op('summon_next_wave',count=10)
     op('wait_frames',value=5); dump('natural_spawn')
     op('quit')
     path=ROOT/'autotest/scripts/smoke_waterside_pair.json'
@@ -181,9 +185,10 @@ def verify():
     assert state('kelp_holding')['plantCount']==1 and health('kelp_holding')==3000
     assert state('kelp_released')['plantCount']==0 and health('kelp_released')==3000
     assert not z('headless')['hasHead'] and state('death_completed')['zombieCount']==0
-    crossing=[z('crossing_'+str(i)) for i in range(10)]
-    assert not z('crossing_start')['inPool']
-    assert any(e['inPool'] for e in crossing) and not crossing[-1]['inPool']
+    crossing=[z(name) for name in ('crossing_start','entered_water','left_water')]
+    assert len({e['id'] for e in crossing})==1 and [e['inPool'] for e in crossing]==[False,True,False]
+    assert z('windup')['isEating'] and not z('charmed')['isEating']
+    assert z('charmed')['animExtraSpeedPct']==crossing[0]['animExtraSpeedPct'] < z('windup')['animExtraSpeedPct']
     natural=state('natural_spawn')
     assert any(e['type']=='ZOMBIE_HEAVY_DIVER' for e in natural['zombies'])
     for e in natural['zombies']:

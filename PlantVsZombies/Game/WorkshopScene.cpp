@@ -136,6 +136,9 @@ bool WorkshopScene::RebuildFrontline(const nlohmann::json& document) {
     mBoard.reset();
     mBoard = std::make_unique<Board>(nullptr, Background::GROUND_DAY, Workshop::Level);
     if (document.is_null()) {
+        // 初次进场和场内重建共用新基地的默认倍速，波前重试沿用当前选择。
+        DeltaTime::SetSelectedTimeScale(1.0f);
+        if (mSpeedSlider) mSpeedSlider->SetValue(1.0f / kSpeedStep);
         mBoard->StartGame();
         World().SeedBase(static_cast<std::uint32_t>(GameRandom::Range(1, 2147483647)));
     }
@@ -231,7 +234,6 @@ void WorkshopScene::OnEnter() {
     // 工坊和普通关卡共用时钟，但倍速档位不同。新基地从 1 倍开始，已有基地由 ReloadBase 恢复。
     mTimeScaleBeforeWorkshop = DeltaTime::GetSelectedTimeScale();
     DeltaTime::SetPaused(false);
-    DeltaTime::SetSelectedTimeScale(1.0f);
     RebuildFrontline(nullptr);
     // AutoTest 永远只读写本脚本目录；第一次进场覆盖旧测试副本，不读取真人基地。
     if (GameAPP::mAutoTestMode) {
@@ -1883,6 +1885,7 @@ nlohmann::json WorkshopScene::Inspect() const {
             zombie["drumStacks"] = z->GetDrumInspirationStacks();
             if (Workshop::FindElite(z->mZombieType)) {
                 zombie["eliteStatus"] = EliteStatus(*z);
+                zombie["animMultiplier"] = animator->GetExtraSpeedMultiplier();
                 zombie["toolWarning"] = z->GetInterruptibleSpecialActionRemaining();
                 zombie["toolVisible"] = animator->GetTrackFollowerVisible("anim_innerarm3", "workshop_tool");
                 zombie["forksVisible"] = animator->GetTrackFollowerVisible("Zombie_zamboni_1", "forks");

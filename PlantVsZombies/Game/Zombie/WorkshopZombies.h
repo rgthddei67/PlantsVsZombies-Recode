@@ -114,6 +114,8 @@ public:
 protected:
     void SetupZombie() override;
     void SyncTool() const override;
+    void OnStartEating() override { UpdateAnimSpeed(); }
+    void OnStopEating() override { UpdateAnimSpeed(); }
     void ZombieMove(float delta, Transform* transform) override;
     float GetAbilityAnimSpeedMultiplier() const override;
     /** 免疫定身与黄油，保留冰缓、伤害、麻痹和技能打断。 */
@@ -125,6 +127,7 @@ protected:
     void LoadExtraData(const nlohmann::json& data) override;
 private:
     int GateRow(int slot) const;
+    void SetOrder(Order order);
     void ResumeMarch();
     void RestoreOrder(int phase, float remaining, int orders, int dispatched);
     Order mOrder = Order::March;

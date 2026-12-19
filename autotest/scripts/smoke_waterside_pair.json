@@ -798,84 +798,24 @@
       "value": 5
     },
     {
-      "op": "wait_seconds",
-      "value": 2
+      "op": "wait_value",
+      "path": "zombies.0.inPool",
+      "equals": true,
+      "timeout": 25
     },
     {
       "op": "dump_state",
-      "name": "crossing_0.json"
+      "name": "entered_water.json"
     },
     {
-      "op": "wait_seconds",
-      "value": 2
-    },
-    {
-      "op": "dump_state",
-      "name": "crossing_1.json"
-    },
-    {
-      "op": "wait_seconds",
-      "value": 2
+      "op": "wait_value",
+      "path": "zombies.0.inPool",
+      "equals": false,
+      "timeout": 25
     },
     {
       "op": "dump_state",
-      "name": "crossing_2.json"
-    },
-    {
-      "op": "wait_seconds",
-      "value": 2
-    },
-    {
-      "op": "dump_state",
-      "name": "crossing_3.json"
-    },
-    {
-      "op": "wait_seconds",
-      "value": 2
-    },
-    {
-      "op": "dump_state",
-      "name": "crossing_4.json"
-    },
-    {
-      "op": "wait_seconds",
-      "value": 2
-    },
-    {
-      "op": "dump_state",
-      "name": "crossing_5.json"
-    },
-    {
-      "op": "wait_seconds",
-      "value": 2
-    },
-    {
-      "op": "dump_state",
-      "name": "crossing_6.json"
-    },
-    {
-      "op": "wait_seconds",
-      "value": 2
-    },
-    {
-      "op": "dump_state",
-      "name": "crossing_7.json"
-    },
-    {
-      "op": "wait_seconds",
-      "value": 2
-    },
-    {
-      "op": "dump_state",
-      "name": "crossing_8.json"
-    },
-    {
-      "op": "wait_seconds",
-      "value": 2
-    },
-    {
-      "op": "dump_state",
-      "name": "crossing_9.json"
+      "name": "left_water.json"
     },
     {
       "op": "set_timescale",
@@ -883,8 +823,12 @@
     },
     {
       "op": "summon_next_wave",
-      "count": 12,
+      "count": 10,
       "clearPrevious": true
+    },
+    {
+      "op": "summon_next_wave",
+      "count": 10
     },
     {
       "op": "wait_frames",

@@ -240,10 +240,14 @@ bool World::CanReuseRoster(Challenge challenge) const {
     return mRetryRoster && mRetryRoster->challenge == challenge && mRetryRoster->optionalSiege == mOptionalSiege;
 }
 ThreatPreview World::NextThreatPreview() const {
-    const std::vector<int>* committed = nullptr;
-    if (mPhase != Phase::Planning) committed = &mAssaultTypes;
-    else if (CanReuseRoster(mCommissions.ChallengeForWave(mCompletedWaves + 1))) committed = &mRetryRoster->types;
-    return Workshop::NextThreatPreview(mCompletedWaves, committed);
+    if (mPhase != Phase::Planning) return Workshop::NextThreatPreview(mCompletedWaves, &mAssaultTypes);
+    const int wave = mCompletedWaves + 1;
+    const auto challenge = mCommissions.ChallengeForWave(wave);
+    if (CanReuseRoster(challenge)) return Workshop::NextThreatPreview(mCompletedWaves, &mRetryRoster->types);
+    // 旧档已签挑战即使还没排兵也沿用旧规则；没有首发名额时，预告下一次登场。
+    if (std::ranges::any_of(Elites, [wave](const auto& e) { return e.debut == wave; })
+        && !ScheduledElites(wave, challenge).count) return Workshop::NextThreatPreview(wave);
+    return Workshop::NextThreatPreview(mCompletedWaves);
 }
 int World::PlannedSpawnCount(int wave, Challenge challenge) const {
     const bool current = wave == mCompletedWaves + 1;
@@ -1005,6 +1009,11 @@ std::string World::Status(int i) const {
         if (MachineSpeed(i) <= 0) return "未分到电 · 优先支路正在用电";
     }
     if (!Enabled(i)) return !c.manual ? (RatedPower(c.type,c.level) > 0 ? "手动断电 · 进度保留" : "已手动关闭 · 双击可开启") : "运行口关闭";
+    if (c.type == Machine::Feeder) {
+        const int row = ActiveRoute(i);
+        if (const float cut = SupplyCutRemaining(row); cut > 0)
+            return std::format("第{}路截料 · 停补 {:.1f} 秒", row + 1, cut);
+    }
     if (c.type == Machine::Solar) return "采集阳光";
     const bool producer = c.type == Machine::Grower || c.type == Machine::PressureGrower || c.type == Machine::SporeGrower || c.type == Machine::MelonGrower;
     const float cost = c.type == Machine::SporeGrower ? SporeEnergy : c.type == Machine::MelonGrower ? MelonEnergy : GrowEnergy;

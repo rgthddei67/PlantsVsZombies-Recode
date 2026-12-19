@@ -26,8 +26,7 @@
     { "op": "assert_state", "path": "zombies.0.gargantuarPhase", "equals": "WALKING" },
     { "op": "assert_state", "path": "gargantuarDeathSoundRequestCount", "equals": 1 },
     { "op": "screenshot", "name": "c2_gargantuar_death.png" },
-    { "op": "wait_seconds", "value": 4.2 },
-    { "op": "assert_state", "path": "zombieCount", "equals": 0 },
+    { "op": "wait_value", "path": "zombieCount", "equals": 0, "timeout": 12 },
 
     { "op": "goto_level", "level": 1, "resetTestState": true },
     { "op": "choose_cards", "cards": [] },
