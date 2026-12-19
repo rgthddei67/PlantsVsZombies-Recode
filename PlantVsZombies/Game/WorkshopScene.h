@@ -73,6 +73,7 @@ private:
     bool mPaused = false, mDeathShown = false, mLoadFailed = false, mResourcesReady = false;
     bool mChoosingDifficulty = false;
     bool mFirstVisit = false, mFrontView = false, mSaveFailed = false;
+    float mTimeScaleBeforeWorkshop = 1.0f; // 进场前选定的倍速，仅本次工坊会话保留
     float mSaveClock = 0, mVisualTime = 0;
     int mLastBaseHealth = Workshop::BaseMaxHealth;
     Uint64 mBreachNoticeUntil = 0; // 非致命入侵提示的墙钟截止时间，毫秒，切换视图时保留

@@ -1,10 +1,20 @@
 param([Parameter(Mandatory=$true)][string]$OutputDir)
 $ErrorActionPreference = 'Stop'
+
+# 输出目录会复用。run.log 每次启动时截断，不能把上一次留下的 PNG 当作本次截图。
+$status = Get-Content -LiteralPath (Join-Path $OutputDir 'status.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+if ($status.status -ne 'passed' -or $status.exitCode -ne 0) { throw "AutoTest did not pass in $OutputDir" }
+$log = Get-Content -LiteralPath (Join-Path $OutputDir 'run.log') -Encoding UTF8
+if ($log -notcontains "[f$($status.frame)] script finished OK") { throw "Incomplete AutoTest log in $OutputDir" }
+
 Add-Type -AssemblyName System.Drawing
 $gaps = 0..9 | ForEach-Object { 246 + 53 * $_ }
 
 foreach ($name in 'empty', 'full', 'game', 'busy') {
-    $image = [System.Drawing.Bitmap]::new((Resolve-Path (Join-Path $OutputDir "$name.png")).Path)
+    if (-not ($log -match "^\[f\d+\] capture ticket \d+ persisted: .*[/\\]$name\.png$")) {
+        throw "No capture of $name.png in this run"
+    }
+    $image = [System.Drawing.Bitmap]::new((Resolve-Path -LiteralPath (Join-Path $OutputDir "$name.png")).Path)
     try {
         if ($image.Width -ne 1100 -or $image.Height -ne 600) { throw "Unexpected screenshot size in $name" }
         # 阳光数字和卡片都能独立绘制。只采样底板的太阳、两端木框和 11 张卡之间的空隙。

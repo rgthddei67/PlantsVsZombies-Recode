@@ -174,7 +174,10 @@ void WorkshopScene::OnEnter() {
     SDL_AndroidSendMessage(kWorkshopToolbarCommand, 1);
 #endif
     GameAPP::GetInstance().GetGraphics().SetCameraPosition(0, 0);
+    // 工坊和普通关卡共用时钟，但倍速档位不同。新基地从 1 倍开始，已有基地由 ReloadBase 恢复。
+    mTimeScaleBeforeWorkshop = DeltaTime::GetSelectedTimeScale();
     DeltaTime::SetPaused(false);
+    DeltaTime::SetSelectedTimeScale(1.0f);
     RebuildFrontline(nullptr);
     // AutoTest 永远只读写本脚本目录；第一次进场覆盖旧测试副本，不读取真人基地。
     if (GameAPP::mAutoTestMode) {
@@ -255,7 +258,9 @@ void WorkshopScene::OnExit() {
     mPauseButton.reset(); mStartButton.reset(); mViewButton.reset(); mSpeedSlider.reset();
     Scene::OnExit();
     mBoard.reset();
+    // SaveBase 必须先记录工坊自己的倍速，暂停退出和坏档返回也走同一恢复路径。
     DeltaTime::SetPaused(false);
+    DeltaTime::SetSelectedTimeScale(mTimeScaleBeforeWorkshop);
 }
 
 bool WorkshopScene::SaveBase(bool explicitSave) {
