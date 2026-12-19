@@ -1887,7 +1887,7 @@ bool Board::CanPlantAtImpl(PlantType type, int row, int col, int vacatedPlantID)
 
 bool Board::HasPlantingQuota(PlantType type) const
 {
-    if (IsWorkshop()) return true; // 工坊的解锁与 5×6 同时占格由独立种植入口约束，不继承冒险累计名额
+    if (IsWorkshop()) return true; // 工坊的解锁与同时占格由独立种植入口约束，不继承冒险累计名额
 	if (type == PlantType::PLANT_DAWNLOTUS) {
 		for (int plantID : mEntityRegistry.GetAllPlantIDs()) {
 			const Plant* plant = mEntityRegistry.GetPlant(plantID);

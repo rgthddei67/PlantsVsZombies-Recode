@@ -82,7 +82,7 @@ std::string Board::WorkshopPlantPlacementReason(PlantType type, int row, int col
     if (!mWorkshop || !info) return "工坊尚未开放此植物";
     if (mWorkshop->State() == Workshop::Phase::Dead) return "基地已失守";
     if (mWorkshop->State() == Workshop::Phase::Assault && mWorkshop->ChallengeRules().lockFormation) return "阵地锁定：本波不能新种或原位改造，仍可修复";
-    if (row < 0 || row >= Workshop::Rows || column < 0 || column >= Workshop::FrontColumns) return "只能种在左侧六列";
+    if (row < 0 || row >= Workshop::Rows || column < 0 || column >= Workshop::FrontColumns) return "请在前线草坪内种植";
     if (mWorkshop->CompletedWaves() < info->unlockWave) return "守住第 " + std::to_string(info->unlockWave) + " 波后解锁";
     if (!Workshop::PlantUnlocked(*mWorkshop, *info)) return "尚未获得本基地的委托蓝图";
     if (const float seconds = mWorkshop->PlantCooldown(info->key); seconds > 0)
@@ -171,7 +171,7 @@ bool Board::RemoveWorkshopPlant(int plantID) {
     plant->Die(); RefreshWorkshopObservation(); return true;
 }
 
-/** 保留旧增援入口供旧脚本使用；玩家现在可以直接点格种植，数量由左侧六列占格决定。 */
+/** 保留旧增援入口供旧脚本使用，从房屋侧起选择本行第一个可种植的格子。 */
 bool Board::AddWorkshopShooter(int row, bool ice) {
     if (!mWorkshop || row < 0 || row >= Workshop::Rows) return false;
     const auto type = ice ? PlantType::PLANT_SNOWPEA : PlantType::PLANT_PEASHOOTER;

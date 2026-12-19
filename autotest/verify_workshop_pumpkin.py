@@ -88,7 +88,7 @@ def generate():
     load("planning", [("/state/energy", 6000)])
     close_guides()
     act("view_front")
-    plant("pumpkin", 2, 6, False)
+    plant("pumpkin", 2, 9, False)
     check("commissions.freeUses.8", 1)
     plant("elite_scaredy", 2, 2)
     plant("elite_scaredy", 2, 3)
@@ -114,7 +114,7 @@ def generate():
     check("plantCooldownRemaining.pumpkin", 0)
     save("pair")
 
-    # 先放空壳，再种瓜和升级。另一行全部六格叠满，不应挤占额外主植物名额。
+    # 先放空壳，再种瓜和升级。另一行全部九格叠满，不应挤占额外主植物名额。
     plant("pumpkin", 1, 2)
     check("energy", 5500)
     plant("melon", 1, 2)
@@ -123,10 +123,10 @@ def generate():
     click("upgrade")
     plant("wintermelon", 1, 2)
     check("nativePlantsByCell.1_2.level", 2)
-    for column in range(6):
+    for column in range(9):
         plant("pea", 4, column)
         plant("pumpkin", 4, column)
-    check("lanes.4.shooters", 6)
+    check("lanes.4.shooters", 9)
     dump("full")
     save("stack")
     load("stack")
@@ -213,7 +213,7 @@ def verify():
     inner, shells = "nativePlantsByCell", "nativePumpkinsByCell"
     full = state("full")
     for layer in (inner, shells):
-        assert all(f"4_{col}" in full[layer] for col in range(6))
+        assert all(f"4_{col}" in full[layer] for col in range(9))
         assert state("restored")[layer] == full[layer]
         assert state("reloaded")[layer] == state("bitten")[layer]
     assert state("shell_selected")["selectedShooter"] == full[shells]["1_2"]["id"]

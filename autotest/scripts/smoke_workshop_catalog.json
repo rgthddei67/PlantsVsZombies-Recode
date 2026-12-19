@@ -999,6 +999,7 @@
       "op": "set_timescale",
       "value": 3
     },
+    {"op": "wait_frames", "value": 3},
     {
       "op": "click",
       "hold_frames": 6,
@@ -1010,6 +1011,7 @@
       "op": "wait_frames",
       "value": 3
     },
+    {"op": "assert_state", "path": "workshop.catalogOpen", "equals": true},
     {
       "op": "assert_state",
       "path": "workshop.paused",
@@ -1141,14 +1143,20 @@
     {"op": "wait_frames", "value": 3},
     {"op": "click", "target": "message_box_button", "index": 2, "hold_frames": 5},
     {"op": "wait_frames", "value": 3},
-    {"op": "click", "x": 922, "y": 238, "hold_frames": 5},
+    {"op": "assert_state", "path": "workshop.frontColumns", "equals": 9},
+    {"op": "click", "x": 442, "y": 238, "hold_frames": 5},
     {"op": "wait_frames", "value": 3},
-    {"op": "assert_state", "path": "gameMessageBox.message", "equals": "只能种在左侧六列"},
+    {"op": "assert_state", "path": "gameMessageBox.message", "equals": "此格已有植物或暂时不能种植"},
     {"op": "click", "target": "message_box_button", "index": 0, "hold_frames": 5},
     {"op": "wait_frames", "value": 3},
     {"op": "assert_state", "path": "workshop.frontTool", "equals": 1},
+    {"op": "click", "x": 922, "y": 238, "hold_frames": 5},
+    {"op": "wait_frames", "value": 3},
+    {"op": "assert_state", "path": "workshop.nativePlantsByCell.1_8.type", "equals": 0},
     {"op": "assert_state", "path": "workshop.paused", "equals": true},
     {"op": "assert_state", "path": "workshop.modalOpen", "equals": false},
+    {"op": "move_mouse", "x": 150, "y": 90, "hold_frames": 3},
+    {"op": "screenshot", "name": "10_rightmost_plant.png"},
     {
       "op": "quit"
     }

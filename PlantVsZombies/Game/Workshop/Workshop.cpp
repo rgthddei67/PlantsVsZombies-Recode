@@ -11,7 +11,6 @@
 
 namespace Workshop {
 namespace {
-constexpr int kFrontlineBoardColumns = 9; // 兼容旧档中曾被阵风吹出六列种植区的植物
 constexpr float kInitialEnergy = 600.0f; // 新基地启动能源，足以建立五行基础供弹与补充集光器
 constexpr std::array<Definition, static_cast<size_t>(Machine::Count)> kDefinitions{{
     {"empty", "拆除", 0, 0, 0},
@@ -1253,7 +1252,7 @@ void World::ReadState(const nlohmann::json& s) {
     }
     const auto& lanes = s.at("lanes"); Require(lanes.is_array() && lanes.size() == Rows, "前线行数错误");
     for (int i = 0; i < Rows; ++i) {
-        mLanes[i].ammo = ReadInt(lanes[i], "ammo", 0, MagazineCapacity); mLanes[i].shooters = ReadInt(lanes[i], "shooters", 0, kFrontlineBoardColumns);
+        mLanes[i].ammo = ReadInt(lanes[i], "ammo", 0, MagazineCapacity); mLanes[i].shooters = ReadInt(lanes[i], "shooters", 0, FrontColumns);
         mLanes[i].iceAmmo = ReadInt(lanes[i], "iceAmmo", 0, MagazineCapacity);
         mLanes[i].plainQuota = ReadInt(lanes[i], "plainQuota", 0, MagazineCapacity);
         mLanes[i].iceQuota = ReadInt(lanes[i], "iceQuota", 0, MagazineCapacity);

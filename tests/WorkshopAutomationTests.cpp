@@ -241,7 +241,7 @@ void TestWorkshopAutomation() {
     oldBase["state"]["commissions"]["blueprints"][static_cast<int>(Blueprint::Pumpkin)] = true;
     Check(w.Load(oldBase,error));
     Check(w.Build(1,M::PressureGrower,2) && w.Build(2,M::PressureGrower,0) && w.Build(3,M::Replanter,0));
-    Check(w.SetFieldTarget(3,1,true,static_cast<int>(PlantType::PLANT_PUMPKINSHELL)));
+    Check(w.SetFieldTarget(3,8,true,static_cast<int>(PlantType::PLANT_PUMPKINSHELL)));
     Check(w.ConnectPower(40,1) && w.Build(4,M::Switch,0) && w.Connect(4,3,0));
     auto archive = w.Save();
     archive["state"]["cells"][1]["clock"] = .2;
@@ -259,7 +259,7 @@ void TestWorkshopAutomation() {
     Check(w.PasteQuote(machines,1).cost == price && w.Paste(machines,1));
     Check(w.Cells()[1].paidCost == 0 && w.Cells()[2].paidCost == price && w.Cells()[1].powerSource == -1);
     Check(w.Cells()[1].TotalStock() == 0 && w.Cells()[1].clock == 0 && w.PasteQuote(machines,5).cost == 2*price);
-    Check(w.Paste(replant,3) && w.Cells()[3].field.shell && w.Cells()[3].field.column == 1 && w.Cells()[3].inputs[0] == -1);
+    Check(w.Paste(replant,3) && w.Cells()[3].field.shell && w.Cells()[3].field.column == 8 && w.Cells()[3].inputs[0] == -1);
     Check(w.Tasks().FreeUses(Blueprint::PressureGrower) == 0);
     auto invalidRequest = w.Save();
     invalidRequest["state"]["cells"][3]["field"]["pending"] = true;

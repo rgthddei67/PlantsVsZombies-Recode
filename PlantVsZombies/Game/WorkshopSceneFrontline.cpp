@@ -121,7 +121,7 @@ void WorkshopScene::HandleFrontClick(int cell, Vector point) {
         const auto* chosen = FrontPlantAt(point);
         const int machine = mBindingMachine;
         if (!mBoard->BindWorkshopPlant(machine,row,col,chosen && chosen->mPlantType == PlantType::PLANT_PUMPKINSHELL)) {
-            ShowError("补种机需要一株在场植物，控制器需要一株电控改装植物。请点左侧六列。"); return;
+            ShowError("补种机需要一株在场植物，控制器需要一株电控改装植物。"); return;
         }
         SaveBase(); SetFrontView(false); mSelected = machine; OpenMachineConfig(machine); return;
     }

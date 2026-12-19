@@ -38,7 +38,7 @@ inline constexpr std::array<PlantDefinition, 17> Plants{{
     {PlantType::PLANT_SQUASH, "spring_squash", "弹簧倭瓜", 200, BlueprintUnlockWaves[static_cast<int>(Blueprint::SpringSquash)], Ammo::RepairKit, false, Blueprint::SpringSquash},
     {PlantType::PLANT_DEEPWINTERMELON, "deep_wintermelon", "深寒冰瓜", 350, BlueprintUnlockWaves[static_cast<int>(Blueprint::DeepWinterMelon)], Ammo::IceMelon, true, Blueprint::DeepWinterMelon},
     {PlantType::PLANT_PUMPKINSHELL, "pumpkin", "南瓜头", 100, BlueprintUnlockWaves[static_cast<int>(Blueprint::Pumpkin)], Ammo::Count, false, Blueprint::Pumpkin}
-}}; // cost 单位阳光，unlockWave 为必须守住的波数；5×6 格内每格同时允许一株主植物和一个南瓜头
+}}; // cost 单位阳光，unlockWave 为必须守住的波数；每格同时允许一株主植物和一个南瓜头
 inline const PlantDefinition* FindPlant(PlantType type) {
     for (const auto& plant : Plants) if (plant.type == type) return &plant;
     return nullptr;
