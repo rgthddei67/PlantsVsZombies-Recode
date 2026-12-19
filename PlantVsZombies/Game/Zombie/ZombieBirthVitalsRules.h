@@ -64,7 +64,8 @@ constexpr bool DropsHeadAtBirth(ZombieType type)
     using Z=ZombieType;
     switch(type) {
     case Z::ZOMBIE_GARGANTUAR: case Z::ZOMBIE_REDEYE_GARGANTUAR: case Z::ZOMBIE_ROOF_MARSHAL:
-    case Z::ZOMBIE_ENGINEERING_SHIP:
+    case Z::ZOMBIE_ENGINEERING_SHIP: case Z::ZOMBIE_WALL_BREAKER:
+    case Z::ZOMBIE_FURNACE_GIANT: case Z::ZOMBIE_ARMORED_FORKLIFT:
     case Z::ZOMBIE_ZAMBONI: case Z::ZOMBIE_GILDED_ZAMBONI:
     case Z::ZOMBIE_CATAPULT: case Z::ZOMBIE_ELITE_CATAPULT:
     case Z::ZOMBIE_BUNGEE: case Z::ZOMBIE_BALLOON: return false;
@@ -107,6 +108,13 @@ constexpr Stats Get(ZombieType type)
     case Z::ZOMBIE_ELITE_CATAPULT: return Known(CatapultRules::kEliteBodyHealth); // 导流车不共用普通车生命
     case Z::ZOMBIE_GARGANTUAR: return Known(3000); // 普通巨人本体生命，小鬼独立承伤
     case Z::ZOMBIE_REDEYE_GARGANTUAR: return Known(6000); // 红眼巨人本体生命
+    case Z::ZOMBIE_RIVET_SHIELD: return Known(7000, 0, 13600, 140); // 铆盾仅抵挡正面直射，投掷与磁吸可绕开这层耐久
+    case Z::ZOMBIE_LINE_CUTTER: return Known(12800, 0, 0, 175); // 截料后继续啃食，手钳没有额外耐久
+    case Z::ZOMBIE_WALL_BREAKER: return Known(23000); // 破壁锤手没有随身小鬼
+    case Z::ZOMBIE_OVERDRIVE_FOREMAN: return Known(14800, 0, 0, 240); // 领班只给同行小队提速
+    case Z::ZOMBIE_ARMORED_FORKLIFT: return Known(16000); // 车身与货叉共用生命
+    case Z::ZOMBIE_FURNACE_GIANT: return Known(26000); // 开炉时有易伤窗口
+    case Z::ZOMBIE_LEGION_MARSHAL: return Known(24000, 0, 0, 320); // 本体承伤，半血露炉芯，断头后无法再发令
     case Z::ZOMBIE_IMP: return Known(ImpThrowRules::Health); // 小鬼不合并进投掷者生命
     case Z::ZOMBIE_DANCER: return Known(DancerRules::BodyHealth); // 普通舞王，伴舞独立预测
     case Z::ZOMBIE_ELITE_DANCER: return Known(DancerRules::EliteBodyHealth); // 精英舞王本体生命

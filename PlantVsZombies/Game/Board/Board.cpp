@@ -33,6 +33,7 @@
 #include "Game/Plant/Plantern.h"
 #include "Game/Plant/CobCannon.h"
 #include "Game/Zombie/Zombie.h"
+#include "Game/Zombie/WorkshopZombies.h"
 #include "Game/Zombie/BobsledTeamZombie.h"
 #include "Game/Zombie/IceStatueExecutionerZombie.h"
 #include "Game/Zombie/MagneticItem.h"
@@ -2548,6 +2549,7 @@ Zombie* Board::CreateZombie(ZombieType zombieType, int row, float x, bool skipse
 		// 词条②：按当前词条层数设定出生免伤次数（无词条→0）。读档走 CreateZombieWithID 不在此赋值，
 		// 由 LoadProtectedData 还原（与血量倍率同契约）。
 		zombie->mFreeHitsRemaining = GetPerkManager().GetZombieInvulnHits();
+		if (mWorkshop) ApplyWorkshopEntryHeat(*zombie);
 		zombie->PlaySpawnSound();
 	}
 	return zombie.get();

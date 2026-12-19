@@ -17,6 +17,7 @@
 #include "Plant/PumpkinShell.h"
 #include "Plant/Squash.h"
 #include "Zombie/PressureGuardZombie.h"
+#include "Zombie/WorkshopZombies.h"
 #include "Zombie/Zombie.h"
 #include "Bullet/Bullet.h"
 #include "../Reanimation/Animator.h"
@@ -41,6 +42,29 @@ constexpr float kSpeedStep = 0.5f; // 倍速滑条每档增加的运行倍率；
 const glm::vec4 kInk{48, 43, 30, 255}; // 工坊正文颜色
 const glm::vec4 kGold{255, 223, 130, 255}; // 选中、等级与提示边框颜色
 const glm::vec4 kGreen{66, 107, 51, 255}; // 工坊标题颜色
+
+/** 高波时身体容易被同路尸群遮住；侧栏显示实际装备和动作，不自建倒计时。 */
+std::string EliteStatus(const Zombie& zombie) {
+    const auto* elite = Workshop::FindElite(zombie.mZombieType);
+    if (!elite) return {};
+    const float warning = zombie.GetInterruptibleSpecialActionRemaining();
+    if (const auto* marshal = dynamic_cast<const LegionMarshalZombie*>(&zombie)) {
+        const auto formation = marshal->OrdersCompleted() < marshal->HeavyOrders() ? "重装令" : "轻装令";
+        if (warning > 0) return std::format("铸帅 · {} {}人 {:.1f}s", formation, marshal->OrderSize(), warning);
+        if (marshal->IsCommanding()) return std::format("铸帅 · {} {}/{}", formation, marshal->Dispatched(), marshal->OrderSize());
+    }
+    if (warning > 0) return std::format("{} · {} {:.1f}s", elite->name,
+        zombie.mZombieType == ZombieType::ZOMBIE_LINE_CUTTER ? "即将截料" : "即将吹号", warning);
+    const bool showHP = GameAPP::GetInstance().mShowZombieHP;
+    if (zombie.StopsPiercingShots()) return showHP ? std::format("铆盾工 · 盾 {}", zombie.mShieldHealth) : "铆盾工 · 拦截中";
+    if (const auto* truck = dynamic_cast<const ArmoredForkliftZombie*>(&zombie)) {
+        if (truck->StallRemaining() > 0) return std::format("装甲叉车 · 熄火 {:.1f}s", truck->StallRemaining());
+        if (truck->IsCharging()) return "装甲叉车 · 冲锋";
+    }
+    if (const auto* giant = dynamic_cast<const WallBreakerZombie*>(&zombie); giant && giant->WindingUp())
+        return zombie.mZombieType == ZombieType::ZOMBIE_FURNACE_GIANT ? "熔炉巨尸 · 开炉易伤" : "破壁锤手 · 蓄力";
+    return showHP ? std::format("{} · 生命 {}", elite->name, zombie.mBodyHealth) : elite->name;
+}
 
 /** 展示值直接读取模拟参数；升级预览和 tooltip 不维护第二套数值。 */
 std::string MachineEffect(Workshop::Machine type, int level, int completedWaves) {
@@ -142,12 +166,42 @@ void WorkshopScene::UpdateAfterGameObjects() {
     else if (after[0] != before[0]) AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_CLICKFAILED, .8f);
 }
 void WorkshopScene::DrawGameObjects(Graphics* g) {
+    mOrderSubmissions.fill(0);
+    mFoundrySubmissions.fill(0);
     // 与 CardSlotManager 一样，在世界对象提交前使用本帧最终相机定位手持预览。
     UpdateFrontPreview(g);
     if (mFrontView && !mLoadFailed) {
         // 前线特效先于世界粒子绘制，仅覆盖本次调用，离开工坊后普通关卡仍需默认钩子绘制卡槽。
         GameObjectManager::GetInstance().DrawAll(g, [this, g] {
             mBoard->DrawPolarFinaleEffects(g);
+            if (World().State() == Workshop::Phase::Assault) {
+                // 从真实保护余时和重击锁定的格位绘制。冻结时蓄势标记随动画停住。
+                using Effect = Graphics::FoundryEffect;
+                const auto blend = g->GetBlendMode();
+                g->SetBlendMode(BlendMode::Alpha);
+                const auto draw = [&](Effect effect, Vector center, float width, float height, float t, float amount) {
+                    if (g->DrawFoundryEffect(effect, center.x - width * .5f, center.y - height * .5f, width, height, t, amount))
+                        ++mFoundrySubmissions[static_cast<int>(effect)];
+                };
+                for (int id : mBoard->mEntityRegistry.GetAllZombieIDs()) {
+                    const auto* z = mBoard->mEntityRegistry.GetZombie(id);
+                    if (!z || !z->IsActive() || z->IsDying() || z->IsMindControlled() || !Workshop::FindElite(z->mZombieType)) continue;
+                    if (const auto* marshal = dynamic_cast<const LegionMarshalZombie*>(z))
+                        marshal->DrawOrder(*g, mOrderSubmissions);
+                    if (const float heat = z->GetControlImmunityTimeRemaining(ZombieControlEffect::SLOW); heat > 0)
+                        draw(Effect::HotSteel, z->GetPosition() + Vector(8, 9), 117, 78, -heat, heat);
+                    if (const auto* giant = dynamic_cast<const WallBreakerZombie*>(z); giant && giant->WindingUp()) {
+                        const int row = giant->GetActionTargetRow(), column = giant->GetActionTargetColumn();
+                        if (row < 0 || column < 0) continue;
+                        const bool fire = z->mZombieType == ZombieType::ZOMBIE_FURNACE_GIANT;
+                        const int cells = fire && column > 0 ? 2 : 1;
+                        const float charge = giant->SmashChargeProgress();
+                        const auto center = mBoard->GetCellCenterPosition(row, column) + Vector((1 - cells) * CELL_COLLIDER_SIZE_X * .5f, 29);
+                        draw(fire ? Effect::FlameMark : Effect::HammerMark, center, cells * CELL_COLLIDER_SIZE_X, 45, charge * 2, charge);
+                    }
+                }
+                g->SetBlendMode(blend);
+            }
             if (auto* particles = GetParticleSystem()) particles->DrawBelow(LAYER_UI);
         });
     }
@@ -197,6 +251,19 @@ void WorkshopScene::OnEnter() {
         && resources.HasReanimation("NormalZombie") && resources.HasReanimation("PeaShooter") && resources.HasReanimation("SnowPeaShooter") && resources.HasReanimation("FirePea");
     for (const auto& threat : Workshop::Threats)
         mResourcesReady = resources.HasReanimation(GameDataManager::GetInstance().GetZombieAnimName(threat.type)) && mResourcesReady;
+    for (const auto& elite : Workshop::Elites)
+        mResourcesReady = resources.HasReanimation(GameDataManager::GetInstance().GetZombieAnimName(elite.type)) && mResourcesReady;
+    for (const char* key : {"IMAGE_WS_RIVET_1", "IMAGE_WS_RIVET_2", "IMAGE_WS_RIVET_3",
+        "IMAGE_WS_CUTTER", "IMAGE_WS_CUTTER_LIT", "IMAGE_WS_HAMMER",
+        "IMAGE_WS_HORN", "IMAGE_WS_FORKS", "IMAGE_WS_HOOD_1", "IMAGE_WS_HOOD_2", "IMAGE_WS_HOOD_3",
+        "IMAGE_WS_FLAME", "IMAGE_WS_FAN", "IMAGE_WS_STANDARD"})
+        mResourcesReady = resources.GetTexture(key, false) && mResourcesReady;
+    for (const char* armor : {"HARDHAT", "RIVET_CAP", "BEACON", "BEACON_LIT", "FURNACE", "FURNACE_OPEN", "CROWN", "CUIRASS"})
+        for (const char* suffix : {"", "_2", "_3"})
+            mResourcesReady = resources.GetTexture(std::format("IMAGE_WS_{}{}", armor, suffix), false) && mResourcesReady;
+    for (const char* role : {"RIVET", "CUTTER", "FOREMAN", "MARSHAL"})
+        for (const char* suffix : {"", "_RIGHT"})
+            mResourcesReady = resources.GetTexture(std::format("PARTICLE_WORKSHOP{}HEADOFF{}", role, suffix), false) && mResourcesReady;
     // 身体动画注册成功并不代表独立枪头、投掷物和随耐久换图的装备可用。
     mResourcesReady = resources.HasReanimation("PressureShooterHead") && mResourcesReady;
     for (const char* key : {"IMAGE_PRESSURE_TANK", "IMAGE_REANIM_PRESSURE_BARREL", "IMAGE_PRESSURE_PROJECTILE",
@@ -1403,7 +1470,29 @@ void WorkshopScene::DrawFront(Graphics* g) {
         Text(std::format("第{}路 · 敌{} · 仓{}/80", row + 1, enemies, lane.TotalStock()), 25, y + 8, 13);
         Text(std::format("普{} 冰{} 孢{} 瓜{} 冻{} 修{}", lane.ammo, lane.iceAmmo, lane.Inventory(Workshop::Ammo::Spore), lane.Inventory(Workshop::Ammo::Melon), lane.Inventory(Workshop::Ammo::IceMelon), lane.Inventory(Workshop::Ammo::RepairKit)), 25, y + 27, 10, kGreen);
         const auto* selected = SelectedFrontPlant();
-        if (selected && selected->mRow == row) {
+        const Zombie* elite = nullptr;
+        if (World().CompletedWaves() + 1 >= Workshop::EliteContractWave && enemies > 0) {
+            const auto priority = [](const Zombie* z) {
+                return std::pair{z->GetInterruptibleSpecialActionRemaining() <= 0, z->GetPosition().x};
+            };
+            mBoard->mEntityRegistry.ForEachZombieInRow(row, [&](Zombie* z) {
+                if (z->IsMindControlled() || !Workshop::FindElite(z->mZombieType)) return;
+                // 即将发动的工具优先于常规生命条，同状态下优先靠近房屋的一只。
+                if (!elite || priority(z) < priority(elite)) elite = z;
+            });
+        }
+        if (const float cut = World().SupplyCutRemaining(row); cut > 0) {
+            Text(std::format("停补 {:.1f}s · 仍可用库存", cut), 25, y + 43, 12, glm::vec4(165, 42, 20, 255));
+        } else if (elite && (!selected || selected->mRow != row || elite->GetInterruptibleSpecialActionRemaining() > 0)) {
+            const auto red = glm::vec4(154, 46, 23, 255);
+            Text(EliteStatus(*elite), 25, y + 43, 12, red);
+            if (GameAPP::GetInstance().mShowZombieHP) {
+                const float health = static_cast<float>(elite->mBodyHealth + elite->mShieldHealth)
+                    / std::max(1, elite->mBodyMaxHealth + elite->mShieldMaxHealth);
+                g->FillRect(25, y + 60, 166, 4, glm::vec4(110, 89, 60, 130));
+                g->FillRect(25, y + 60, 166 * health, 4, red);
+            }
+        } else if (selected && selected->mRow == row) {
             const auto* info = Workshop::FindPlant(selected->mPlantType);
             Text(info ? info->name : "植物", 25, y + 42, 13, kGreen);
             Text(std::format("HP {}", selected->mPlantHealth), 123, y + 44, 10);
@@ -1563,8 +1652,12 @@ void WorkshopScene::DrawWorkshop(Graphics* g) {
     const float fill = static_cast<float>(World().StoredElectricity() / World().StorageCapacity());
     g->FillRect(780, 44, 300, 4, glm::vec4(89, 84, 64, 255));
     g->FillRect(780, 44, 300 * fill, 4, fill < .1f ? glm::vec4(196, 81, 42, 255) : kGreen);
+    const int wave = World().CompletedWaves() + 1;
+    const int eliteCount = World().State() == Workshop::Phase::Planning
+        ? World().ScheduledElites(wave, World().Tasks().ChallengeForWave(wave)).count : 0;
     if (mFrontView) {
-        const auto weather = WorkshopWeatherText() + " · " + World().AssaultStatus();
+        auto weather = WorkshopWeatherText() + " · " + World().AssaultStatus();
+        if (eliteCount) weather += std::format(" · 精英{}只", eliteCount);
         g->FillRect(216, 81, 13 + g->MeasureTextWidth(weather, ResourceKeys::Fonts::FONT_FZCQ, 14), 22, glm::vec4(232, 220, 168, 235));
         Text(weather, 222, 83, 14, kGreen);
         g->FillRect(867, 44, 233, 44, glm::vec4(232, 220, 168, 238));
@@ -1587,9 +1680,9 @@ void WorkshopScene::DrawWorkshop(Graphics* g) {
         + (phase == Workshop::Phase::Assault ? "袭击中" : phase == Workshop::Phase::Dead ? "防线失守" : "准备中"), 475, 7, 17);
     Text(World().AssaultStatus(), 475, 30, 13, kGreen);
     Text(std::format("倍速 ×{:.1f}", DeltaTime::GetSelectedTimeScale()), 877, 99, 13, kGreen);
-    if (const auto preview = World().NextThreatPreview(); preview.wave) {
-        Text(std::format("第{}波预告", preview.wave), 655, 7, 12, kGreen);
-        Text(preview.names, 655, 27, 13, kGreen);
+    if (const auto preview = World().NextThreatPreview(); preview.wave || eliteCount) {
+        Text(eliteCount ? std::format("本波精英 {} 只", eliteCount) : std::format("第{}波预告", preview.wave), 655, 7, 12, kGreen);
+        Text(!preview.wave ? "开波查看路线" : eliteCount ? std::format("{}波 {}", preview.wave, preview.names) : preview.names, 655, 27, 13, kGreen);
     }
     DrawFactoryMap(g);
     DrawArea(g);
@@ -1610,6 +1703,8 @@ void WorkshopScene::DrawWorkshop(Graphics* g) {
 
 nlohmann::json WorkshopScene::Inspect() const {
     auto j = World().Inspect(); j["paused"] = mPaused; j["resourcesReady"] = mResourcesReady;
+    j["orderSubmissions"] = mOrderSubmissions;
+    j["foundrySubmissions"] = mFoundrySubmissions;
     j["breachNotice"] = !mLoadFailed && World().Health() > 0 && SDL_GetTicks64() < mBreachNoticeUntil;
     j["reactorAlert"] = World().ReactorAlert();
     j["displayedReactorFee"] = mDisplayedReactorFee;
@@ -1691,6 +1786,7 @@ nlohmann::json WorkshopScene::Inspect() const {
     j["frontColumns"] = Workshop::FrontColumns;
     j["threats"] = nlohmann::json::array();
     for (const auto& threat : Workshop::Threats) j["threats"].push_back({{"wave", threat.wave}, {"name", threat.name}});
+    for (const auto& elite : Workshop::Elites) if (elite.debut) j["threats"].push_back({{"wave", elite.debut}, {"name", elite.name}});
     j["tool"] = static_cast<int>(mTool); j["toolName"] = ToolName();
     j["touchControls"] = TouchControls(); j["continuousTouch"] = mContinuousTouch;
     j["draggingMap"] = mMapDragging || mLeftPanning; j["leftGesturePending"] = mLeftPending;
@@ -1783,6 +1879,29 @@ nlohmann::json WorkshopScene::Inspect() const {
             nlohmann::json zombie{{"id", id}, {"type", static_cast<int>(z->mZombieType)}, {"row", z->mRow}, {"hp", z->mBodyHealth}, {"maxHp", z->mBodyMaxHealth}, {"helmetHp", z->mHelmHealth}, {"helmetMaxHp", z->mHelmMaxHealth}, {"shieldHp", z->mShieldHealth}, {"shieldMaxHp", z->mShieldMaxHealth}, {"moveSpeed", z->GetCurrentHorizontalMoveSpeed()}, {"chilled", z->GetCooldownTimer() > 0}, {"eating", z->IsEating()}, {"dying", z->IsDying()}, {"shadow", z->GetShadow() != nullptr},
                 {"track", animator ? animator->GetCurrentTrackName() : ""}, {"tongue", animator && animator->GetTrackVisible("anim_tongue")}};
             zombie["frozenSeconds"] = z->GetFrozenTimer();
+            zombie["buttered"] = z->IsButtered();
+            zombie["drumStacks"] = z->GetDrumInspirationStacks();
+            if (Workshop::FindElite(z->mZombieType)) {
+                zombie["eliteStatus"] = EliteStatus(*z);
+                zombie["toolWarning"] = z->GetInterruptibleSpecialActionRemaining();
+                zombie["toolVisible"] = animator->GetTrackFollowerVisible("anim_innerarm3", "workshop_tool");
+                zombie["forksVisible"] = animator->GetTrackFollowerVisible("Zombie_zamboni_1", "forks");
+                zombie["flameVisible"] = animator->GetTrackFollowerVisible("Zombie_gargantua_body1", "furnace_fire");
+                const auto* giant = dynamic_cast<const WallBreakerZombie*>(z);
+                const auto* truck = dynamic_cast<const ArmoredForkliftZombie*>(z);
+                zombie["wear"] = giant ? giant->GetDamageStage() : truck ? truck->GetDamageStage() : WorkshopWorkerWear(*z);
+                zombie["heat"] = z->GetControlImmunityTimeRemaining(ZombieControlEffect::SLOW);
+                zombie["cap"] = animator->GetTrackFollowerVisible("anim_head1", "workshop_helmet");
+                if (const auto* marshal = dynamic_cast<const LegionMarshalZombie*>(z)) {
+                    zombie["banner"] = animator->GetTrackFollowerVisible("Zombie_body", "standard");
+                    zombie["armor"] = animator->GetTrackFollowerVisible("Zombie_body", "cuirass");
+                    zombie["order"] = static_cast<int>(marshal->Phase());
+                    zombie["orderProgress"] = marshal->OrderProgress();
+                    zombie["size"] = marshal->OrderSize();
+                    zombie["dispatched"] = marshal->Dispatched();
+                    zombie["orders"] = marshal->OrdersCompleted();
+                }
+            }
             if (const auto* guard = dynamic_cast<const PressureGuardZombie*>(z))
                 zombie["pressureRangeVisible"] = guard->IsPressureRangeVisible();
             j["nativeZombies"].push_back(zombie);

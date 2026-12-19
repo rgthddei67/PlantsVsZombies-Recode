@@ -146,6 +146,7 @@
 #include "../Zombie/RedeyeGargantuarZombie.h"
 #include "../Zombie/RoofMarshalZombie.h"
 #include "../Zombie/EngineeringShipZombie.h"
+#include "../Zombie/WorkshopZombies.h"
 #include "../Zombie/InsulatorZombie.h"
 #include "../Zombie/HijackerZombie.h"
 #include "../Zombie/HealerZombie.h"
@@ -314,6 +315,20 @@ void GameDataManager::InitializeHardcodedData() {
         AnimationType::ANIM_FOG_FERRY,"FogFerryZombie",&MakeZombie<FogFerryZombie>,&FogFerryZombie::GetBirthMovementProfile);
     RegisterPlant(PlantType::PLANT_FLOATSUNFLOWER, "PLANT_FLOATSUNFLOWER", "IMAGE_FLOATSUNFLOWER",
         AnimationType::ANIM_FLOATSUNFLOWER, "FloatSunflower", &MakePlant<FloatSunflower>);
+    RegisterZombie(ZombieType::ZOMBIE_RIVET_SHIELD, "ZOMBIE_RIVET_SHIELD",
+        AnimationType::ANIM_RIVET_SHIELD, "RivetShieldZombie", &MakeZombie<RivetShieldZombie>, &RivetShieldZombie::GetBirthMovementProfile);
+    RegisterZombie(ZombieType::ZOMBIE_LINE_CUTTER, "ZOMBIE_LINE_CUTTER",
+        AnimationType::ANIM_LINE_CUTTER, "LineCutterZombie", &MakeZombie<LineCutterZombie>, &LineCutterZombie::GetBirthMovementProfile);
+    RegisterZombie(ZombieType::ZOMBIE_WALL_BREAKER, "ZOMBIE_WALL_BREAKER",
+        AnimationType::ANIM_WALL_BREAKER, "WallBreakerZombie", &MakeZombie<WallBreakerZombie>, &WallBreakerZombie::GetBirthMovementProfile);
+    RegisterZombie(ZombieType::ZOMBIE_OVERDRIVE_FOREMAN, "ZOMBIE_OVERDRIVE_FOREMAN",
+        AnimationType::ANIM_OVERDRIVE_FOREMAN, "OverdriveForemanZombie", &MakeZombie<OverdriveForemanZombie>, &OverdriveForemanZombie::GetBirthMovementProfile);
+    RegisterZombie(ZombieType::ZOMBIE_ARMORED_FORKLIFT, "ZOMBIE_ARMORED_FORKLIFT",
+        AnimationType::ANIM_ARMORED_FORKLIFT, "ArmoredForkliftZombie", &MakeZombie<ArmoredForkliftZombie>, &ArmoredForkliftZombie::GetBirthMovementProfile);
+    RegisterZombie(ZombieType::ZOMBIE_FURNACE_GIANT, "ZOMBIE_FURNACE_GIANT",
+        AnimationType::ANIM_FURNACE_GIANT, "FurnaceGiantZombie", &MakeZombie<FurnaceGiantZombie>, &FurnaceGiantZombie::GetBirthMovementProfile);
+    RegisterZombie(ZombieType::ZOMBIE_LEGION_MARSHAL, "ZOMBIE_LEGION_MARSHAL",
+        AnimationType::ANIM_LEGION_MARSHAL, "LegionMarshalZombie", &MakeZombie<LegionMarshalZombie>, &LegionMarshalZombie::GetBirthMovementProfile);
     RegisterZombie(ZombieType::ZOMBIE_ENGINEERING_SHIP, "ZOMBIE_ENGINEERING_SHIP",
         AnimationType::ANIM_ENGINEERING_SHIP, ResourceKeys::Reanimations::REANIM_ENGINEERING_SHIP,
         &MakeZombie<EngineeringShipZombie>, +[] {

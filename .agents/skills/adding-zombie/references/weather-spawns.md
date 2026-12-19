@@ -4,6 +4,8 @@
 
 ### 工坊挑战必须与可放弃的任务记录分离
 
+工坊专属精英通过 `AssaultPlan::PlanElites` 置换排兵名额。自然与委托可出现同一品种，必须用冻结名单的精英次序和 `ChallengeDefinition::TeamSlot` 区分来源。仅在正式排兵创建成功至 `CommitSpawn` 之间读取 `NextEliteHealthMultiplier` 并登记图鉴，技能增援、预览与恢复均不经过此边沿。钟匠替身按快照中的个体上限恢复，不能按当前委托反推。新增此类兵种时还要检查 `IZombieRules` 的全卡池排除、图鉴的永久位号与 `verify_workshop_elites.py` 的同型双来源用例。
+
 `Workshop::World` 在 `StartAssault` 冻结本波挑战并抽选完整名单；本波放弃或零漏怪失败不能撤销已提交的强化。数量倍率以出兵间隔数压缩保持首尾出兵时刻，三段主攻使用实际总量。厚甲复用 Board 正式出生生命倍率（含额外保护层），读档不重乘；移动倍率仅进入 `ZombieMove` 的位移时间及同源速度预测，不进入啃食/技能时间。新波、重试、召唤及 `CreateZombieWithID` 恢复须分别遵守该边界。专项为 `verify_workshop_challenges.py` 与 `WorkshopCommissionTests.cpp`。
 
 ### 天气条件变异

@@ -1,4 +1,5 @@
 #include "WorkshopChallenges.h"
+#include <algorithm>
 #include <format>
 
 namespace Workshop {
@@ -43,11 +44,27 @@ struct ChallengeStage {
 };
 constexpr std::array<ChallengeStage, 2> kStages{{
     {Challenge::VeteranFirst, 36, "进阶", 1.25f, 1.75f, 1}, // 第36波起，中等/困难血甲倍率，困难特殊兵权重再加1
-    {Challenge::MasterFirst, 51, "极限", 1.5f, 2.25f, 2}, // 第51波起的封顶档，困难特殊兵权重再加2
+    {Challenge::MasterFirst, 51, "极限", 1.5f, 2.25f, 2}, // 第51波至精英委托开放前，困难特殊兵权重再加2
 }};
 constexpr int kBaseCount = static_cast<int>(Challenge::FlawlessBlitz); // 19 种可抽委托，None 和疾行的已签约变体不占签位
 static_assert(static_cast<int>(Challenge::MasterFirst) == static_cast<int>(Challenge::VeteranFirst) + kBaseCount);
-static_assert(static_cast<int>(Challenge::Count) == static_cast<int>(Challenge::MasterFirst) + kBaseCount);
+static_assert(static_cast<int>(Challenge::EliteFirst) == static_cast<int>(Challenge::MasterFirst) + kBaseCount);
+static_assert(static_cast<int>(Challenge::Count) == static_cast<int>(Challenge::EliteFirst) + kBaseCount);
+
+// 沿用抽单时的报酬档。一、二、三机制分别派一、二、三只；先后顺序决定它们跟随哪段主攻。
+constexpr auto kForeman = ZombieType::ZOMBIE_OVERDRIVE_FOREMAN;
+constexpr auto kLift = ZombieType::ZOMBIE_ARMORED_FORKLIFT;
+constexpr auto kFurnace = ZombieType::ZOMBIE_FURNACE_GIANT;
+constexpr auto kMarshal = ZombieType::ZOMBIE_LEGION_MARSHAL;
+struct ContractTeam { const char* name; std::array<ZombieType, 3> types; };
+constexpr std::array<ContractTeam, kBaseCount> kTeams{{
+    {"领班巡线", {kForeman}}, {"炉火试炼", {kFurnace}}, {"叉车突袭", {kLift}}, {"铸帅点兵", {kMarshal}},
+    {"炉火试炼", {kFurnace}}, {"叉车突袭", {kLift}}, {"领班巡线", {kForeman}},
+    {"领班督战", {kForeman}}, {"熔炉压阵", {kFurnace}}, {"重车开道", {kLift}},
+    {"先炉后车", {kFurnace, kLift}}, {"车队督战", {kLift, kForeman}}, {"冲进炉火", {kLift, kFurnace}},
+    {"将令如山", {kMarshal, kLift}}, {"熔炉领航", {kFurnace, kForeman}}, {"号角引火", {kForeman, kFurnace}},
+    {"三班强攻", {kLift, kForeman, kFurnace}}, {"炉火围城", {kFurnace, kLift, kForeman}}, {"万军压境", {kForeman, kMarshal, kFurnace}}
+}};
 
 /** 延续原机制与奖励，只在接单时绑定额外压力。直接按存档编号取表，放弃、重试和旧档都不会重算。 */
 constexpr auto kChallenges = [] {
@@ -64,6 +81,15 @@ constexpr auto kChallenges = [] {
         if (rules.difficulty == 2) rules.eliteWeight += stage.hardEliteBonus;
         all[static_cast<int>(stage.first) + i - 1] = rules;
     }
+    for (int i = 0; i < kBaseCount; ++i) {
+        const auto& base = kBaseChallenges[i + 1];
+        // 从中性规则起步，避免叠入旧单的数量、血甲、阵地限制或零漏怪条件。
+        ChallengeDefinition rules{kTeams[i].name, base.difficulty, base.unlockWave, base.mechanisms};
+        rules.stageName = "精英";
+        rules.firstTargetWave = EliteContractWave;
+        rules.team = kTeams[i].types;
+        all[static_cast<int>(Challenge::EliteFirst) + i] = rules;
+    }
     return all;
 }();
 }
@@ -75,6 +101,7 @@ const ChallengeDefinition& DescribeChallenge(Challenge challenge) {
 Challenge ChallengeAtWave(Challenge challenge, int targetWave) {
     const int base = static_cast<int>(challenge);
     if (base >= 1 && base <= kBaseCount) {
+        if (targetWave >= EliteContractWave) return static_cast<Challenge>(static_cast<int>(Challenge::EliteFirst) + base - 1);
         for (auto it = kStages.rbegin(); it != kStages.rend(); ++it)
             if (targetWave >= it->targetWave) return static_cast<Challenge>(static_cast<int>(it->first) + base - 1);
     }
@@ -84,9 +111,26 @@ Challenge ChallengeAtWave(Challenge challenge, int targetWave) {
     return challenge;
 }
 
-std::vector<std::string> ChallengeEffects(Challenge challenge) {
+std::vector<std::string> ChallengeEffects(Challenge challenge, int targetWave) {
     const auto& c = DescribeChallenge(challenge);
     std::vector<std::string> result;
+    if (c.TeamSize()) {
+        std::string team = "委托精英：";
+        for (int i = 0; i < c.TeamSize(); ++i) {
+            if (i) team += " → ";
+            team += FindElite(c.team[i])->name;
+        }
+        result.push_back(team);
+        if (c.difficulty == 2)
+            result.push_back(std::format("仅点名精英生命×{:g}，自然精英和援兵不加成", HardContractHealth));
+        if (std::ranges::find(c.team, kMarshal) != c.team.end()) {
+            result.emplace_back("铸帅免疫冻结和黄油，每波至多两名");
+            if (const int heavy = MarshalHeavyOrders(targetWave))
+                result.push_back(std::format("铸帅起手{}轮重装，随后改派步兵。优先集火断旗", heavy));
+            else result.emplace_back("铸帅只派轻装部队，三路齐攻。优先集火断旗");
+        }
+        result.emplace_back("替换原有名额，守住本波即可，无需击杀精英");
+    }
     if (c.count > 1) result.push_back(std::format("数量×{} · 出兵时长不变", c.count));
     if (c.health > 1) result.push_back(std::format("本体与全部护甲×{:g}", c.health));
     if (c.movement > 1) result.push_back(std::format("移动速度×{:g} · 攻击技能不加速", c.movement));

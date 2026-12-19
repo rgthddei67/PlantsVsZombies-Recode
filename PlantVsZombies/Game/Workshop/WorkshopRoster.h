@@ -139,6 +139,12 @@ inline ThreatPreview NextThreatPreview(int completedWaves, const std::vector<int
         if (!preview.names.empty()) preview.names += "、";
         preview.names += threat.name;
     }
+    if (!preview.wave) for (const auto& e : Elites) {
+        if (e.debut <= completedWaves) continue;
+        if (committed && e.debut == completedWaves + 1
+            && std::find(committed->begin(), committed->end(), static_cast<int>(e.type)) == committed->end()) continue;
+        return {e.debut, e.name};
+    }
     return preview;
 }
 

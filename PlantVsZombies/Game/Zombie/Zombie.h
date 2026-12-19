@@ -236,6 +236,8 @@ public:
 	virtual bool BlocksFumePiercing() const { return false; }
 	/** 特殊弹丸主动请求无视二类护盾时，当前目标是否仍强制由护盾承伤。 */
 	virtual bool BlocksProjectileShieldBypass() const { return false; }
+	/** 正面命中时是否截停可连续穿过多名敌人的直射弹。按本击前的装备判定。 */
+	virtual bool StopsPiercingShots() const { return false; }
 	/** 按当前装备状态修正指定弹种的基础直击伤害；投掷物与火球默认不变。 */
 	virtual int ModifyProjectileDamage(int damage, BulletType) const { return damage; }
 	/**

@@ -1,0 +1,19 @@
+<Emitter>
+  <Name>WorkshopShieldOff</Name>
+  <SpawnMinActive>1</SpawnMinActive>
+  <SpawnMaxLaunched>1</SpawnMaxLaunched>
+  <ParticleDuration>1.2</ParticleDuration>
+  <ParticleAlpha>1 0.8</ParticleAlpha>
+  <ParticleScale>0.8 0.8</ParticleScale>
+  <LaunchSpeed>[70 110]</LaunchSpeed>
+  <RandomLaunchSpin>1</RandomLaunchSpin>
+  <ParticleGravity>135</ParticleGravity>
+  <ParticleSpinSpeed>[-5 5]</ParticleSpinSpeed>
+  <SystemDuration>1.3</SystemDuration>
+  <Image>IMAGE_WS_RIVET_3</Image>
+  <Field>
+    <FieldType>Position</FieldType>
+    <X>-5</X>
+    <Y>-80</Y>
+  </Field>
+</Emitter>

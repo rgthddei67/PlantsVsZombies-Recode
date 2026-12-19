@@ -277,6 +277,7 @@ bool GameInfoSaver::SavePlayerInfoImpl(const AdventureProgression::PlayerProgres
 	j["coldStorageEntryNoticeSeen"] = gameApp.mColdStorageEntryNoticeSeen;
 	j["weatherStationEntryNoticeSeen"] = gameApp.mWeatherStationEntryNoticeSeen;
 	j["encounteredEliteDancer"] = gameApp.mEncounteredEliteDancer;
+	j["encounteredWorkshopElites"] = gameApp.mEncounteredWorkshopElites;
 	j["crazyDaveTutorialsSeen"] = gameApp.mCrazyDaveTutorialsSeen;
 	j["workshopTutorialsSeen"] = gameApp.mWorkshopTutorialsSeen;
 	j["workshopLayouts"] = gameApp.mWorkshopLayouts;
@@ -323,6 +324,7 @@ bool GameInfoSaver::LoadPlayerInfoImpl()
 	gameApp.mColdStorageEntryNoticeSeen = j.value("coldStorageEntryNoticeSeen", false);
 	gameApp.mWeatherStationEntryNoticeSeen = j.value("weatherStationEntryNoticeSeen", false);
 	gameApp.mEncounteredEliteDancer = j.value("encounteredEliteDancer", false);
+	gameApp.mEncounteredWorkshopElites = j.value("encounteredWorkshopElites", 0u);
 	gameApp.mStationCounterTutorialsSeen=j.value("stationCounterTutorialsSeen",0u)&7u;
 	gameApp.mWorkshopTutorialsSeen = Workshop::ReadTutorialHistory(j);
 	gameApp.mWorkshopLayouts = Workshop::ReadLayoutLibrary(j);
@@ -548,6 +550,7 @@ bool GameInfoSaver::SerializeLevelDocument(Board* board, CardSlotManager* manage
 				{ "abilityReleaseCount", target.abilityReleaseCount },
 				{ "abilityAuxiliaryValue", target.abilityAuxiliaryValue },
 			});
+			if (target.workshopEliteMaxHealth > 0) targets.back()["workshopEliteMaxHealth"] = target.workshopEliteMaxHealth;
 		}
 		j["temporalAnchors"].push_back({
 			{ "ownerZombieID", anchor.ownerZombieID },
@@ -1351,6 +1354,7 @@ void GameInfoSaver::RestoreBoardDocument(Board* board, const nlohmann::json& j)
 				target.mineTargetCell = std::clamp(savedTarget.value("mineTargetCell", -1), -1, MineGrid::Count - 1);
 				target.mineTargetReturning = savedTarget.value("mineTargetReturning", false);
 				target.bodyHealth = std::max(1, savedTarget.value("bodyHealth", 1));
+				target.workshopEliteMaxHealth = std::max(0, savedTarget.value("workshopEliteMaxHealth", 0));
 				target.helmType = static_cast<HelmType>(std::clamp(savedTarget.value(
 					"helmType", static_cast<int>(HelmType::HELMTYPE_NONE)),
 					static_cast<int>(HelmType::HELMTYPE_NONE),

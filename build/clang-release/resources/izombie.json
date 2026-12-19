@@ -205,6 +205,13 @@
     "ZOMBIE_ROOF_MARSHAL": {
       "cost": 1500
     },
+    "ZOMBIE_RIVET_SHIELD": { "cost": 1500 },
+    "ZOMBIE_LINE_CUTTER": { "cost": 1200 },
+    "ZOMBIE_WALL_BREAKER": { "cost": 2000 },
+    "ZOMBIE_OVERDRIVE_FOREMAN": { "cost": 2000 },
+    "ZOMBIE_ARMORED_FORKLIFT": { "cost": 2300 },
+    "ZOMBIE_FURNACE_GIANT": { "cost": 2700 },
+    "ZOMBIE_LEGION_MARSHAL": { "cost": 3000 },
     "ZOMBIE_ENGINEERING_SHIP": {
       "cost": 3000
     }

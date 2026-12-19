@@ -85,10 +85,11 @@ void ZamboniZombie::SetupZombie()
 		mCollider->SetTriggerExitCallback(nullptr);
 	}
 	RemoveShadow();
+}
 
-	if (!mIsPreview) {
-		AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_ZAMBONI, 0.35f);
-	}
+void ZamboniZombie::PlaySpawnSound()
+{
+	AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_ZAMBONI, 0.35f);
 }
 
 void ZamboniZombie::ZombieMove(float scaledDelta, Transform* transform)
@@ -262,6 +263,11 @@ float ZamboniZombie::GetSimulationIceTrailFrontOffset(ZombieType type)
 	return GameDataManager::GetInstance().GetZombieOffset(type).x+kIceFrontFromVisualX;
 }
 
+VehicleCrushResponse ZamboniZombie::HitPlant(Plant& plant)
+{
+	return plant.ResolveVehicleCrush();
+}
+
 void ZamboniZombie::CrushPlants()
 {
 	const Vector stableVisualOrigin = GetPosition() + mVisualOffset;
@@ -285,7 +291,7 @@ void ZamboniZombie::CrushPlants()
 		if (!collider) continue;
 		if (HorizontalOverlap(attackRect, collider->GetBoundingBox())
 			>= kRequiredPlantOverlap) {
-			const auto response = plant->ResolveVehicleCrush();
+			const auto response = HitPlant(*plant);
 			if (response.blocked) {
 				// 无敌中的挡车植物仍阻止穿格；成功承伤才额外推退半格。
 				const SDL_FRect bounds = collider->GetBoundingBox();

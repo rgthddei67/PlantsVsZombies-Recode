@@ -51,6 +51,7 @@ public:
 	bool mColdStorageEntryNoticeSeen = false; // 已确认 10-1 的 AI 难度与性能说明
 	bool mWeatherStationEntryNoticeSeen = false; // 已确认 11-1 的 AI 难度与性能说明
 	bool mEncounteredEliteDancer = false; // 是否曾由正式波次实际刷出精英舞王
+	unsigned mEncounteredWorkshopElites = 0; // 按工坊精英表的稳定位号永久解锁，重建和重试不回滚
 	unsigned mStationCounterTutorialsSeen=0; // 已看过的三类敌方控制台操作教学
 	std::vector<int> mCrazyDaveTutorialsSeen; // 已完整看过或主动跳过的关卡闲聊（稳定冒险关卡号）
 	nlohmann::json mWorkshopLayouts = nlohmann::json::array(); // 仅保存施工图配置，重建后仍需重新解锁、付费
@@ -182,6 +183,8 @@ public:
 
 	/** 永久记录一次实际刷出的精英舞王，并立即尝试写入 PlayerInfo。 */
 	void RecordEliteDancerEncounter();
+	/** 仅在工坊正式名单的实体创建成功后调用，预览和读档不解锁。 */
+	void RecordWorkshopEliteEncounter(ZombieType type);
 	bool HasEncounteredEliteDancer() const { return mEncounteredEliteDancer; }
 	/** 查询指定冒险关的戴夫闲聊是否已经完成。 */
 	bool HasSeenCrazyDaveTutorial(int level) const;

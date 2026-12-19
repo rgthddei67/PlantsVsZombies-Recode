@@ -1,4 +1,5 @@
 #include "IZombieRules.h"
+#include "Workshop/WorkshopElites.h"
 #include "Board/Board.h"
 #include "Plant/GameDataManager.h"
 #include "FileManager.h"
@@ -65,6 +66,8 @@ bool IZombie::LoadDefinitions()
         const auto names = ReadNames();
         const auto& data = GameDataManager::GetInstance();
         auto types = data.GetAllZombieTypes();
+        // 全卡关也只开放可投放品种；工坊精英依赖正式排兵和工厂状态。
+        std::erase_if(types, [](ZombieType type) { return Workshop::FindElite(type) != nullptr; });
         std::sort(types.begin(), types.end());
         std::vector<CardDefinition> newCards;
         std::vector<LevelDefinition> newLevels;

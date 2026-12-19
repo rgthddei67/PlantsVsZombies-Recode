@@ -26,6 +26,7 @@
 
 #include "./Game/AutoTest/TestDriver.h"
 #include "Game/WorkshopScene.h"
+#include "Game/Workshop/WorkshopElites.h"
 
 #include "./Game/Zombie/Zombie.h"
 #include "./Game/Plant/Plant.h"
@@ -99,6 +100,16 @@ void GameAPP::RecordEliteDancerEncounter()
 	// 首次遭遇是低频永久进度；当场保存可避免玩家在离开关卡前退出而丢失解锁。
 	if (!mGameInfoSaver.SavePlayerInfo()) {
 		LOG_ERROR("GameApp") << "无法立即保存精英舞王遭遇记录，将在后续存档时重试。";
+	}
+}
+
+void GameAPP::RecordWorkshopEliteEncounter(ZombieType type)
+{
+	const auto bit = Workshop::EncounterBit(type);
+	if (!bit || (mEncounteredWorkshopElites & bit)) return;
+	mEncounteredWorkshopElites |= bit;
+	if (!mGameInfoSaver.SavePlayerInfo()) {
+		LOG_ERROR("GameApp") << "工坊精英图鉴保存失败，将在下次保存玩家进度时重试。";
 	}
 }
 

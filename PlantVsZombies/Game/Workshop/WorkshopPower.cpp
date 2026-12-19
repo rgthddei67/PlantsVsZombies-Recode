@@ -1,4 +1,4 @@
-#include "Workshop.h"
+#include "WorkshopAssault.h"
 #include <algorithm>
 #include <cmath>
 
@@ -229,8 +229,6 @@ int World::AssaultStage() const {
 }
 
 int World::FocusRoute(int stage) const {
-    if (mCompletedWaves < 2) return -1;
-    // 每波和每段换主攻路，预告与出生共用公式；不消费随机数，存档/重试不会改预告。
-    return (mCompletedWaves * 2 + std::clamp(stage, 0, 2) * 2) % Rows;
+    return AssaultPlan{mCompletedWaves + 1, mDifficulty, mOldSchedule, mOptionalSiege}.Focus(stage);
 }
 }

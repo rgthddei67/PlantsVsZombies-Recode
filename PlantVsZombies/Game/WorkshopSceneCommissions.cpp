@@ -31,6 +31,8 @@ std::string TaskReward(const Workshop::Commission& c) {
 std::string BattleSummary(const Workshop::World& world, const Workshop::Commission& commission) {
     const auto& rules = Workshop::DescribeChallenge(commission.challenge);
     const auto schedule = world.CommissionSchedule(commission);
+    if (rules.TeamSize() && schedule)
+        return std::format("第{}波 · {}只 · 委托精英{}只", commission.targetWave, schedule->spawnCount, rules.TeamSize());
     auto text = schedule ? std::format("第{}波 · {}→{}只", commission.targetWave, schedule->baseCount, schedule->spawnCount)
         : commission.targetWave > 0 ? std::format("第{}波 · 旧档无排期记录", commission.targetWave)
         : std::string("已接取");
@@ -205,16 +207,27 @@ void WorkshopScene::OpenCommissionDetails(int index, bool active) {
             lines.push_back(TaskReward(commission));
             if (commission.blueprint != Workshop::Blueprint::Count) lines.emplace_back(Workshop::Text("commission.blueprint_free_use"));
             if (commission.IsBattle()) {
-                lines.push_back(BattleSummary(World(), commission));
+                const bool elite = Workshop::DescribeChallenge(commission.challenge).TeamSize() > 0;
+                if (!elite || !commission.targetWave) lines.push_back(BattleSummary(World(), commission));
                 if (const auto schedule = World().CommissionSchedule(commission)) {
                     const auto forecast = World().AssaultForecast(commission.targetWave, *schedule);
                     const auto split = forecast.find('\n');
                     lines.push_back(forecast.substr(0, split));
                     if (split != std::string::npos) lines.push_back(forecast.substr(split + 1));
                 }
-                const auto effects = Workshop::ChallengeEffects(commission.challenge);
+                const auto effects = Workshop::ChallengeEffects(commission.challenge, commission.targetWave);
                 lines.insert(lines.end(), effects.begin(), effects.end());
-                lines.emplace_back(Workshop::Text("commission.battle_duration"));
+                if (elite) {
+                    if (commission.targetWave > World().CompletedWaves()) {
+                        const auto forecast = World().EliteForecast(commission.targetWave, commission.challenge);
+                        for (size_t start = 0; start < forecast.size();) {
+                            const auto end = forecast.find('\n', start);
+                            lines.push_back(forecast.substr(start, end - start));
+                            if (end == std::string::npos) break;
+                            start = end + 1;
+                        }
+                    }
+                } else lines.emplace_back(Workshop::Text("commission.battle_duration"));
                 lines.emplace_back(Workshop::Text("commission.battle_forfeit"));
                 lines.emplace_back(Workshop::Text("commission.battle_retry"));
             } else {

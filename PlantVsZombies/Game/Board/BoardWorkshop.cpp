@@ -8,6 +8,7 @@
 #include "Game/Zombie/Zombie.h"
 #include "Game/AudioSystem.h"
 #include "GameInfoSaver.h"
+#include "GameApp.h"
 #include "DeltaTime.h"
 #include "ResourceKeys.h"
 #include <cstdint>
@@ -18,6 +19,7 @@
 
 namespace {
 constexpr float kWorkshopSpawnX = 1060.0f; // 复用草坪右侧正常出生区域，单位：世界像素
+constexpr float kMarshalEntry = .92f; // 铸帅在最右列外侧亮旗，单位：格宽，保证持续冰缓时仍能看清预警
 constexpr int kWorkshopFirstShooterColumn = 2; // 第一株站第三列，增援依次补到房屋方向
 
 /** 把存活植株的剩余生命换算到新上限，整数四舍五入，同上限时逐点继承。 */
@@ -248,7 +250,14 @@ void Board::UpdateWorkshop()
     // 高密度波允许多路同一步入场；创建失败保留序号，交给下一逻辑步重试。
     for (int row = mWorkshop->NextSpawnRow(); row >= 0; row = mWorkshop->NextSpawnRow()) {
         const auto type = static_cast<ZombieType>(mWorkshop->NextSpawnType());
-        if (!CreateZombie(type, row, kWorkshopSpawnX)) break;
+        const float x = type == ZombieType::ZOMBIE_LEGION_MARSHAL
+            ? GetCellCenterPosition(row, Workshop::FrontColumns - 1).x + kMarshalEntry * CELL_COLLIDER_SIZE_X : kWorkshopSpawnX;
+        auto* zombie = CreateZombie(type, row, x);
+        if (!zombie) break;
+        if (Workshop::FindElite(type)) {
+            zombie->ApplyHealthMultiplier(mWorkshop->NextEliteHealthMultiplier());
+            GameAPP::GetInstance().RecordWorkshopEliteEncounter(type);
+        }
         mWorkshop->CommitSpawn();
     }
     UpdateWorkshopAutomation(dt,signalUpdated);

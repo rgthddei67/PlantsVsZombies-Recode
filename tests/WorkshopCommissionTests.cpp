@@ -1,5 +1,6 @@
 #include "Game/Workshop/Workshop.h"
 #include "Game/Workshop/WorkshopRoster.h"
+#include "Game/Workshop/WorkshopAssault.h"
 #include <cmath>
 #include <cstdlib>
 #include <iostream>
@@ -58,10 +59,10 @@ void CheckScaledAssaultLimits() {
     };
     checkLate(121, Difficulty::Normal, Challenge::None, 2, 1);
     checkLate(121, Difficulty::Normal, Challenge::VeteranBlackout, 2, 1);
-    checkLate(121, Difficulty::Normal, Challenge::DoubleHorde, 4, 2);
-    checkLate(121, Difficulty::Normal, Challenge::TripleHorde, 6, 3);
+    checkLate(121, Difficulty::Normal, Challenge::DoubleHorde, 2, 1);
+    checkLate(121, Difficulty::Normal, Challenge::TripleHorde, 2, 1);
     checkLate(121, Difficulty::Hard, Challenge::None, 3, 1); // 1.1 × 1.35，冰车上限不能先取整到 2
-    checkLate(100, Difficulty::Hard, Challenge::TripleHorde, 13, 6); // 3 × 1.35 × 1.6，两个攻坚阶段共用上限
+    checkLate(100, Difficulty::Hard, Challenge::TripleHorde, 4, 2); // 1.35 × 1.6，两段共用名额，委托不再额外翻倍
     checkLate(68, Difficulty::Normal, Challenge::TripleHorde, 1, 3); // 首发只安排一名舞王
     for (const auto c : {Challenge::None, Challenge::DoubleHorde, Challenge::TripleHorde}) {
         const auto roster = roll(8, Difficulty::Hard, c);
@@ -70,6 +71,116 @@ void CheckScaledAssaultLimits() {
                 "opening newspaper and bucket limits scale independently");
         Check(roster.back() == 0, "last hard opening slot stays ordinary");
     }
+}
+
+/** 穷举概率分界与所有委托，验证预告、开波、旧合约和重试的名单边界。 */
+void CheckWorkshopElites() {
+    std::array<int, 6> bins{};
+    for (unsigned roll = 0; roll < 100; ++roll) {
+        ++bins[NaturalEliteCount(100, roll)];
+        Check(!NaturalEliteCount(71, roll) && NaturalEliteCount(72, roll) == 1
+            && NaturalEliteCount(84, roll) <= 2 && NaturalEliteCount(99, roll) <= 3, "natural elite unlock caps");
+    }
+    Check(bins == std::array{0, 20, 45, 23, 10, 2}, "exact natural elite odds");
+    Check(MarshalHeavyOrders(99) == 0 && MarshalHeavyOrders(100) == 1 && MarshalHeavyOrders(109) == 1
+        && MarshalHeavyOrders(110) == 2 && MarshalHeavyOrders(119) == 2 && MarshalHeavyOrders(120) == 3
+        && MarshalHeavyOrders(100000) == 3, "marshal opening armor grows in stages, not troop count");
+    for (int d : {1, 2}) for (const auto base : ChallengeCandidates(d, 69)) {
+        const auto old = ChallengeAtWave(base, 69);
+        Check(ChallengeAtWave(old, 70) == old && !DescribeChallenge(old).TeamSize(), "signed challenge is immutable");
+        const auto challenge = ChallengeAtWave(base, 70);
+        const auto& rules = DescribeChallenge(challenge);
+        Check(rules.TeamSize() == DescribeChallenge(base).mechanisms && rules.difficulty == d
+            && rules.health == 1 && rules.movement == 1 && rules.count == 1 && rules.eliteWeight == 1
+            && rules.power == 1 && !rules.lockFormation && !rules.noBreach, "neutral elite contract with preserved reward grade");
+        for (int wave : {70, 71, 72, 73, 84, 85, 99, 100, 101, 142}) {
+            const AssaultPlan plan{wave, Difficulty::Hard, false, false};
+            const int total = plan.Count(challenge, false);
+            Check(total == plan.Count(Challenge::None, false), "elites occupy existing slots");
+            for (unsigned seed = 1; seed <= 256; ++seed) {
+                const auto natural = plan.PlanElites(total, Challenge::None, seed);
+                const auto combined = plan.PlanElites(total, challenge, seed);
+                const bool debut = wave == 72 || wave == 85 || wave == 100;
+                Check(combined.count == std::max(int(debut), natural.count - 1) + rules.TeamSize()
+                    && combined.count <= MaxWaveElites, "only the first non-debut regular elite can be replaced");
+                int previous = 4, assigned = 0, first = 0, marshals = 0;
+                for (int i = 0; i < combined.count; ++i) {
+                    const auto [type, ordinal] = combined.entries[i];
+                    const auto* e = FindElite(type);
+                    Check(e && ordinal % 3 && ordinal > previous && ordinal < total && e->debut <= wave, "valid staggered slot");
+                    if (e->debut == wave) ++first;
+                    const bool marshal = type == ZombieType::ZOMBIE_LEGION_MARSHAL;
+                    if (marshal) ++marshals;
+                    const bool booked = rules.TeamMember(i, combined.count) >= 0;
+                    if (booked) Check(type == rules.team.at(assigned++), "booked team order");
+                    else Check(marshal ? wave >= MarshalNaturalWave : e->debut > 0, "eligible natural slots");
+                    Near(rules.EliteHealth(i, combined.count), d == 2 && booked ? 1.5f : 1.f, "only named hard elites scale");
+                    previous = ordinal;
+                }
+                Check(first == int(debut) && assigned == rules.TeamSize() && marshals <= 2, "debut, team and per-wave leader limits");
+            }
+        }
+    }
+    auto world = std::make_unique<World>();
+    auto base = world->Save();
+    base["state"]["completedWaves"] = 141;
+    BattleOffer(base, Challenge::ArmoredBlitz);
+    std::string error;
+    Check(world->Load(base, error) && world->AcceptCommission(4), "book late elite team");
+    const auto challenge = world->Tasks().Active()[0].challenge;
+    const auto forecast = world->AssaultForecast(142, challenge);
+    Check(world->StartAssault() && world->RemainingSpawns() == 749 && forecast == world->AssaultForecast(142, challenge),
+        "same preview and actual wave on normal base");
+    const auto roster = world->Save()["state"]["assaultTypes"];
+    world->CutSupply(2); world->Tick(.25f);
+    Near(world->SupplyCutRemaining(2), SupplyCutSeconds - .25f, "one lane blocked");
+    Near(world->SupplyCutRemaining(1), 0, "other lanes supply normally");
+    Check(world->AbandonCommission(0) && world->Load(world->Save(), error), "abandon keeps frozen assault and save");
+    Near(world->SupplyCutRemaining(2), SupplyCutSeconds - .25f, "persist supply cut");
+    for (int i = 0; i < 3; ++i) world->RecordBreach();
+    Check(world->Retry() && world->SupplyCutRemaining(2) == 0 && forecast == world->AssaultForecast(142, challenge)
+        && world->StartAssault() && world->Save()["state"]["assaultTypes"] == roster, "retry keeps approved slots and pre-wave supply");
+    auto old = base;
+    old["schemaVersion"] = 20;
+    old["state"].erase("supplyCut");
+    Check(world->Load(old, error) && world->AcceptCommission(4), "legacy planning base accepts a new late team");
+    old = world->Save();
+    const auto signedOld = ChallengeAtWave(Challenge::ArmoredBlitz, 51);
+    old["state"]["commissions"]["active"][0]["challenge"] = static_cast<int>(signedOld);
+    old["state"]["commissions"]["offers"][4]["challenge"] = static_cast<int>(signedOld);
+    Check(world->Load(old, error) && world->StartAssault() && world->RemainingSpawns() == 1498
+        && world->ScheduledElites(142, signedOld).count == 0, "old signed multiplier is not combined with new elites");
+
+    // 这个种子会抽中三次铸帅。委托优先预占一个，另一个自然铸帅和它同型但倍率不同。
+    base["state"]["spawnRandom"] = 214;
+    BattleOffer(base, Challenge::FlawlessBlitz);
+    Check(world->Load(base, error) && world->AcceptCommission(4) && world->StartAssault(), "twin marshals");
+    const auto twins = world->ScheduledElites(142, world->WaveChallenge());
+    const auto marshal = ZombieType::ZOMBIE_LEGION_MARSHAL;
+    Check(twins.count == 7 && twins.entries[0].type == marshal && twins.entries[3].type == marshal, "natural and booked marshal");
+    auto document = world->Save();
+    auto overflow = document;
+    overflow["state"]["assaultTypes"][twins.entries[2].ordinal] = static_cast<int>(marshal);
+    Check(!world->Load(overflow, error), "reject third marshal even when the first already left");
+    for (int i = 0; i < twins.count; ++i) {
+        document["state"]["spawned"] = twins.entries[i].ordinal;
+        document["state"]["remainingSpawns"] = 749 - twins.entries[i].ordinal;
+        Check(world->Load(document, error), "committed ordinal reload");
+        Near(world->NextEliteHealthMultiplier(), i % 2 ? 1.5f : 1.f, "preserve origin on resume");
+    }
+    Check(world->Load(base, error) && world->Build(2, Machine::Feeder, 0) && world->SetRoute(2, 2)
+        && world->Build(3, Machine::Feeder, 0) && world->SetRoute(3, 3), "paired feeders");
+    auto lines = world->Save();
+    lines["state"]["lanes"][2]["ammo"] = 4;
+    lines["state"]["cells"][2]["stock"] = lines["state"]["cells"][3]["stock"] = 1;
+    Check(world->Load(lines, error) && world->StartAssault(), "loaded two lanes");
+    world->CutSupply(2);
+    Check(world->ReserveAmmo(2, Ammo::Pea, 3), "can still fire from inventory");
+    world->Tick(TransportPeriod + .01f);
+    Check(world->Lanes()[2].ammo == 1 && world->Cells()[2].stock == 1 && world->Lanes()[3].ammo == 1, "only target lane dispatch pauses");
+    Check(world->Load(world->Save(), error), "restore partial cutoff");
+    for (int i = 0; i < 60; ++i) world->Tick(.1f);
+    Check(world->Lanes()[2].ammo == 2 && world->Cells()[2].stock == 0, "buffer released once after interruption");
 }
 
 /** 签约专用编号只接受适用波次；检查未接、已接、本波和重试检查点四条读档路径。 */
@@ -279,6 +390,7 @@ void TestWorkshopCommissions() {
     CheckLateRewardOdds();
     CheckSavedChallengeTiers();
     CheckScaledAssaultLimits();
+    CheckWorkshopElites();
     {
         auto oldWorld = std::make_unique<World>(); auto old = oldWorld->Save(); std::string error;
         old["schemaVersion"] = 9; old["state"]["completedWaves"] = 14;

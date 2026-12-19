@@ -110,6 +110,13 @@ enum class ZombieType {
 	ZOMBIE_SLUDGE, // 淤泥僵尸；12-5首次登场，喷泥减速与现存路障修复
 	ZOMBIE_LOTUS_PARASOL, // 荷伞僵尸；12-7首次登场，九宫格投掷物拦截
 	ZOMBIE_ENGINEERING_SHIP, // 12-9固定首领；两栖工程船与可打断水炮
+	ZOMBIE_RIVET_SHIELD, // 工坊自然精英，铆盾工
+	ZOMBIE_LINE_CUTTER, // 工坊自然精英，截料工
+	ZOMBIE_WALL_BREAKER, // 工坊自然精英，破壁锤手
+	ZOMBIE_OVERDRIVE_FOREMAN, // 工坊委托精英，超频领班
+	ZOMBIE_ARMORED_FORKLIFT, // 工坊委托精英，装甲叉车
+	ZOMBIE_FURNACE_GIANT, // 工坊委托精英，熔炉巨尸
+	ZOMBIE_LEGION_MARSHAL, // 工坊领袖，万军铸帅
 	NUM_ZOMBIE_TYPES,
 
 	ZOMBIE_YETI,

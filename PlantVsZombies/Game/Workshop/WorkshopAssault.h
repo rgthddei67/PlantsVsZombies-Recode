@@ -70,6 +70,17 @@ struct AssaultPlan {
         return time >= start + length * .5f ? 1 : 0;
     }
     int BreachLane(int group, int slot) const { return (Lead() + group * 2 + slot) % Rows; }
+    static int StageEnd(int stage, int total) { return (total * (std::clamp(stage, 0, 2) + 1) + 2) / 3; }
+    int Focus(int stage) const { return wave < 3 ? -1 : (Lead() + std::clamp(stage, 0, 2) * 2) % Rows; }
+    /** 用同一序号计算预告和真实出生路线；主攻每五只占三只，其余轮流骚扰。 */
+    int SpawnRow(int ordinal, int total) const {
+        const int stage = ordinal < StageEnd(0, total) ? 0 : ordinal < StageEnd(1, total) ? 1 : 2;
+        const int focus = Focus(stage);
+        if (focus < 0) return ordinal % Rows;
+        const int local = ordinal - (stage ? StageEnd(stage - 1, total) : 0);
+        const int regular = local % 5 < 3 ? focus : (focus + 1 + (local / 5 * 2 + local % 5 - 3) % (Rows - 1)) % Rows;
+        return AttackRow(ordinal, total, regular);
+    }
     /** 高亮当前阶段的主攻路线，单只骚扰兵不改变补弹提示。 */
     bool FocusedLane(int row, int ordinal, int total, int regular) const {
         if (!Formation() && !Breach() && !SiegeLanes()) return row == regular;
@@ -99,6 +110,50 @@ struct AssaultPlan {
             return ordinal % 4 == 3 ? regular : BreachLane(group, ordinal % 2);
         }
         return regular;
+    }
+
+    /** 从准备期已有的出兵随机状态派生本波名额；预览、换任务或切围攻不推进正式随机流。 */
+    EliteSchedule PlanElites(int total, Challenge challenge, std::uint32_t seed) const {
+        EliteSchedule plan;
+        const auto& rules = DescribeChallenge(challenge);
+        if (wave < EliteContractWave || ((oldSchedule || challenge != Challenge::None) && !rules.TeamSize())) return plan;
+        seed ^= static_cast<std::uint32_t>(wave) * 0x9E3779B9u;
+        auto next = [&] {
+            seed ^= seed << 13; seed ^= seed >> 17; seed ^= seed << 5;
+            return seed;
+        };
+        const int natural = NaturalEliteCount(wave, next() % 100);
+        std::array<ZombieType, 3> pool{};
+        int unlocked = 0;
+        for (const auto& elite : Elites) if (elite.debut) {
+            if (elite.debut == wave) plan.entries[plan.count++].type = elite.type;
+            else if (elite.debut < wave) pool[unlocked++] = elite.type;
+        }
+        // 首发独占一席，委托只挤掉一个非首发名额；原名单中普通保留位依旧每三只一只。
+        const int retain = std::max(plan.count, natural - (rules.TeamSize() > 0 ? 1 : 0));
+        // 点名的铸帅先占名额。自然骰与兵种抽签相互独立，不因换单、围攻或达到上限重抽。
+        int marshals = static_cast<int>(std::count(rules.team.begin(), rules.team.end(), ZombieType::ZOMBIE_LEGION_MARSHAL));
+        while (plan.count < retain) {
+            const auto roll = next();
+            const int choice = roll % unlocked;
+            const bool marshal = wave >= MarshalNaturalWave && roll / unlocked % 100 < MarshalChance && marshals < MaxWaveMarshals;
+            if (marshal) ++marshals;
+            plan.entries[plan.count++].type = marshal ? ZombieType::ZOMBIE_LEGION_MARSHAL : pool[choice];
+        }
+        // 将委托目标穿插在自然精英间。首发最先出场，全部在收尾前留足行进距离。
+        const int size = retain + rules.TeamSize();
+        for (int i = 0; i < rules.TeamSize(); ++i) {
+            const int slot = rules.TeamSlot(i, size);
+            for (int j = plan.count; j > slot; --j) plan.entries[j] = plan.entries[j - 1];
+            plan.entries[slot].type = rules.team[i];
+            ++plan.count;
+        }
+        for (int i = 0; i < size; ++i) {
+            int slot = total * (2 * i + 1) / (2 * size);
+            if (slot % 3 == 0) ++slot;
+            plan.entries[i].ordinal = slot;
+        }
+        return plan;
     }
 
     /** 编队仅使用已经首发过的常规兵种，跳过本波固定首发位。 */

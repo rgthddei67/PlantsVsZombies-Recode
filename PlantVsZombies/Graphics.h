@@ -510,6 +510,18 @@ public:
 	bool DrawPolarEffect(PolarEffect effect, float x, float y, float width, float height,
 		float seconds, float progress, float opacity = 1.0f);
 
+	enum class LegionEffect { Mandate, Gate, Pennant };
+	/** 工坊军令的预乘透明世界特效。主线程提交，seconds 为动作已过秒数，progress 为当前阶段进度。
+	 *  beat 为列阵进度（以一排援兵为单位，举旗时为负），slot 选定三路之一。
+	 */
+	bool DrawLegionEffect(LegionEffect effect, float x, float y, float width, float height,
+		float seconds, float progress, float beat, int slot = 0);
+
+	enum class FoundryEffect { HotSteel, HammerMark, FlameMark };
+	/** 主线程绘制抗寒余烬或武器落点。amount 为剩余热度或蓄势进度（0～1）。 */
+	bool DrawFoundryEffect(FoundryEffect effect, float x, float y, float width, float height,
+		float seconds, float amount);
+
 	/**
 	 * @brief 绘制文字（**当前层**：与调用处的绘制顺序同 z-order）。
 	 *        在对象 Draw 循环内调用时，文字落在本对象之上、后续对象之下——参与正常 z-order。

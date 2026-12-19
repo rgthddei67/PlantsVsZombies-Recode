@@ -1,4 +1,5 @@
 #include "ZombieAlmanacScene.h"
+#include "Workshop/WorkshopElites.h"
 #include "SceneManager.h"
 #include "../GameApp.h"
 #include "AdventureProgression.h"
@@ -32,6 +33,27 @@ constexpr float ZOMBIE_PAGE_BACK_ROTATION = 180.0f; // 上一页箭头朝向，�
 constexpr float PREVIEW_ZOMBIE_X = 900.0f;
 constexpr float PREVIEW_ZOMBIE_Y = 280.0f;
 constexpr float PREVIEW_BOBSLED_LEADER_X = 850.0f; // 四人雪橇详情预览左移，给 150px 编队跨度留出卡片空间
+
+namespace {
+struct ElitePortrait {
+	Vector center; // 装备和身体合成后的中心，相对 reanim 原点，像素
+	float gridScale, detailScale;
+};
+
+/** 独立适配图鉴的窄窗，保留锤头、炉口和车叉；不修改实体的战场偏移和碰撞。 */
+ElitePortrait WorkshopPortrait(ZombieType type)
+{
+	switch (type) {
+	case ZombieType::ZOMBIE_WALL_BREAKER: return {{46, 42}, .30f, .80f};
+	case ZombieType::ZOMBIE_FURNACE_GIANT: return {{40, 42}, .30f, .80f};
+	case ZombieType::ZOMBIE_LEGION_MARSHAL: return {{62, 46}, .32f, .92f};
+	case ZombieType::ZOMBIE_ARMORED_FORKLIFT: return {{-18, 74}, .28f, .82f};
+	case ZombieType::ZOMBIE_OVERDRIVE_FOREMAN: return {{30, 50}, .43f, 1.f};
+	case ZombieType::ZOMBIE_LINE_CUTTER: return {{30, 55}, .46f, 1.f};
+	default: return {{32, 60}, .49f, 1.f};
+	}
+}
+}
 
 // 描述书写区（羊皮纸内沿，屏幕坐标）。卡片图 IMAGE_ALMANAC_ZOMBIECARD 绘于 (745,110)，
 // 324x497；僵尸预览窗更大，书写区比植物卡更靠下、更矮。
@@ -214,6 +236,9 @@ std::vector<ZombieType> ZombieAlmanacScene::LoadEncounteredZombieTypes() const
 	if (gameApp.HasEncounteredEliteDancer()) {
 		appendType(ZombieType::ZOMBIE_ELITE_DANCER);
 	}
+	for (const auto& elite : Workshop::Elites) {
+		if (gameApp.mEncounteredWorkshopElites & Workshop::EncounterBit(elite.type)) appendType(elite.type);
+	}
 
 	return encounteredTypes;
 }
@@ -282,6 +307,14 @@ void ZombieAlmanacScene::CreateCurrentPageZombieEntries()
 		Vector offset = GameDataManager::GetInstance().GetZombieOffset(zombieType);
 		float zombieX = frameX + ZOMBIE_WINDOW_SIZE / 2.0f - offset.x - 18.0f;
 		float zombieY = frameY + ZOMBIE_WINDOW_SIZE / 2.0f - offset.y - 30.0f;
+		const bool elite = Workshop::FindElite(zombieType) != nullptr;
+		float scale = .7f;
+		if (elite) {
+			const auto portrait = WorkshopPortrait(zombieType);
+			scale = portrait.gridScale;
+			zombieX = frameX + ZOMBIE_WINDOW_SIZE / 2.f - offset.x - portrait.center.x * scale;
+			zombieY = frameY + ZOMBIE_WINDOW_SIZE / 2.f - offset.y - portrait.center.y * scale;
+		}
 
 		auto zombie = GameAPP::GetInstance().InstantiateZombieFree(
 			zombieType, nullptr, zombieX, zombieY);
@@ -294,13 +327,12 @@ void ZombieAlmanacScene::CreateCurrentPageZombieEntries()
 		zombie->mIsUI = true;
 		zombie->SetRenderOrder(LAYER_UI + 51);
 		if (auto transform = zombie->GetTransform()) {
-			float s = 0.7f;
-			transform->SetScale(s);
+			transform->SetScale(scale);
 		}
 
 		auto clickable = zombie->CreateClickable();
 		clickable->SetClickArea(Vector(ZOMBIE_WINDOW_SIZE, ZOMBIE_WINDOW_SIZE));
-		clickable->SetClickOffset(Vector(
+		clickable->SetClickOffset(elite ? Vector(frameX - zombieX, frameY - zombieY) : Vector(
 			offset.x - ZOMBIE_WINDOW_SIZE / 2.0f,
 			offset.y - ZOMBIE_WINDOW_SIZE / 2.0f));
 		clickable->onClick = [this, zombieType]() {
@@ -362,11 +394,29 @@ void ZombieAlmanacScene::OnZombieClicked(ZombieType type)
 
 void ZombieAlmanacScene::CreatePreviewZombie(ZombieType type)
 {
-	const float previewX = type == ZombieType::ZOMBIE_BOBSLED_TEAM
+	float previewX = type == ZombieType::ZOMBIE_BOBSLED_TEAM
 		? PREVIEW_BOBSLED_LEADER_X : PREVIEW_ZOMBIE_X;
+	float previewY = PREVIEW_ZOMBIE_Y;
+	const bool elite = Workshop::FindElite(type) != nullptr;
+	if (elite) {
+		const auto portrait = WorkshopPortrait(type);
+		const auto offset = GameDataManager::GetInstance().GetZombieOffset(type);
+		previewX = 906.f - offset.x - portrait.center.x * portrait.detailScale;
+		previewY = 250.f - offset.y - portrait.center.y * portrait.detailScale;
+	}
 	auto zombie = GameAPP::GetInstance().InstantiateZombieFree(
-		type, nullptr, previewX, PREVIEW_ZOMBIE_Y);
+		type, nullptr, previewX, previewY);
 	if (!zombie) return;
+	if (elite) {
+		const float scale = WorkshopPortrait(type).detailScale;
+		zombie->SetAnimationScale(scale);
+		// 图鉴只缩放骨架，战场用的世界阴影不会自动跟随。按待机脚底重新锚定。
+		if (auto* shadow = zombie->GetShadow()) {
+			const bool giant = type == ZombieType::ZOMBIE_WALL_BREAKER || type == ZombieType::ZOMBIE_FURNACE_GIANT;
+			const Vector feet = giant ? Vector(53, 134) : Vector(55, 126);
+			shadow->SetOffset(GameDataManager::GetInstance().GetZombieOffset(type) + feet * scale);
+		}
+	}
 	mPreviewZombie = zombie;
 	mPreviewZombieMembers.push_back(zombie);
 

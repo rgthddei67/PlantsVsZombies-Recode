@@ -45,6 +45,8 @@ public:
 	Phase GetPhase() const { return mPhase; }
 	bool HasImp() const { return mHasImp; }
 	bool HasAppliedSmash() const { return mSmashApplied; }
+	/** 取当前重击动画相对原命中帧的进度，供前线落点预警使用。 */
+	float SmashChargeProgress() const;
 	bool HasReleasedImp() const { return mThrowReleased; }
 	int GetActionTargetRow() const { return mTargetRow; }
 	int GetActionTargetColumn() const { return mTargetColumn; }
@@ -82,6 +84,12 @@ protected:
 	virtual const std::string& GetHeadTextureKey(int damageStage) const;
 	/** 按生命比例恢复身体、手臂、脚和头部的两档受伤换图。 */
 	void ApplyDamagePresentation() const;
+	/** 复用砸击时间轴的工坊变体可更换武器、取消背负并在原命中帧结算不同攻击。 */
+	virtual bool CarriesImpAtBirth() const { return true; }
+	virtual void ApplyWeaponPresentation() const;
+	virtual void SmashPlants(int row, int column);
+	/** 复用击中后的动画进度驱动喷火收束，读取原事件所在帧，不添加新事件。 */
+	float SmashRecoveryProgress() const;
 
 private:
 	/** 从行走态进入一次砸击，并冻结本次植物格或敌对僵尸目标。 */
@@ -96,8 +104,6 @@ private:
 	void AbortAction(bool playWalkingTrack);
 	/** 按唯一权威 mHasImp 同步巨人本体内嵌的小鬼与白绳轨道。 */
 	void ApplyHeldImpPresentation() const;
-	/** 按出生时冻结的随机结果恢复电线杆、鸭子路牌或普通僵尸持物。 */
-	void ApplyWeaponPresentation() const;
 	void PlayWalking(float blendTime = 0.0f);
 
 	Phase mPhase = Phase::WALKING;

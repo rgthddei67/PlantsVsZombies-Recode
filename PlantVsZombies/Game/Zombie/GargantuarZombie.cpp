@@ -65,7 +65,7 @@ void GargantuarZombie::SetupZombie()
 	mHasArm = true;
 	mHasHead = true;
 	mHasTongue = false;
-	mHasImp = true;
+	mHasImp = CarriesImpAtBirth();
 	mPhase = Phase::WALKING;
 
 	if (mCollider) {
@@ -268,21 +268,26 @@ void GargantuarZombie::ApplySmashImpact()
 		}
 	}
 	else if (mTargetRow >= 0 && mTargetColumn >= 0) {
-		const std::array<Plant*, 5> plants = {
-			mBoard->GetOverlayPlantAt(mTargetRow, mTargetColumn),
-			mBoard->GetPumpkinAt(mTargetRow, mTargetColumn),
-			mBoard->GetNormalPlantAt(mTargetRow, mTargetColumn),
-			mBoard->GetUnderPlantAt(mTargetRow, mTargetColumn),
-			mBoard->GetFoundationPlantAt(mTargetRow, mTargetColumn),
-		};
-		for (Plant* plant : plants) {
-			if (plant && plant->IsActive()) plant->ResolveGargantuarSmash();
-		}
+		SmashPlants(mTargetRow, mTargetColumn);
 	}
 
 	AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_GARGANTUAR_THUMP,
 		kOneShotVolume);
 	mBoard->ShakeBoard(0.0f, 3.0f);
+}
+
+void GargantuarZombie::SmashPlants(int row, int column)
+{
+	const std::array<Plant*, 5> plants = {
+		mBoard->GetOverlayPlantAt(row, column),
+		mBoard->GetPumpkinAt(row, column),
+		mBoard->GetNormalPlantAt(row, column),
+		mBoard->GetUnderPlantAt(row, column),
+		mBoard->GetFoundationPlantAt(row, column),
+	};
+	for (Plant* plant : plants) {
+		if (plant && plant->IsActive()) plant->ResolveGargantuarSmash();
+	}
 }
 
 float GargantuarZombie::GetForecastImpReleaseOffsetX(ZombieType type)
@@ -351,8 +356,10 @@ void GargantuarZombie::ReleaseImp()
 
 void GargantuarZombie::TakeBodyDamage(int damage)
 {
+	const int previous = GetDamageStage();
 	Zombie::TakeBodyDamage(damage);
 	ApplyDamagePresentation();
+	if (previous != GetDamageStage()) ApplyWeaponPresentation();
 	if (mBodyHealth > 0 || mIsDead || mIsDying) return;
 	// 巨人不掉头，也没有无头流血临界值；本体真正归零时才进入专属死亡轨。
 	AbortAction(false);
@@ -384,12 +391,14 @@ void GargantuarZombie::RefreshEquipmentPresentationAfterRepair()
 {
 	Zombie::RefreshEquipmentPresentationAfterRepair();
 	ApplyDamagePresentation();
+	ApplyWeaponPresentation();
 }
 
 void GargantuarZombie::RestoreHeadImageAfterGarlic()
 {
 	// 时间回溯也会清理大蒜表情；nullptr 会退回 reanim 的白眼默认图。
 	ApplyDamagePresentation();
+	ApplyWeaponPresentation();
 }
 
 bool GargantuarZombie::TakePlantInstantKill()
@@ -438,6 +447,20 @@ void GargantuarZombie::ApplyWeaponPresentation() const
 	}
 	mAnimator->SetTrackImage("Zombie_gargantuar_telephonepole",
 		ResourceManager::GetInstance().GetTexture(*key));
+}
+
+float GargantuarZombie::SmashChargeProgress() const
+{
+	if (mPhase != Phase::SMASHING || mSmashApplied) return 0;
+	const int start = mAnimator->GetTrackRange("anim_smash").first;
+	return std::clamp((mAnimator->GetCurrentFrame() - start) / std::max(1, kSmashFrame - start), 0.f, 1.f);
+}
+
+float GargantuarZombie::SmashRecoveryProgress() const
+{
+	if (mPhase != Phase::SMASHING || !mSmashApplied) return 0;
+	const int end = mAnimator->GetTrackRange("anim_smash").second;
+	return std::clamp((mAnimator->GetCurrentFrame() - kSmashFrame) / std::max(1, end - kSmashFrame), 0.f, 1.f);
 }
 
 int GargantuarZombie::GetDamageStage() const
@@ -537,7 +560,7 @@ void GargantuarZombie::LoadExtraData(const nlohmann::json& j)
 {
 	mPhase = static_cast<Phase>(std::clamp(j.value("phase", 0), 0,
 		static_cast<int>(Phase::THROWING)));
-	mHasImp = j.value("hasImp", true);
+	mHasImp = CarriesImpAtBirth() && j.value("hasImp", true);
 	mSmashApplied = j.value("smashApplied", false);
 	mThrowReleased = j.value("throwReleased", !mHasImp);
 	mDeathSoundPlayed = j.value("deathSoundPlayed", mIsDying);

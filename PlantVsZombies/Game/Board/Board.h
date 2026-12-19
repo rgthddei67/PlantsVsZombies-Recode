@@ -555,6 +555,7 @@ private:
 		int mineTargetCell = -1; // 矿道已承诺节点，随回位一起恢复
 		bool mineTargetReturning = false; // 与节点一起恢复，避免把回溯误判为再次掉头
 		int bodyHealth = 0;
+		int workshopEliteMaxHealth = 0; // 同型铸帅可能来自不同名额，替身不能用当前委托反推上限
 		HelmType helmType = HelmType::HELMTYPE_NONE;
 		int helmHealth = 0;
 		ShieldType shieldType = ShieldType::SHIELDTYPE_NONE;

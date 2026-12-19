@@ -546,6 +546,9 @@ namespace {
 		ZT(ZOMBIE_SNOW_BURROW),
 		ZT(ZOMBIE_ADAPTIVE_HELMET),
 		ZT(ZOMBIE_THERMAL_SNIPER),
+		ZT(ZOMBIE_RIVET_SHIELD), ZT(ZOMBIE_LINE_CUTTER), ZT(ZOMBIE_WALL_BREAKER),
+		ZT(ZOMBIE_OVERDRIVE_FOREMAN), ZT(ZOMBIE_ARMORED_FORKLIFT), ZT(ZOMBIE_FURNACE_GIANT),
+		ZT(ZOMBIE_LEGION_MARSHAL),
 		ZT(ZOMBIE_AURORA_PRIEST), ZT(ZOMBIE_POLAR_CLOCKMAKER),
 		ZT(ZOMBIE_EXCAVATOR), ZT(ZOMBIE_CRYSTAL_HORN_MINER), ZT(ZOMBIE_SUN_THIEF), ZT(ZOMBIE_CRYSTAL_DRUMMER), ZT(ZOMBIE_ICE_WORKER), ZT(ZOMBIE_BOILER), ZT(ZOMBIE_COLD_CHAIN_GUARD), ZT(ZOMBIE_DISASTER_ENGINEER), ZT(ZOMBIE_PRESSURE_SHOOTER), ZT(ZOMBIE_FLOOD_MORTAR), ZT(ZOMBIE_FOG_FERRY), ZT(ZOMBIE_HEAVY_DIVER), ZT(ZOMBIE_SALVAGE), ZT(ZOMBIE_SLUDGE), ZT(ZOMBIE_LOTUS_PARASOL), ZT(ZOMBIE_ENGINEERING_SHIP), ZT(ZOMBIE_PRESSURE_GUARD),
 	};
@@ -803,7 +806,7 @@ namespace {
 		return dynamic_cast<GameScene*>(SceneManager::GetInstance().GetCurrentScene());
 	}
 
-    Board* CurrentWeatherBoard() {
+    Board* CurrentGameplayBoard() {
         if (auto* gs = CurrentGameScene()) return gs->GetBoard();
         auto* factory = dynamic_cast<WorkshopScene*>(SceneManager::GetInstance().GetCurrentScene());
         return factory ? factory->GetBoard() : nullptr;
@@ -1922,7 +1925,7 @@ bool TestDriver::ExecuteCurrent() {
         return true;
     }
 	if (op == "set_weather") {
-		Board* board = CurrentWeatherBoard();
+		Board* board = CurrentGameplayBoard();
 		if (!board) { Fail("set_weather: 当前场景没有天气棋盘"); return false; }
 		auto it = kRainIntensityNames.find(cmd.value("intensity", ""));
 		if (it == kRainIntensityNames.end()) {
@@ -2022,7 +2025,7 @@ bool TestDriver::ExecuteCurrent() {
 		return true;
 	}
 	if (op == "set_typhoon") {
-		Board* board = CurrentWeatherBoard();
+		Board* board = CurrentGameplayBoard();
 		if (!board) { Fail("set_typhoon: 当前场景没有天气棋盘"); return false; }
 		auto strengthIt = kTyphoonStrengthNames.find(cmd.value("strength", ""));
 		auto directionIt = kWindDirectionNames.find(cmd.value("direction", "NONE"));
@@ -2050,7 +2053,7 @@ bool TestDriver::ExecuteCurrent() {
 		return true;
 	}
 	if (op == "trigger_typhoon_gust") {
-		Board* board = CurrentWeatherBoard();
+		Board* board = CurrentGameplayBoard();
 		if (!board) { Fail("trigger_typhoon_gust: 当前场景没有天气棋盘"); return false; }
 		if (!board->TriggerTyphoonGustForTesting(cmd.value("plantMoveIn", 0.0f))) {
 			Fail("trigger_typhoon_gust: 当前不是带台风的大雨");
@@ -2227,7 +2230,7 @@ bool TestDriver::ExecuteCurrent() {
 		return true;
 	}
 	if (op == "set_weather_forecast") {
-		Board* board = CurrentWeatherBoard();
+		Board* board = CurrentGameplayBoard();
 		if (!board) { Fail("set_weather_forecast: 当前场景没有天气棋盘"); return false; }
 		auto forecastIt = kRainIntensityNames.find(cmd.value("forecast", ""));
 		auto actualIt = kRainIntensityNames.find(cmd.value("actual", ""));
@@ -3669,12 +3672,8 @@ bool TestDriver::ExecuteCurrent() {
 		return false;
 	}
 	if (op == "butter_zombie") {
-		GameScene* gs = CurrentGameScene();
-		if (!gs || !gs->GetBoard()) {
-			Fail("butter_zombie: 不在 GameScene 或 Board 为空");
-			return false;
-		}
-		Board* board = gs->GetBoard();
+		Board* board = CurrentGameplayBoard();
+		if (!board) { Fail("butter_zombie: 当前场景没有 Board"); return false; }
 		std::vector<int> zombieIDs = board->mEntityRegistry.GetAllZombieIDs();
 		std::sort(zombieIDs.begin(), zombieIDs.end());
 		const int row = cmd.value("row", -1);
@@ -3697,12 +3696,8 @@ bool TestDriver::ExecuteCurrent() {
 		return false;
 	}
 	if (op == "apply_zombie_control") {
-		GameScene* gs = CurrentGameScene();
-		if (!gs || !gs->GetBoard()) {
-			Fail("apply_zombie_control: 不在 GameScene 或 Board 为空");
-			return false;
-		}
-		Board* board = gs->GetBoard();
+		Board* board = CurrentGameplayBoard();
+		if (!board) { Fail("apply_zombie_control: 当前场景没有 Board"); return false; }
 		std::vector<int> zombieIDs = board->mEntityRegistry.GetAllZombieIDs();
 		std::sort(zombieIDs.begin(), zombieIDs.end());
 		const int row = cmd.value("row", -1);
@@ -4845,6 +4840,7 @@ bool TestDriver::BuildStateJson(const std::string& opName, nlohmann::json& out)
 	if (!currentScene) { Fail(opName + ": 当前 Scene 为空"); return false; }
 	auto& gameApp = GameAPP::GetInstance();
 	out["scene"] = currentScene->name;
+	out["encounteredWorkshopElites"] = gameApp.mEncounteredWorkshopElites;
 	out["activeMessageBoxCount"] = currentScene->GetUIManager().GetActiveMessageBoxCount();
 	out["gameMessageBox"] = nullptr;
 	if (auto messageBox = currentScene->GetUIManager().GetTopActiveMessageBox()) {
@@ -9972,6 +9968,14 @@ bool TestDriver::BuildStateJson(const std::string& opName, nlohmann::json& out)
 			plantState["squashState"] = squash->GetSquashStateName();
 			plantState["squashTargetZombieID"] = squash->GetTargetZombieID();
 			plantState["squashDamageApplied"] = squash->HasAppliedDamage();
+			// 起跳释放格位后，不能再从 normalPlantsByCell 找到倭瓜。按起跳格统计，允许原地补种。
+			if (!squash->OccupiesGridSlot()) {
+				auto& launches = out["launchedSquashes"][std::to_string(p->mRow) + "_" + std::to_string(p->mColumn)];
+				const std::string phase = squash->GetSquashStateName();
+				if (launches.is_null()) launches = nlohmann::json::object();
+				launches[phase] = launches.value(phase, 0) + 1;
+				if (squash->HasAppliedDamage()) launches["hits"] = launches.value("hits", 0) + 1;
+			}
 		}
 		if (auto* tangleKelp = dynamic_cast<TangleKelp*>(p)) {
 			plantState["tangleKelpState"] = tangleKelp->GetTangleKelpStateName();

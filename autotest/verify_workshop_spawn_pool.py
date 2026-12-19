@@ -111,7 +111,9 @@ def verify():
     ice = read("plan_39")["state"]["assaultTypes"][4]
     for multiplier in (1, 2, 3):
         plan = read(f"limits_{multiplier}")["state"]["assaultTypes"]
-        assert (plan.count(dancer), plan.count(ice)) == (2 * multiplier, multiplier), multiplier
+        # Newly accepted double/triple horde offers turn into elite contracts at this wave.
+        assert (plan.count(dancer), plan.count(ice)) == (2, 1), multiplier
+        assert len(plan) == len(read("limits_1")["state"]["assaultTypes"])
     dense, restored = read("dense"), read("dense_restored")
     plan = dense["state"]["assaultTypes"]
     assert (plan.count(dancer), plan.count(ice)) == (4, 2)

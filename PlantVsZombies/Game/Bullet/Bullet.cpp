@@ -1719,11 +1719,12 @@ void Bullet::HitWorkshopHeavyZombie(Zombie* zombie) {
 		|| std::find(mWorkshopHitZombieIDs.begin(), mWorkshopHitZombieIDs.end(), zombie->mZombieID) != mWorkshopHitZombieIDs.end()) return;
 	const int damage = mWorkshopHitZombieIDs.empty() ? GetWindAdjustedDamage() : GetWindAdjustedDamage() / 2;
 	mWorkshopHitZombieIDs.push_back(zombie->mZombieID);
+	const bool stopped = zombie->StopsPiercingShots() && !zombie->ShouldProjectileBypassShield(mVelocityX);
 	PlayStandardImpactSound(zombie);
 	zombie->TakeProjectileDamage(zombie->ModifyProjectileDamage(damage, mBulletType), DamageSource::PLANT,
-		mVelocityX, false, false, false, mPlantDamageOrigin);
+		mVelocityX, false, stopped, false, mPlantDamageOrigin);
 	if (auto* particles = GetParticleSystem()) particles->EmitEffect("PeaBulletHit", GetPosition());
-	if (mWorkshopHitZombieIDs.size() == (mWorkshopEnhanced ? 3u : 2u)) { mHasHit = true; Die(); }
+	if (stopped || mWorkshopHitZombieIDs.size() == (mWorkshopEnhanced ? 3u : 2u)) { mHasHit = true; Die(); }
 }
 
 void Bullet::HitAuroraZombie(Zombie* zombie)

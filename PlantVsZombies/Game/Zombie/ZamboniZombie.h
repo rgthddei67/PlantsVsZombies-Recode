@@ -3,6 +3,7 @@
 #include "Zombie.h"
 
 class Caltrop;
+struct VehicleCrushResponse;
 
 /**
  * @brief 经典冰车僵尸：碾压植物、铺设冰道，并使用车辆专属损坏与死亡表现。
@@ -19,6 +20,7 @@ public:
 	float GetMineSimulationMoveSpeed() const override;
 	/** 只读出生运动画像；参数与本品种实际 Setup 共用，不生成实体或消费 RNG。 */
 	static ZombieMovementRules::BirthProfile GetBirthMovementProfile();
+	void PlaySpawnSound() override;
 	using Zombie::Zombie;
 
 	void ZombieUpdate(float scaledTime) override;
@@ -84,6 +86,8 @@ protected:
 	virtual bool CanCrushRow(int row) const { return row == mRow; }
 	/** @brief 判断植物是否属于原版不可被冰车直接碾压的例外。 */
 	virtual bool CanCrushPlant(const Plant* plant) const;
+	/** 使用同一车辆接触框，返回本次碰撞是否挡车和需后退的距离。 */
+	virtual VehicleCrushResponse HitPlant(Plant& plant);
 	/** @brief 从迎敌面结算植物碾压响应；存活阻挡者可要求车辆后退。 */
 	void CrushPlants();
 

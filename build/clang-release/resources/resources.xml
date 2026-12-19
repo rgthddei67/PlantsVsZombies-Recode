@@ -444,6 +444,14 @@
     <Texture>./resources/particles/textures/equipment_splash_c.png</Texture>
     <Texture>./resources/particles/HeavyDiverHeadOff.png</Texture>
     <Texture>./resources/particles/HeavyDiverHeadOff_right.png</Texture>
+    <Texture>./resources/particles/WorkshopRivetHeadOff.png</Texture>
+    <Texture>./resources/particles/WorkshopRivetHeadOff_right.png</Texture>
+    <Texture>./resources/particles/WorkshopCutterHeadOff.png</Texture>
+    <Texture>./resources/particles/WorkshopCutterHeadOff_right.png</Texture>
+    <Texture>./resources/particles/WorkshopForemanHeadOff.png</Texture>
+    <Texture>./resources/particles/WorkshopForemanHeadOff_right.png</Texture>
+    <Texture>./resources/particles/WorkshopMarshalHeadOff.png</Texture>
+    <Texture>./resources/particles/WorkshopMarshalHeadOff_right.png</Texture>
     <Texture>./resources/particles/SalvageHeadOff.png</Texture>
     <Texture>./resources/particles/SalvageHeadOff_right.png</Texture>
     <Texture>./resources/particles/ThermalSniperHeadOff.png</Texture>
@@ -844,6 +852,13 @@
     <Reanimation name="WeatherJammerZombie">./resources/reanim/WeatherJammerZombieIdentity.reanim</Reanimation>
     <Reanimation name="IceWorkerZombie">./resources/reanim/IceWorkerZombieIdentity.reanim</Reanimation>
     <Reanimation name="NormalZombie">./resources/reanim/NormalZombie.reanim</Reanimation>
+    <Reanimation name="RivetShieldZombie">./resources/reanim/DoorZombie.reanim</Reanimation>
+    <Reanimation name="LineCutterZombie">./resources/reanim/NormalZombie.reanim</Reanimation>
+    <Reanimation name="WallBreakerZombie">./resources/reanim/Zombie_gargantuar.reanim</Reanimation>
+    <Reanimation name="OverdriveForemanZombie">./resources/reanim/NormalZombie.reanim</Reanimation>
+    <Reanimation name="ArmoredForkliftZombie">./resources/reanim/Zombie_zamboni.reanim</Reanimation>
+    <Reanimation name="FurnaceGiantZombie">./resources/reanim/Zombie_gargantuar.reanim</Reanimation>
+    <Reanimation name="LegionMarshalZombie">./resources/reanim/NormalZombie.reanim</Reanimation>
     <Reanimation name="PrismFlower">./resources/reanim/PrismFlower.reanim</Reanimation>
     <Reanimation name="SunThiefZombie">./resources/reanim/NormalZombie.reanim</Reanimation>
     <Reanimation name="EchoShroom">./resources/reanim/EchoShroom.reanim</Reanimation>

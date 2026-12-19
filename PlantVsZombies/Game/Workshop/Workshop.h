@@ -64,7 +64,7 @@ inline constexpr float RepairKitEnergy = 10; // 每份维修包加工消耗的�
 inline constexpr std::array<float, 3> RepairKitPeriods{4, 3.2f, 2.5f}; // 维修机各级生产周期，游戏秒/包
 inline constexpr int MainPowerSource = -2; // 固定总站身份，不占工厂格；-1 表示未接电
 inline constexpr int StarterPowerBox = 2 * MaxColumns; // 开局配电箱格位，位于两台集光器下方
-inline constexpr int SaveVersion = 20; // v20 额外保留拆下的支援设备余时，防止拆建重置冷却
+inline constexpr int SaveVersion = 21; // v21 保存精英委托、出兵名单和各路截料余时
 inline constexpr float SpringSquashRearm = 20.0f; // 弹簧倭瓜领到维修包后重新上弦所需的袭击秒数
 inline constexpr int DeepMelonCycle = 4; // 每株深寒冰瓜实际投出几发触发一次强化
 inline constexpr float DeepMelonFreeze = 1.5f; // 强化冰瓜命中可冻结目标的定身秒数
@@ -412,8 +412,13 @@ public:
     /** 真实 Board 提交的前线观测，仅用于库存器、敌情器和 UI；不模拟实体。 */
     void ObserveFrontline(const std::array<int, Rows>& enemies, const std::array<int, Rows>& shooters);
     bool ReserveAmmo(int row, Ammo type = Ammo::Pea, int count = 1);
+    /** 截断本路后续配送，不扣弹仓和在途库存；再次命中只刷新时长。 */
+    void CutSupply(int row);
+    float SupplyCutRemaining(int row) const { return mSupplyCut.at(row); }
     void RecordShot(Ammo type = Ammo::Pea) { ++mFired; if (type == Ammo::Ice) ++mIceFired; }
     int NextSpawnRow() const;
+    /** 只供正式排兵在 CommitSpawn 前查询；技能召唤和读档不吃点名加成。 */
+    float NextEliteHealthMultiplier() const;
     void CommitSpawn();
     void CompleteAssault();
     void RecordBreach();
@@ -424,6 +429,9 @@ public:
     void SeedBase(std::uint32_t seed, Difficulty difficulty = Difficulty::Normal);
     Difficulty BaseDifficulty() const { return mDifficulty; }
     bool SetOptionalSiege(bool enabled);
+    /** 从开波前随机状态预报；已排兵的袭击及同条件重试只读取原名单。 */
+    EliteSchedule ScheduledElites(int wave, Challenge challenge) const;
+    std::string EliteForecast(int wave, Challenge challenge) const;
     /** 接单和开波预告共用实际排期，含参与路线与两段攻坚的只数。 */
     std::string AssaultForecast(int wave, Challenge challenge) const;
     /** 当前或未来委托返回排期预览，历史委托返回实际记录，缺失的历史返回空值。 */
@@ -508,7 +516,7 @@ public:
 
 private:
     std::vector<int> CargoCleanupCells(int index) const;
-    std::array<float, Rows> mOverdrive{}, mBarrier{}, mQuiet{};
+    std::array<float, Rows> mOverdrive{}, mBarrier{}, mQuiet{}, mSupplyCut{};
     std::map<Machine, std::vector<float>> mRemovedSupport; // 已拆设备的剩余冷却（游戏秒），每次重建同类设备取最短的一份
     std::array<Cell, CellCount> mCells{};
     std::array<Lane, Rows> mLanes{};

@@ -1436,6 +1436,21 @@ bool Graphics::DrawPolarEffect(PolarEffect effect, float x, float y, float width
 		glm::vec4(std::clamp(progress,0.0f,1.0f),std::clamp(opacity,0.0f,1.0f),0,0),seconds);
 }
 
+bool Graphics::DrawLegionEffect(LegionEffect effect, float x, float y, float width, float height,
+	float seconds, float progress, float beat, int slot) {
+	const int kind = static_cast<int>(effect);
+	if (kind < 0 || kind > 2 || !std::isfinite(seconds) || !std::isfinite(progress) || height <= 0) return false;
+	return DrawWaterEffectQuad(17 + kind, x, y, width, height,
+		glm::vec4(std::clamp(progress, 0.f, 1.f), beat, float(slot), width / height), seconds);
+}
+
+bool Graphics::DrawFoundryEffect(FoundryEffect effect, float x, float y, float width, float height,
+	float seconds, float amount) {
+	const int kind = static_cast<int>(effect);
+	if (kind < 0 || kind > 2 || !std::isfinite(seconds) || !std::isfinite(amount)) return false;
+	return DrawWaterEffectQuad(20 + kind, x, y, width, height, glm::vec4(std::clamp(amount, 0.f, 1.f), 0, 0, 0), seconds);
+}
+
 bool Graphics::DrawWaterEffectQuad(int effect, float x, float y, float width, float height,
 	const glm::vec4& parameters, float counter, const Texture* texture) {
 	if (tl_record || width <= 0 || height <= 0 || !m_whiteTextureHandle) return false;

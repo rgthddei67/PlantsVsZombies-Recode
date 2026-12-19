@@ -26,6 +26,10 @@ namespace {
 		case ZombieType::ZOMBIE_HEAVY_DIVER: return "HeavyDiverHeadOff";
 		case ZombieType::ZOMBIE_SALVAGE: return "SalvageHeadOff";
 		case ZombieType::ZOMBIE_THERMAL_SNIPER: return "ThermalSniperHeadOff";
+		case ZombieType::ZOMBIE_RIVET_SHIELD: return "WorkshopRivetHeadOff";
+		case ZombieType::ZOMBIE_LINE_CUTTER: return "WorkshopCutterHeadOff";
+		case ZombieType::ZOMBIE_OVERDRIVE_FOREMAN: return "WorkshopForemanHeadOff";
+		case ZombieType::ZOMBIE_LEGION_MARSHAL: return "WorkshopMarshalHeadOff";
 		default: return nullptr;
 		}
 	}

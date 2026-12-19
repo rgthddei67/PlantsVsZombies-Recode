@@ -15,7 +15,7 @@ bool Alive(const Plant* plant) {
     return plant && plant->IsActive() && plant->mPlantHealth > 0 && plant->OccupiesGridSlot() && !plant->IsSquished();
 }
 bool Heavy(ZombieType type) {
-    return type == ZombieType::ZOMBIE_GARGANTUAR || type == ZombieType::ZOMBIE_REDEYE_GARGANTUAR
+    return FindElite(type) || type == ZombieType::ZOMBIE_GARGANTUAR || type == ZombieType::ZOMBIE_REDEYE_GARGANTUAR
         || type == ZombieType::ZOMBIE_GILDED_ZAMBONI || type == ZombieType::ZOMBIE_ZAMBONI
         || type == ZombieType::ZOMBIE_CATAPULT || type == ZombieType::ZOMBIE_ELITE_CATAPULT;
 }

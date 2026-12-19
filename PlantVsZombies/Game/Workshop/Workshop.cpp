@@ -209,7 +209,7 @@ void World::Reset() {
     mSpawnRandom = 0xA341316Cu; mAssaultTypes.clear(); mRetryRoster.reset();
     mRewardedZombieIDs.clear();
     mCells = {}; mLanes = {}; mEnemyCounts = {};
-    mPlantCooldowns.clear(); mRemovedSupport.clear(); mOverdrive = {}; mBarrier = {}; mQuiet = {};
+    mPlantCooldowns.clear(); mRemovedSupport.clear(); mOverdrive = {}; mBarrier = {}; mQuiet = {}; mSupplyCut = {};
     mReactors.clear(); mReactorShocks.clear(); mReactorKits = StartingReactorKits; mReactorRandom = 1;
     mPhase = Phase::Planning; mColumns = 10; mRows = 10; mHealth = BaseMaxHealth; mCompletedWaves = 0;
     mEnergy = kInitialEnergy; mTransportClock = 0; mSpawnClock = 0;
@@ -277,10 +277,49 @@ bool World::SetOptionalSiege(bool enabled) {
     mOptionalSiege = enabled;
     return true;
 }
+EliteSchedule World::ScheduledElites(int wave, Challenge challenge) const {
+    const bool current = wave == mCompletedWaves + 1;
+    const std::vector<int>* committed = nullptr;
+    if (current && mPhase != Phase::Planning) committed = &mAssaultTypes;
+    else if (current && CanReuseRoster(challenge)) committed = &mRetryRoster->types;
+    if (committed) {
+        EliteSchedule result;
+        for (int i = 0; i < static_cast<int>(committed->size()); ++i) {
+            const auto type = static_cast<ZombieType>((*committed)[i]);
+            if (FindElite(type)) result.entries[result.count++] = {type, i};
+        }
+        return result;
+    }
+    const AssaultPlan plan{wave, mDifficulty, current && mOldSchedule, current && mOptionalSiege};
+    return plan.PlanElites(PlannedSpawnCount(wave, challenge), challenge, mSpawnRandom);
+}
+std::string World::EliteForecast(int wave, Challenge challenge) const {
+    const auto elites = ScheduledElites(wave, challenge);
+    if (!elites.count) return {};
+    const bool current = wave == mCompletedWaves + 1;
+    const AssaultPlan plan{wave, mDifficulty, current && mOldSchedule, current && mOptionalSiege};
+    const int total = current && mPhase != Phase::Planning ? mSpawned + mRemainingSpawns : PlannedSpawnCount(wave, challenge);
+    const auto& rules = DescribeChallenge(challenge);
+    std::string result = std::format("精英{}只 · ", elites.count);
+    for (int i = 0; i < elites.count; ++i) {
+        if (i) result += i == 2 || i == 5 ? "\n" : "  ";
+        const auto [type, ordinal] = elites.entries[i];
+        result += std::format("{}路{}", plan.SpawnRow(ordinal, total) + 1, FindElite(type)->name);
+        if (rules.TeamMember(i, elites.count) >= 0) result += "(委)";
+    }
+    return result;
+}
 std::string World::AssaultForecast(int wave, Challenge challenge) const {
     const bool current = wave == mCompletedWaves + 1;
     const AssaultPlan plan{wave, mDifficulty, current && mOldSchedule, current && mOptionalSiege};
-    return plan.Forecast(PlannedSpawnCount(wave, challenge));
+    const int total = current && mPhase != Phase::Planning ? mSpawned + mRemainingSpawns : PlannedSpawnCount(wave, challenge);
+    const auto elites = EliteForecast(wave, challenge);
+    const auto& rules = DescribeChallenge(challenge);
+    const auto legend = rules.TeamSize() && rules.difficulty == 2
+        ? std::format(" · 委托精英生命×{:g}", HardContractHealth) : "";
+    const auto routes = plan.Routes();
+    return plan.Brief(total) + legend + (routes.empty() ? "" : "\n" + routes)
+        + (elites.empty() ? "" : "\n" + elites);
 }
 std::string World::AssaultForecast(int wave, const CommissionAssault& schedule) const {
     const AssaultPlan plan{wave, mDifficulty, schedule.oldSchedule, schedule.optionalSiege};
@@ -528,8 +567,10 @@ bool World::StartAssault(bool reconnectPipes) {
     } else {
         const AssaultPlan plan{wave, mDifficulty, mOldSchedule, mOptionalSiege};
         const auto scale = plan.CountScale(mWaveChallenge);
+        const auto elites = plan.PlanElites(mRemainingSpawns, mWaveChallenge, mSpawnRandom);
         mAssaultTypes = RollAssaultTypes(wave, mRemainingSpawns, mSpawnRandom, DescribeChallenge(mWaveChallenge).eliteWeight, scale);
         plan.Arrange(mAssaultTypes, scale);
+        elites.Apply(mAssaultTypes);
     }
     mRetryRoster.reset();
     mSpawnClock = 1; return true;
@@ -686,6 +727,7 @@ void World::TransportStep() {
             const auto ammo = static_cast<Ammo>((c.nextItem + choice) % ItemCount);
             if (c.Inventory(ammo) <= 0 || !CanOutputItem(c, ammo)) continue;
             if (c.type == Machine::Feeder) {
+                if (mSupplyCut[ActiveRoute(i)] > 0) continue;
                 const int filter = ActiveFilter(i);
                 if (ammo == Ammo::Scrap || (filter >= 0 && filter != static_cast<int>(ammo))) continue;
                 auto& lane = mLanes[ActiveRoute(i)];
@@ -740,7 +782,7 @@ bool World::Tick(float seconds) {
         mCommissions.Tick(dt);
         for (int row = 0; row < Rows; ++row) mQuiet[row] = mEnemyCounts[row] ? std::min(30.f,mQuiet[row]+dt) : 0.f;
         auto elapse = [dt](auto& timers) { for (float& time : timers) time = std::max(0.f,time-dt); };
-        elapse(mOverdrive); elapse(mBarrier);
+        elapse(mOverdrive); elapse(mBarrier); elapse(mSupplyCut);
         for (auto it = mRemovedSupport.begin(); it != mRemovedSupport.end();) {
             elapse(it->second);
             std::erase(it->second, 0.f);
@@ -850,6 +892,9 @@ void World::ObserveFrontline(const std::array<int, Rows>& enemies, const std::ar
     mEnemyCounts = enemies;
     for (int row = 0; row < Rows; ++row) mLanes[row].shooters = shooters[row];
 }
+void World::CutSupply(int row) {
+    if (mPhase == Phase::Assault && row >= 0 && row < Rows) mSupplyCut[row] = SupplyCutSeconds;
+}
 bool World::ReserveAmmo(int row, Ammo type, int count) {
     if (mPhase != Phase::Assault || row < 0 || row >= Rows || static_cast<int>(type) < 0 || static_cast<int>(type) >= AmmoCount
         || count <= 0 || mLanes[row].Inventory(type) < count) return false;
@@ -857,17 +902,20 @@ bool World::ReserveAmmo(int row, Ammo type, int count) {
 }
 int World::StageSpawnEnd(int stage) const {
     const int total = mPhase == Phase::Planning ? PlannedSpawnCount(mCompletedWaves + 1, mCommissions.ChallengeForWave(mCompletedWaves + 1)) : mSpawned + mRemainingSpawns;
-    return (total * (std::clamp(stage, 0, 2) + 1) + 2) / 3;
+    return AssaultPlan::StageEnd(stage, total);
 }
 
 int World::NextSpawnRow() const {
     if (mPhase != Phase::Assault || mRemainingSpawns <= 0 || mSpawnClock > 0) return -1;
-    const int stage = AssaultStage(), focus = FocusRoute(stage);
-    if (focus < 0) return mSpawned % Rows;
-    const int local = mSpawned - (stage ? StageSpawnEnd(stage - 1) : 0);
-    // 每五只约三只攻主路，其余轮流骚扰另外四路；总量、间隔和僵尸种类保持原规则。
-    const int regular = local % 5 < 3 ? focus : (focus + 1 + (local / 5 * 2 + local % 5 - 3) % (Rows - 1)) % Rows;
-    return AssaultPlan{mCompletedWaves + 1, mDifficulty, mOldSchedule, mOptionalSiege}.AttackRow(mSpawned, mSpawned + mRemainingSpawns, regular);
+    return AssaultPlan{mCompletedWaves + 1, mDifficulty, mOldSchedule, mOptionalSiege}.SpawnRow(mSpawned, mSpawned + mRemainingSpawns);
+}
+float World::NextEliteHealthMultiplier() const {
+    const auto& rules = DescribeChallenge(mWaveChallenge);
+    if (!rules.TeamSize() || rules.difficulty != 2) return 1.f;
+    const auto elites = ScheduledElites(mCompletedWaves + 1, mWaveChallenge);
+    for (int i = 0; i < elites.count; ++i)
+        if (elites.entries[i].ordinal == mSpawned) return rules.EliteHealth(i, elites.count);
+    return 1.f;
 }
 void World::CommitSpawn() {
     if (NextSpawnRow() < 0) return;
@@ -1023,7 +1071,7 @@ nlohmann::json World::SaveState() const {
         {"storedKwh", mStoredKwh}, {"usedKwh", mUsedKwh}, {"generatedKwh", mGeneratedKwh},
         {"spilledKwh", mSpilledKwh}, {"tailRemaining", mTailRemaining},
         {"gridLevel", mGridLevel}, {"legacyAssault", mLegacyAssault}, {"commissions", mCommissions.Save()}, {"waveChallenge", static_cast<int>(mWaveChallenge)},
-        {"overdrive", mOverdrive}, {"barrier", mBarrier}, {"quiet", mQuiet}, {"removedSupport", nlohmann::json::object()},
+        {"overdrive", mOverdrive}, {"barrier", mBarrier}, {"quiet", mQuiet}, {"supplyCut", mSupplyCut}, {"removedSupport", nlohmann::json::object()},
         {"cells", cells}, {"lanes", lanes}, {"plantCooldowns", mPlantCooldowns}};
     for (const auto& [type, times] : mRemovedSupport) state["removedSupport"][Describe(type).key] = times;
     if (mRetryRoster) state["retryRoster"] = {{"challenge", static_cast<int>(mRetryRoster->challenge)},
@@ -1046,6 +1094,7 @@ void World::ReadState(const nlohmann::json& s) {
     times("overdrive", mOverdrive,Support(Machine::Overdrive).duration);
     times("barrier", mBarrier,Support(Machine::Barrier).duration);
     times("quiet", mQuiet,30.f);
+    times("supplyCut", mSupplyCut, SupplyCutSeconds);
     mReactorKits = ReadInt(s, "reactorKits", 0, 1000000);
     Require(s.at("reactorRandom").is_number_integer() && s.at("reactorRandom") > 0 && s.at("reactorRandom") <= UINT32_MAX, "核电随机序列错误");
     mReactorRandom = s.at("reactorRandom").get<std::uint32_t>();
@@ -1100,22 +1149,46 @@ void World::ReadState(const nlohmann::json& s) {
     const int maxScheduled = AssaultSaveCountLimit(mCompletedWaves + 1);
     mRemainingSpawns = ReadInt(s, "remainingSpawns", 0, maxScheduled);
     mSpawned = ReadInt(s, "spawned", 0, maxScheduled);
-    auto readRoster = [&](const nlohmann::json& source, std::vector<int>& result) {
+    auto readRoster = [&](const nlohmann::json& source, std::vector<int>& result, Challenge challenge) {
         const auto& random = source.at("spawnRandom");
         Require(random.is_number_integer() && random > 0 && random <= UINT32_MAX, "出怪随机状态错误");
         const auto& types = source.at("assaultTypes");
         Require(types.is_array() && types.size() <= static_cast<size_t>(maxScheduled), "本波出怪名单错误");
+        const auto& rules = DescribeChallenge(challenge);
+        const int wave = mCompletedWaves + 1;
+        EliteSchedule elites;
         result.clear();
         for (const auto& value : types) {
             Require(value.is_number_integer(), "出怪类型不是整数");
             bool valid = value == static_cast<int>(ZombieType::ZOMBIE_NORMAL);
             for (const auto& threat : Threats) if (threat.wave <= mCompletedWaves + 1 && value == static_cast<int>(threat.type)) valid = true;
+            if (const auto* elite = FindElite(static_cast<ZombieType>(value.get<int>()))) {
+                Require(elites.count < MaxWaveElites, "精英总数超过单波上限");
+                elites.entries[elites.count++].type = elite->type;
+                valid = true;
+            }
             Require(valid, "出怪名单包含未开放品种");
             result.push_back(value.get<int>());
         }
+        // 旧波次允许没有自然精英。已签精英单则必须保留完整的分段位置和顺序。
+        Require(elites.count >= rules.TeamSize() && elites.count - rules.TeamSize() <= NaturalEliteCount(wave, 99),
+            "精英名单与波次不符");
+        int debut = 0, marshals = 0;
+        for (int i = 0; i < elites.count; ++i) {
+            const auto type = elites.entries[i].type;
+            const bool marshal = type == ZombieType::ZOMBIE_LEGION_MARSHAL;
+            if (marshal) Require(++marshals <= MaxWaveMarshals, "铸帅超过单波上限");
+            if (const int member = rules.TeamMember(i, elites.count); member >= 0) {
+                Require(rules.team[member] == type, "委托精英与签约不符");
+            } else {
+                const int first = FindElite(type)->debut;
+                Require(marshal ? wave >= MarshalNaturalWave : first > 0 && first <= wave, "自然精英尚未登场");
+                if (first == wave) Require(++debut == 1, "精英首发重复");
+            }
+        }
         return random.get<std::uint32_t>();
     };
-    mSpawnRandom = readRoster(s, mAssaultTypes);
+    mSpawnRandom = readRoster(s, mAssaultTypes, mWaveChallenge);
     Require(mPhase == Phase::Planning ? mAssaultTypes.empty() : mAssaultTypes.size() == mSpawned + mRemainingSpawns, "本波出怪名单与进度不符");
     mRetryRoster.reset();
     if (auto it = s.find("retryRoster"); it != s.end()) {
@@ -1126,7 +1199,7 @@ void World::ReadState(const nlohmann::json& s) {
         const auto& rules = DescribeChallenge(retry.challenge);
         Require(rules.unlockWave <= mCompletedWaves && rules.firstTargetWave <= mCompletedWaves + 1, "重试挑战尚未开放");
         Require(!retry.optionalSiege || (mDifficulty == Difficulty::Easy && mCompletedWaves + 1 >= SiegeStartWave), "重试围攻条件不符");
-        retry.randomAfter = readRoster(*it, retry.types);
+        retry.randomAfter = readRoster(*it, retry.types, retry.challenge);
         Require(!retry.types.empty(), "重试名单为空");
     }
     mProduced = ReadInt(s, "produced", 0, 1000000000); mFired = ReadInt(s, "fired", 0, 1000000000); mDelivered = ReadInt(s, "delivered", 0, 1000000000);
@@ -1378,6 +1451,10 @@ bool World::Load(const nlohmann::json& document, std::string& error) {
             for (const char* key : {"state", "checkpoint"}) if (auto& state = upgraded[key]; state.is_object())
                 state["removedSupport"] = nlohmann::json::object();
         }
+        if (version <= 20) {
+            for (const char* key : {"state", "checkpoint"}) if (auto& state = upgraded[key]; state.is_object())
+                state["supplyCut"] = std::array<float, Rows>{};
+        }
         World candidate; candidate.ReadState(upgraded.at("state"));
         candidate.mCheckpoint = upgraded.at("checkpoint");
         if (candidate.mPhase != Phase::Planning) {
@@ -1397,7 +1474,7 @@ nlohmann::json World::InspectSummary() const {
     const char* phase = mPhase == Phase::Planning ? "planning" : mPhase == Phase::Assault ? "assault" : "dead";
     return {{"phaseName", phase}, {"completedWaves", mCompletedWaves}, {"difficulty", static_cast<int>(mDifficulty)},
         {"health", mHealth}, {"energy", mEnergy}, {"plannedCount", count},
-        {"forecast", AssaultPlan{wave, mDifficulty, mOldSchedule, mOptionalSiege}.Forecast(count)}};
+        {"forecast", AssaultForecast(wave, mPhase == Phase::Planning ? mCommissions.ChallengeForWave(wave) : mWaveChallenge)}};
 }
 nlohmann::json World::Inspect() const {
     auto j = SaveState();

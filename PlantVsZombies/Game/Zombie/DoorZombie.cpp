@@ -200,10 +200,11 @@ void DoorZombie::HeadDrop()
 		this->ShowBrokenArm();
 	}
 
+	const bool equipped = EmitIdentityLimb(true);
 	mAnimator->SetTrackVisible("anim_head1", false);
 	mAnimator->SetTrackVisible("anim_head2", false);
 	mAnimator->SetTrackVisible("anim_hair", false);
-	EmitFallingPart("ZombieHeadOff",
+	if (!equipped) EmitFallingPart("ZombieHeadOff",
 		GetPosition(), ZombiePartMotion::Head);
 	AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_ARM_HEAD_DROP, 0.25f);
 }

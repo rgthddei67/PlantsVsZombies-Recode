@@ -71,6 +71,8 @@ private:
     int mMaterialNoticeCount = 0;
     std::array<int, static_cast<size_t>(Workshop::Machine::Count)> mBuildDirections{};
     bool mPaused = false, mDeathShown = false, mLoadFailed = false, mResourcesReady = false;
+    std::array<int, 3> mOrderSubmissions{}; // 最近一帧实际提交的军令、铸门与令带数量
+    std::array<int, 3> mFoundrySubmissions{}; // 抗寒热浪、落锤目标和喷火目标的实际提交数
     bool mChoosingDifficulty = false;
     bool mFirstVisit = false, mFrontView = false, mSaveFailed = false;
     float mTimeScaleBeforeWorkshop = 1.0f; // 进场前选定的倍速，仅本次工坊会话保留

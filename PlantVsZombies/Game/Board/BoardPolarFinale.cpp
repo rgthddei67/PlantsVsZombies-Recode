@@ -9,6 +9,7 @@
 #include "../Plant/DawnLotus.h"
 #include "../Plant/Plant.h"
 #include "../PlantDamageOrigin.h"
+#include "../Workshop/WorkshopElites.h"
 #include "../Zombie/Zombie.h"
 #include "../Zombie/ZombieBirthVitalsRules.h"
 
@@ -163,6 +164,7 @@ void Board::CommitPolarClockAnchor(int ownerZombieID, int sourceRow)
 			target.mineTargetReturning = zombie->mMineTargetReturning;
 		}
 		target.bodyHealth = zombie->mBodyHealth;
+		if (IsWorkshop() && Workshop::FindElite(target.type)) target.workshopEliteMaxHealth = zombie->mBodyMaxHealth;
 		target.helmType = zombie->mHelmType;
 		target.helmHealth = zombie->mHelmHealth;
 		target.shieldType = zombie->mShieldType;
@@ -309,10 +311,11 @@ void Board::UpdatePolarFinaleRituals(float deltaTime)
 						spawnX, target.zombieID)
 					: CreateZombieWithID(target.type, target.row, spawnX, target.zombieID);
 				if (!zombie) continue;
-				// WithID 创建只设置基础上限；读档会恢复完整生命，而时间锚只保存当前值。
-				// 新生替身先沿用本场出生倍率（含冻结的工坊挑战），存活回溯不得重复缩放。
+				// WithID 替身沿用本场出生倍率。工坊精英可跨波残留，单独恢复点名时的本体上限。
 				zombie->ApplyHealthMultiplier(GetZombieHpMultiplier(),
 					mHxyModeEnabled ? ZombieBirthVitalsRules::HxyArmorHealthMultiplier : 1.0);
+				if (IsWorkshop() && target.workshopEliteMaxHealth > 0 && Workshop::FindElite(target.type))
+					zombie->mBodyMaxHealth = target.workshopEliteMaxHealth;
 			}
 			const HelmType helmType = target.restoreHelm ? target.helmType
 				: (survivor ? zombie->mHelmType : HelmType::HELMTYPE_NONE);
