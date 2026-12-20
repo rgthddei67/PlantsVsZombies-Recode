@@ -26,6 +26,7 @@ std::string TopicName(int topic) {
     if (topic == Workshop::DispatchGuide) return Text("guide.dispatch.title");
     if (topic == Workshop::FocusGuide) return Text("guide.focus.title");
     if (topic == Workshop::CommissionGuide) return Text("guide.commission.title");
+    if (topic == Workshop::CommanderGuide) return Text("guide.commander.title");
     if (topic == -1) return Text("guide.sunlight.title");
     if (topic == -2) return Text("guide.scrap.title");
     if (topic == -3) return Text("guide.station.title");
@@ -139,6 +140,15 @@ Lesson Explain(int topic, bool circuits) {
     if (topic == Workshop::ReactorServiceGuide) {
         lesson = ReadLesson("guide.reactor_service");
         Chain(lesson, {Topic(M::Switch), Topic(M::Reactor)}, Link::SignalA); lesson.edges[0].label = Text("diagram.repair"); return lesson;
+    }
+    if (topic == Workshop::CommanderGuide) {
+        lesson = ReadLesson("guide.commander");
+        Gate(lesson, M::And, M::HeavyProbe, M::EnemySensor);
+        lesson.nodes[0].label = "3 路 · 巨人";
+        lesson.nodes[1].label = "3 路 · 至少 8 只";
+        lesson.nodes[3].topic = Topic(M::Overdrive);
+        lesson.nodes[3].label = "3 路 · 火力超频站";
+        return lesson;
     }
     if (topic == Workshop::CommissionGuide) return ReadLesson("guide.commission");
     if (topic == Workshop::PowerGuide) {
@@ -443,7 +453,8 @@ void WorkshopScene::ImportLegacyTutorials() {
     // 仅在玩家还没有任何工坊记录时继承；以后新增主题不能被旧基地的波次水位误标为已提示。
     if (!GameAPP::GetInstance().mWorkshopTutorialsSeen.empty()) return;
     std::vector<std::string> keys{"practice:intro"};
-    for (const int topic : Workshop::GuideTopics(mGuideSeenWave)) {
+    for (const int topic : Workshop::GuideTopics(mGuideSeenWave, -1, World().BaseDifficulty())) {
+        if (topic == Workshop::CommanderGuide) continue;
         if (topic == Workshop::CommissionGuide || topic == Workshop::ReactorServiceGuide || topic == static_cast<int>(M::PressureGrower)
             || (topic >= static_cast<int>(M::DelayRelay) && topic <= static_cast<int>(M::WellPump))
             || Workshop::IsFieldDevice(Workshop::TopicMachine(topic)) || topic == Topic(M::Xor)
@@ -570,6 +581,12 @@ void WorkshopScene::CheckGuideUnlocks() {
         for (int id : {static_cast<int>(M::WellPump), Workshop::ReactorServiceGuide})
             if (!TutorialSeen(Workshop::GuideKey(id))) topics.push_back(id);
     }
+    // 旧档的阅读进度可能早已超过门槛，仍需补提示。放在同批首项，避免被其他补充图解盖住。
+    if (World().CompletedWaves() >= Workshop::CommanderUnlockWave(World().BaseDifficulty())
+        && !TutorialSeen(Workshop::GuideKey(Workshop::CommanderGuide))) {
+        std::erase(topics, Workshop::CommanderGuide);
+        topics.insert(topics.begin(), Workshop::CommanderGuide);
+    }
     std::erase_if(topics, [this](int id) { return TutorialSeen(Workshop::GuideKey(id)); });
     if (!topics.empty()) OpenGuide(0, std::move(topics));
     else if (World().CompletedWaves() > mGuideSeenWave) {
@@ -582,12 +599,14 @@ void WorkshopScene::DrawGuide(Graphics* g) {
     g->FillRect(44, 24, 1012, 552, glm::vec4(93, 68, 40, 255));
     g->FillRect(52, 32, 996, 536, kPaper);
     g->FillRect(65, 89, 185, 467, glm::vec4(215, 210, 169, 255));
-    Label(mGuideUnlockWave < 0 ? "戴夫的图解指南" : mGuideUnlockWave <= mGuideSeenWave ? "已解锁设备 · 补充图解"
+    Label(mGuideUnlockWave < 0 ? "戴夫的图解指南" : mGuideTopics[mGuidePage] == Workshop::CommanderGuide
+        ? std::format("{}基地 · 敌方指挥官已上阵", World().DifficultyName()) : mGuideUnlockWave <= mGuideSeenWave ? "已解锁设备 · 补充图解"
         : "守住第 " + std::to_string(mGuideUnlockWave) + " 波 · 新内容已解锁", 76, 49, 24, kGreen);
     Label(mGuideUnlockWave >= 0 ? "这次解锁" : "已解锁目录", 88, 101, 17, kGreen);
     const int topic = mGuideTopics[mGuidePage]; const auto lesson = Explain(topic, World().Unlocked(M::Switch));
     auto picture = [this, g](int id, float x, float y, float size) {
         if (id == Workshop::ReactorServiceGuide) id = Topic(M::Reactor);
+        if (id == Workshop::CommanderGuide) id = Topic(M::HeavyProbe);
         if (id == Workshop::CommissionGuide) {
             DrawMachineImage(g, M::Store, x, y, size / 50.0f); return;
         }

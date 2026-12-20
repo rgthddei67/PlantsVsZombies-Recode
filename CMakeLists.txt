@@ -294,6 +294,7 @@ if(BUILD_TESTING)
 
     add_executable(WorkshopTests tests/WorkshopTests.cpp tests/WorkshopMaintenanceTests.cpp tests/WorkshopCircuitTests.cpp tests/WorkshopPowerTests.cpp tests/WorkshopPracticeTests.cpp PlantVsZombies/Game/Workshop/Workshop.cpp PlantVsZombies/Game/Workshop/WorkshopCircuit.cpp PlantVsZombies/Game/Workshop/WorkshopFeedback.cpp PlantVsZombies/Game/Workshop/WorkshopPower.cpp PlantVsZombies/Game/Workshop/WorkshopReactor.cpp PlantVsZombies/Game/Workshop/WorkshopPractice.cpp PlantVsZombies/Game/Workshop/WorkshopMaintenance.cpp PlantVsZombies/Game/Workshop/WorkshopCommissions.cpp PlantVsZombies/Game/Workshop/WorkshopChallenges.cpp PlantVsZombies/Game/Workshop/WorkshopTraits.cpp tests/WorkshopCommissionTests.cpp
         tests/WorkshopAutomationTests.cpp PlantVsZombies/Game/Workshop/WorkshopConstruction.cpp PlantVsZombies/Game/Workshop/WorkshopAutomation.cpp
+        tests/WorkshopCommanderTests.cpp PlantVsZombies/Game/Workshop/WorkshopCommander.cpp
         PlantVsZombies/InfoText.cpp PlantVsZombies/Game/Workshop/WorkshopText.cpp)
     target_include_directories(WorkshopTests PRIVATE ${SRC_DIR})
     target_compile_options(WorkshopTests PRIVATE /utf-8 /W3 /sdl /EHsc)

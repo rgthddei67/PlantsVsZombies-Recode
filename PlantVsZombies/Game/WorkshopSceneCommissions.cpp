@@ -217,17 +217,19 @@ void WorkshopScene::OpenCommissionDetails(int index, bool active) {
                 }
                 const auto effects = Workshop::ChallengeEffects(commission.challenge, commission.targetWave);
                 lines.insert(lines.end(), effects.begin(), effects.end());
-                if (elite) {
-                    if (commission.targetWave > World().CompletedWaves()) {
-                        const auto forecast = World().EliteForecast(commission.targetWave, commission.challenge);
+                if (!elite) lines.emplace_back(Workshop::Text("commission.battle_duration"));
+                if (commission.targetWave > World().CompletedWaves()) {
+                    auto append = [&](const std::string& forecast) {
                         for (size_t start = 0; start < forecast.size();) {
                             const auto end = forecast.find('\n', start);
                             lines.push_back(forecast.substr(start, end - start));
                             if (end == std::string::npos) break;
                             start = end + 1;
                         }
-                    }
-                } else lines.emplace_back(Workshop::Text("commission.battle_duration"));
+                    };
+                    if (elite) append(World().EliteForecast(commission.targetWave, commission.challenge));
+                    append(World().FormationForecast(commission.targetWave, commission.challenge));
+                }
                 lines.emplace_back(Workshop::Text("commission.battle_forfeit"));
                 lines.emplace_back(Workshop::Text("commission.battle_retry"));
             } else {

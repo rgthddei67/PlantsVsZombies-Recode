@@ -117,6 +117,9 @@ bool World::CommitSupport(int index) {
     const auto& spec = Support(c.type);
     if (!Discharge(c.type)) return false;
     c.clock = spec.cooldown;
+    // 通过选敌和供电检查、真正开炮后才有可供下一波参考的记录。
+    if (mPhase == Phase::Assault && IsArtillery(c.type))
+        ++(c.type == Machine::Railgun ? mDefense.rail : mDefense.mortar)[ActiveRoute(index)];
     if (c.type == Machine::Overdrive) mOverdrive[c.route] = spec.duration;
     if (c.type == Machine::Barrier) mBarrier[c.route] = spec.duration;
     return true;

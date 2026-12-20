@@ -13,7 +13,7 @@ def hold(t):
     t.act("start")
     t.act("pause")
     t.save("started")
-    t.load("started", [("/state/assaultTypes", [2, 2]), ("/state/remainingSpawns", 2),
+    t.load("started", [("/state/assaultTypes", [2, 2]), ("/state/formations", []), ("/state/remainingSpawns", 2),
                        ("/state/spawnClock", 5), ("/state/transportClock", 0)])
     t.op("set_weather", intensity="CLEAR", duration=100)
     t.act("view_front")
@@ -413,6 +413,9 @@ def verify():
     assert hits(rail) == hits(restored) == {1: 16000, 2: 270, 3: 14400}
     assert rail["cells"][4]["activePlan"] == 1
     assert rail["powerMeter"] == restored["powerMeter"]
+    assert rail["defense"] == restored["defense"]
+    assert rail["defense"]["rail"] == [0, 0, 1, 0, 0]
+    assert state("fallback")["defense"]["rail"] == [0, 1, 0, 0, 0]
     assert rail["powerMeter"]["direct"] == {"railgun": 1.8}
     assert rail["cells"][4]["clock"] == restored["cells"][4]["clock"]
     effect = rail["artilleryEffects"]["WorkshopRailImpact"]
@@ -424,6 +427,7 @@ def verify():
     assert all(stack["cells"][i]["clock"] > 33 for i in (4, 21))
     assert all(stack["cells"][i]["clock"] == 0 for i in (22, 23))
     assert stack["powerMeter"]["direct"] == {"railgun": 3.6}
+    assert stack["defense"]["rail"] == [0, 0, 2, 0, 0]
     assert stack["powerMeter"]["peakPulse"] == 3.6 and stack["power"]["recentBalance"] == -3.6
     limited, blocked, rebuilt = (state(name) for name in ("limited", "blocked", "rebuilt"))
     assert limited["energy"] == blocked["energy"] == rebuilt["energy"]
@@ -432,11 +436,13 @@ def verify():
     for kind, cap in (("railgun", 4), ("shock_mortar", 3)):
         assert sum(c["type"] == kind for c in rebuilt["cells"]) == cap
     orders = state("orders")
-    assert not orders["powerMeter"]["direct"]
+    assert not orders["powerMeter"]["direct"] and not any(orders["defense"]["rail"])
     assert orders["nativeZombiesByID"]["3"]["orders"] > 0 and len(orders["nativeZombies"]) > 3
 
     before, blast, settled = (state(name) for name in ("before_mortar", "mortar", "settled"))
     assert hits(before) == dict.fromkeys(range(1, 11), 270)
+    assert not any(before["defense"]["mortar"])
+    assert blast["defense"]["mortar"] == settled["defense"]["mortar"] == [0, 0, 1, 0, 0]
     outside = {1: 270, 2: 270, 3: 270}
     assert hits(blast) == outside | dict.fromkeys(range(4, 12), 0)
     assert hits(settled) == outside and settled["powerMeter"]["direct"] == {"shock_mortar": 1.25}
@@ -458,7 +464,7 @@ def verify():
 
     latest = read("east_wing", "workshop")
     cells = latest["state"]["cells"]
-    assert latest["schemaVersion"] == 22 and len(cells) == 800
+    assert latest["schemaVersion"] == 23 and len(cells) == 800
     assert cells[19]["reactor"]["pumps"] == [401, -1] and cells[401]["powerSource"] == 40
     assert cells[380]["inputs"] == [799, -1] and cells[799]["type"] == "switch"
     for tag in ("normal", "heavy", "plain"):

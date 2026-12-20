@@ -8,8 +8,9 @@ inline constexpr int PlantGuideBase = 100; // 图解页的植物编号起点；�
 inline constexpr int PowerGuide = 40, DispatchGuide = 41, FocusGuide = 42; // 电网、调度、主攻预告图解页
 inline constexpr int CommissionGuide = 43; // 戴夫委托与随机蓝图奖励图解页
 inline constexpr int ReactorServiceGuide = 44; // 核电现场抢修和准备期交接图解页
+inline constexpr int CommanderGuide = 45; // 敌方指挥官，按本基地难度解锁
 
-/** 40～44 是既有专题页；扩展设备另占一段，保留旧图解入口与页号。 */
+/** 40～45 是既有专题页；扩展设备另占一段，保留旧图解入口与页号。 */
 constexpr int MachineTopic(Machine type) {
     return static_cast<int>(type) + (type >= Machine::Proximity ? 20 : 0);
 }
@@ -26,6 +27,7 @@ inline std::string GuideKey(int topic) {
     if (topic == DispatchGuide) return "dispatch";
     if (topic == FocusGuide) return "focus";
     if (topic == CommissionGuide) return "commissions";
+    if (topic == CommanderGuide) return "enemy_commander";
     // v12 的 reactor_service 可能由旧波次误标，且当时未讲解检修后的冷却开波。
     if (topic == ReactorServiceGuide) return "reactor_service_restart";
     if (topic > 0 && TopicMachine(topic) != Machine::Count) return std::string("machine:") + Describe(TopicMachine(topic)).key;
@@ -42,7 +44,7 @@ inline std::vector<std::string> ReadTutorialHistory(const nlohmann::json& docume
         if (!entry.is_string()) continue;
         const auto key = entry.get<std::string>();
         bool known = key == "practice:intro";
-        for (int topic : {0, PowerGuide, DispatchGuide, FocusGuide, CommissionGuide, ReactorServiceGuide}) known |= key == GuideKey(topic);
+        for (int topic : {0, PowerGuide, DispatchGuide, FocusGuide, CommissionGuide, ReactorServiceGuide, CommanderGuide}) known |= key == GuideKey(topic);
         for (int topic = 1; topic < static_cast<int>(Machine::Count); ++topic) known |= key == GuideKey(MachineTopic(static_cast<Machine>(topic)));
         for (int topic = PlantGuideBase; topic < PlantGuideBase + static_cast<int>(Plants.size()); ++topic) known |= key == GuideKey(topic);
         if (known) result.push_back(key);
@@ -52,7 +54,8 @@ inline std::vector<std::string> ReadTutorialHistory(const nlohmann::json& docume
     return result;
 }
 
-inline int GuideUnlockWave(int topic) {
+inline int GuideUnlockWave(int topic, Difficulty difficulty = Difficulty::Normal) {
+    if (topic == CommanderGuide) return CommanderUnlockWave(difficulty);
     if (topic == 0) return 0;
     if (topic == PowerGuide) return 0;
     if (topic == CommissionGuide) return 1;
@@ -65,24 +68,26 @@ inline int GuideUnlockWave(int topic) {
 }
 
 /** 按实际解锁表生成图解目录或新解锁批次；同波内容合并，未开放内容不进入目录。 */
-inline std::vector<int> GuideTopics(int completedWaves, int afterWave = -1) {
+inline std::vector<int> GuideTopics(int completedWaves, int afterWave = -1, Difficulty difficulty = Difficulty::Normal) {
     std::vector<int> topics;
     auto add = [&](int topic) {
-        const int wave = GuideUnlockWave(topic);
+        const int wave = GuideUnlockWave(topic, difficulty);
         if (wave > afterWave && wave <= completedWaves) topics.push_back(topic);
     };
     add(0);
-    add(PowerGuide); add(DispatchGuide); add(FocusGuide); add(CommissionGuide);
+    add(PowerGuide); add(DispatchGuide); add(FocusGuide); add(CommissionGuide); add(CommanderGuide);
     for (int i = 1; i < static_cast<int>(Machine::Count); ++i) add(MachineTopic(static_cast<Machine>(i)));
     add(ReactorServiceGuide);
     for (int i = 0; i < static_cast<int>(Plants.size()); ++i) add(PlantGuideBase + i);
-    std::stable_sort(topics.begin(), topics.end(), [](int a, int b) { return GuideUnlockWave(a) < GuideUnlockWave(b); });
+    std::stable_sort(topics.begin(), topics.end(), [difficulty](int a, int b) {
+        return GuideUnlockWave(a, difficulty) < GuideUnlockWave(b, difficulty);
+    });
     return topics;
 }
 
 /** 蓝图图解只在当前基地实际获得后进入教程书，波次条件本身不授予奖励植物。 */
 inline std::vector<int> AvailableGuideTopics(const World& world, int afterWave = -1) {
-    auto topics = GuideTopics(world.CompletedWaves(), afterWave);
+    auto topics = GuideTopics(world.CompletedWaves(), afterWave, world.BaseDifficulty());
     std::erase_if(topics, [&world](int id) {
         if (id == static_cast<int>(Machine::PressureGrower)) return !world.Unlocked(Machine::PressureGrower);
         return id >= PlantGuideBase && !PlantUnlocked(world, Plants[id - PlantGuideBase]);

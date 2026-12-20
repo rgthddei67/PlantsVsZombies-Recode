@@ -85,7 +85,7 @@ int WorkshopScene::RecommendedPracticeLesson(int topic) const {
     using M = Workshop::Machine;
     const bool circuits = World().Unlocked(M::Switch);
     if (topic == Workshop::PowerGuide || topic == static_cast<int>(M::PowerBox)) return 1;
-    if (circuits && (topic == Workshop::FocusGuide || topic == static_cast<int>(M::EnemySensor))) return 2;
+    if (circuits && (topic == Workshop::FocusGuide || topic == Workshop::CommanderGuide || topic == static_cast<int>(M::EnemySensor))) return 2;
     if (circuits && (topic == Workshop::DispatchGuide || topic == static_cast<int>(M::StockSensor) || topic == static_cast<int>(M::Not))) return 3;
     return 0;
 }

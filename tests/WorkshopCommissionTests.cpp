@@ -258,7 +258,7 @@ void CheckVanguard() {
         tasks["active"][0]["challenge"] = tasks["offers"][4]["challenge"] = static_cast<int>(challenge);
         Check(world->Load(signedBase, error), "restore signed late contract");
         const auto forecast = world->AssaultForecast(172, challenge);
-        Check(forecast.contains("秒") == (tier == 150) && world->StartAssault()
+        Check(world->EliteForecast(172, challenge).contains("秒") == (tier == 150) && world->StartAssault()
             && world->WaveChallenge() == challenge && world->AssaultForecast(172, challenge) == forecast,
             "wave preview and frozen tier agree");
         const auto roster = world->Save()["state"]["assaultTypes"];

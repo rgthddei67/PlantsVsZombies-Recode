@@ -39,7 +39,7 @@ def legion():
         t.act("pause")
         t.save("held")
         # 两个计划名额放入撑杆，便于把所有召唤步兵与本波名单分开。
-        t.load("held", [("/state/assaultTypes", [2, 2]), ("/state/remainingSpawns", 2), ("/state/spawnClock", 5)])
+        t.load("held", [("/state/assaultTypes", [2, 2]), ("/state/formations", []), ("/state/remainingSpawns", 2), ("/state/spawnClock", 5)])
         # 固定晴天，避免开波雨势渐变把额外的天气倍率混入步态、啃食和死亡轨断言。
         t.op("set_weather", intensity="CLEAR", duration=100)
 
@@ -170,7 +170,7 @@ def generate():
         t.act("pause")
         t.save("held")
         # 留空初段，避免自然刷出的单位改变单技能证据；下半段另走完整正式名单。
-        t.load("held", [("/state/assaultTypes", [0, 0]), ("/state/remainingSpawns", 2), ("/state/spawnClock", 5)])
+        t.load("held", [("/state/assaultTypes", [0, 0]), ("/state/formations", []), ("/state/remainingSpawns", 2), ("/state/spawnClock", 5)])
 
     def capture(name):
         t.dump(name)

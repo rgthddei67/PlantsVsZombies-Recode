@@ -5,6 +5,7 @@
 #include <utility>
 
 namespace Workshop {
+inline constexpr float FirstSpawnSeconds = 1.f; // 开波至首个出兵名额的游戏秒数，实际计时和预告共用
 inline constexpr int SiegeStartWave = 25; // 三档围攻的首个可用波次
 inline constexpr int HardSiegeCycle = 3, NormalSiegeCycle = 5; // 两档强制围攻间隔，单位：波
 inline constexpr int FormationStartWave = 9, FormationCycle = 4; // 困难编队的首波与间隔，快攻和掩护交替

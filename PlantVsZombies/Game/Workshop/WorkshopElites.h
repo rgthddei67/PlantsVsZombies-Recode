@@ -6,6 +6,8 @@
 #include <vector>
 
 namespace Workshop {
+inline constexpr float StandardEntry = 1.725f; // 常规入场点距最右列中心的格数，当前草坪为 x=1060
+inline constexpr float MarshalEntry = .92f; // 铸帅先于军门亮旗，距最右列中心的格数
 inline constexpr int EliteContractWave = 70; // 新签战斗委托改派精英的首个目标波
 inline constexpr int VanguardWave = 150; // 协攻首次生效的目标波，已签单沿用旧排期
 inline constexpr int MaxWaveElites = 7; // 自然与点名合计，单波累计上限
@@ -18,6 +20,9 @@ inline constexpr float HardContractHealth = 1.5f; // 普通精英档困难委托
 inline constexpr float VanguardHealth = 1.25f; // 困难协攻中自然精英的血甲倍率，不传给援兵
 inline constexpr float VanguardTargetHealth = 2.25f; // 困难协攻中点名精英的总血甲倍率
 inline constexpr float VanguardGap = 4.f; // 同路两名精英的目标出场间隔，游戏秒
+inline constexpr float ToolLead = 1.2f, ToolWarning = 2.8f; // 截料和吹号的进场、预警时间，游戏秒
+inline constexpr int CrewLimit = 6; // 每次号角至多鼓舞的同路非精英数
+inline constexpr float FirstMarch = 1.5f, FlagWindup = 1.5f; // 铸帅首令前行军和举旗时间，游戏秒
 inline constexpr float SupplyCutSeconds = 5.f; // 截料工截断本路装填口补给的游戏秒数，已有库存仍可动用
 
 /** 控制重兵的出场阶段，不限制发令次数、兵数或场上存量。 */

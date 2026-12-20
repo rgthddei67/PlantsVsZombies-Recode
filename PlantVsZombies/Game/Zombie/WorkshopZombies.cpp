@@ -10,9 +10,6 @@
 #include <limits>
 
 namespace {
-constexpr float kToolLead = 1.2f; // 装备开始预警前的进场时间，游戏秒
-constexpr float kToolWarning = 2.8f; // 截料与号角的预警时间，游戏秒
-constexpr int kCrewLimit = 6; // 每次号角至多鼓舞的同路友军数
 constexpr float kCrewHeat = 4.5f; // 号角驱散同路小队寒冰后保持抗寒的游戏秒数
 constexpr float kRivetHeat = 5.f; // 铆盾入场抗寒游戏秒数，使重盾有机会走进弹道
 constexpr float kGiantHeat = 8.f; // 重锤与熔炉入场抗寒的游戏秒数，之后可再被冰缓、冻结
@@ -151,12 +148,12 @@ void WorkshopWorkerZombie::RefreshEquipmentPresentationAfterRepair() {
 }
 
 void WorkshopOperatorZombie::SetupZombie() {
-    mRemaining = kToolLead + kToolWarning;
+    mRemaining = Workshop::ToolLead + Workshop::ToolWarning;
     WorkshopWorkerZombie::SetupZombie();
 }
 
 float WorkshopOperatorZombie::GetInterruptibleSpecialActionRemaining() const {
-    return mRemaining > 0 && mRemaining <= kToolWarning && HasHead() && !IsDying() && !IsMindControlled()
+    return mRemaining > 0 && mRemaining <= Workshop::ToolWarning && HasHead() && !IsDying() && !IsMindControlled()
         ? mRemaining : -1.f;
 }
 
@@ -212,7 +209,7 @@ bool WorkshopOperatorZombie::CaptureTemporalAbilityState(ZombieTemporalAbilitySt
 void WorkshopOperatorZombie::RestoreTemporalAbilityState(const ZombieTemporalAbilityState& state) {
     // 时间锚只恢复工具本身；已写到路线、受益者的效果不会在恢复时再次提交。
     mRemaining = state.phase == 1 && HasHead() && !IsMindControlled()
-        ? std::clamp(state.remaining, 0.f, kToolLead + kToolWarning) : 0.f;
+        ? std::clamp(state.remaining, 0.f, Workshop::ToolLead + Workshop::ToolWarning) : 0.f;
     SyncTool();
 }
 
@@ -222,7 +219,7 @@ void WorkshopOperatorZombie::SaveExtraData(nlohmann::json& data) const {
 
 void WorkshopOperatorZombie::LoadExtraData(const nlohmann::json& data) {
     mRemaining = HasHead() && !IsMindControlled() && !IsDying()
-        ? std::clamp(data.at("toolRemaining").get<float>(), 0.f, kToolLead + kToolWarning) : 0.f;
+        ? std::clamp(data.at("toolRemaining").get<float>(), 0.f, Workshop::ToolLead + Workshop::ToolWarning) : 0.f;
     SyncTool();
 }
 
@@ -252,7 +249,7 @@ void OverdriveForemanZombie::ActivateTool() {
         if (target != this && target->HasHead() && !target->IsMindControlled() && !Workshop::FindElite(target->mZombieType))
             crew.push_back(target);
     });
-    const auto count = std::min(crew.size(), static_cast<size_t>(kCrewLimit));
+    const auto count = std::min(crew.size(), static_cast<size_t>(Workshop::CrewLimit));
     auto order = [x = GetPosition().x](const Zombie* z) { return std::pair{std::abs(z->GetPosition().x - x), z->mZombieID}; };
     std::partial_sort(crew.begin(), crew.begin() + count, crew.end(), [&](Zombie* a, Zombie* b) { return order(a) < order(b); });
     for (size_t i = 0; i < count; ++i) {

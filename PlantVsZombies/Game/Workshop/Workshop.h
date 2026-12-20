@@ -44,6 +44,16 @@ inline constexpr float GrowPeriod = 2.5f; // 基础育豆机制造一颗豌豆�
 inline constexpr float GrowEnergy = 1.0f; // 每颗豌豆消耗的阳光能源
 inline constexpr float SolarRate = 1.2f; // 基础集光器每秒产生的阳光能源
 enum class Difficulty { Easy, Normal, Hard };
+/** 守住这一波后提示，下一次新排兵才交给指挥官。 */
+constexpr int CommanderUnlockWave(Difficulty difficulty) {
+    return difficulty == Difficulty::Hard ? 60 : difficulty == Difficulty::Normal ? 80 : 90;
+}
+
+/** 每路实际消耗的攻击弹药和已发射炮数。准备期保留上波报告，不读取接线、库存或待发方案。 */
+struct DefenseRecord {
+    std::array<int, Rows> shots{}, cold{}, lobbed{}, rail{}, mortar{};
+};
+using FormationOrders = std::vector<std::array<int, 2>>; // 每组为冻结名单中的主力与配合者序号，均从零开始
 inline constexpr float TransportPeriod = 0.25f; // 基础物流与电路节拍，单位：秒
 inline constexpr int MaxUpgradeLevel = 3; // 每台机器或每株射手的等级上限
 inline constexpr std::array<float, 3> GrowPeriods{GrowPeriod, 2.0f, 1.6f}; // 各级育豆机与冷凝机生产间隔，单位：秒/颗
@@ -77,7 +87,7 @@ inline constexpr float RepairKitEnergy = 10; // 每份维修包加工消耗的�
 inline constexpr std::array<float, 3> RepairKitPeriods{4, 3.2f, 2.5f}; // 维修机各级生产周期，游戏秒/包
 inline constexpr int MainPowerSource = -2; // 固定总站身份，不占工厂格；-1 表示未接电
 inline constexpr int StarterPowerBox = FactoryIndex(2, 0); // 开局配电箱格位，位于两台集光器下方
-inline constexpr int SaveVersion = 22; // v22 支持东扩、火控方案、各机种植冷却和独立用电账单
+inline constexpr int SaveVersion = 23; // v23 记录各路已展现的火力和本波、重试的编队序号
 inline constexpr float SpringSquashRearm = 20.0f; // 弹簧倭瓜领到维修包后重新上弦所需的袭击秒数
 inline constexpr int DeepMelonCycle = 4; // 每株深寒冰瓜实际投出几发触发一次强化
 inline constexpr float DeepMelonFreeze = 1.5f; // 强化冰瓜命中可冻结目标的定身秒数
@@ -489,6 +499,8 @@ public:
     /** 从开波前随机状态预报；已排兵的袭击及同条件重试只读取原名单。 */
     EliteSchedule ScheduledElites(int wave, Challenge challenge) const;
     std::string EliteForecast(int wave, Challenge challenge) const;
+    /** 准备期预告本波配合者。战中只读已提交的名单，下一波要等本波战况结算后再报。 */
+    std::string FormationForecast(int wave, Challenge challenge) const;
     /** 接单和开波预告共用实际排期，含参与路线与两段攻坚的只数。 */
     std::string AssaultForecast(int wave, Challenge challenge) const;
     /** 当前或未来委托返回排期预览，历史委托返回实际记录，缺失的历史返回空值。 */
@@ -610,13 +622,18 @@ private:
     int mRemainingSpawns = 0, mSpawned = 0;
     std::uint32_t mSpawnRandom = 0xA341316Cu;
     std::vector<int> mAssaultTypes;
-    struct RetryRoster {
+    DefenseRecord mDefense;
+    FormationOrders mFormations;
+    struct AssaultRoster {
         Challenge challenge;
         bool optionalSiege;
         std::uint32_t randomAfter;
         std::vector<int> types;
+        FormationOrders formations;
     };
-    std::optional<RetryRoster> mRetryRoster;
+    std::optional<AssaultRoster> mRetryRoster;
+    mutable std::optional<AssaultRoster> mPreviewRoster; // 只缓存同一准备期的最后一份预告，正式开波时移交名单
+    void PrepareRoster(Challenge challenge) const;
     bool CanReuseRoster(Challenge challenge) const;
     int mGridLevel = 1; // 历史已购电网等级折算为总站的永久储电扩容
     PowerMeter mMeter;

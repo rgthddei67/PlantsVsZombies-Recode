@@ -1474,6 +1474,21 @@ A 从假变真时触发一次
 [WORKSHOP.guide.commission.example]
 第 70 波起委托会点名精英。第 150 波起，不接单也会遇到同路协攻，困难单还会强化自然精英。
 
+[WORKSHOP.guide.commander.title]
+敌方指挥官
+[WORKSHOP.guide.commander.purpose]
+敌人会参考上一波各路的火力，调整已有兵力的出场次序。
+[WORKSHOP.guide.commander.step1]
+1. 开波前看「指挥官调度」，留意同路跟进和邻路掩护。
+[WORKSHOP.guide.commander.step2]
+2. 承压护卫能替邻路巨人分担伤害，别把火力全交在盾上。
+[WORKSHOP.guide.commander.step3]
+3. 点「返回准备」调整防守，敌人不会窥探你的新接线。
+[WORKSHOP.guide.commander.tip]
+兵种和数量不变。同一委托和围攻条件下重试，敌人会照原名单出场。
+[WORKSHOP.guide.commander.example]
+当第 3 路有巨人且同路敌人至少有 8 只时，自动开启本路超频。
+
 [WORKSHOP.guide.controls.desktop]
 快捷操作：B 打开图册 · R 旋转 · Esc 取消 · 长按左键拖拽地图 · 滚轮缩放
 [WORKSHOP.guide.controls.touch]

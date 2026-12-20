@@ -10,9 +10,7 @@
 #include <cmath>
 
 namespace {
-constexpr float kFirstOrder = 1.5f; // 入场后首次举旗前的最短行军时间，游戏秒
 constexpr float kEntrySpeed = 2.f; // 首令前急行军的步频倍率，避免尚未进场就被远程集火打断
-constexpr float kSignal = 1.5f; // 举旗蓄势时间，游戏秒，硬控暂停，打断后重新行军
 constexpr float kCadence = .10f; // 三门同时放行，每两排之间的游戏秒数
 constexpr float kMarch = 2.f; // 两道军令之间主动向防线行进的游戏秒数
 constexpr float kEntryOffset = 1.38f; // 相对第九列中心的格宽，给门前的旗手与受击特效留出位置
@@ -65,7 +63,7 @@ float LegionMarshalZombie::GetAbilityAnimSpeedMultiplier() const {
 
 void LegionMarshalZombie::SetupZombie() {
     mOrder = mIsPreview ? Order::Disabled : Order::March;
-    mRemaining = kFirstOrder;
+    mRemaining = Workshop::FirstMarch;
     WorkshopWorkerZombie::SetupZombie();
 }
 
@@ -97,7 +95,7 @@ Vector LegionMarshalZombie::GatePosition(int slot) const {
 
 /** 预警与出兵分别按自己的阶段求进度，暂停、硬控和读档时法阵与兵列同步。 */
 float LegionMarshalZombie::OrderProgress() const {
-    if (mOrder == Order::Signal) return 1.f - mRemaining / kSignal;
+    if (mOrder == Order::Signal) return 1.f - mRemaining / Workshop::FlagWindup;
     if (mOrder == Order::Muster) return (mDispatched / Gates - mRemaining / kCadence) / (OrderSize() / Gates - 1);
     return 0;
 }
@@ -136,7 +134,7 @@ void LegionMarshalZombie::ZombieUpdate(float delta) {
         // 仅按军令时钟停步。首排有坚果或持续冰缓时也能在草坪入口发令。
         CancelEatingForSpecialAction();
         SetOrder(Order::Signal);
-        mRemaining = kSignal;
+        mRemaining = Workshop::FlagWindup;
         PlayTrack("anim_idle", .8f, kBlend);
         SyncTool();
         AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_HUGEWAVE, .26f);
@@ -233,7 +231,7 @@ void LegionMarshalZombie::RestoreOrder(int phase, float remaining, int orders, i
         : static_cast<Order>(std::clamp(phase, 0, static_cast<int>(Order::Disabled))));
     mDispatched = mOrder == Order::Muster ? std::clamp(dispatched, Gates, OrderSize() - 1)
         : mOrder == Order::Signal ? std::clamp(dispatched, 0, Gates - 1) : 0;
-    const float limit = mOrder == Order::March ? kMarch : mOrder == Order::Signal ? kSignal : mOrder == Order::Muster ? kCadence : 0.f;
+    const float limit = mOrder == Order::March ? kMarch : mOrder == Order::Signal ? Workshop::FlagWindup : mOrder == Order::Muster ? kCadence : 0.f;
     mRemaining = std::clamp(remaining, 0.f, limit);
     SyncTool();
 }
@@ -245,7 +243,7 @@ void LegionMarshalZombie::DrawOrder(Graphics& g, std::array<int, 3>& submissions
     const bool muster = mOrder == Order::Muster;
     const float progress = OrderProgress();
     const float beat = muster ? mDispatched / Gates - mRemaining / kCadence : -1.f;
-    const float seconds = muster ? kSignal + kCadence * beat : kSignal - mRemaining;
+    const float seconds = muster ? Workshop::FlagWindup + kCadence * beat : Workshop::FlagWindup - mRemaining;
     const auto draw = [&](Effect effect, Vector center, float w, float h, int slot) {
         if (g.DrawLegionEffect(effect, center.x - w * .5f, center.y - h * .5f, w, h, seconds, progress, beat, slot))
             ++submissions[static_cast<int>(effect)];

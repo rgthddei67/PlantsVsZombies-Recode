@@ -16,6 +16,7 @@ void TestWorkshopPower();
 void TestWorkshopPractice();
 void TestWorkshopMaintenance();
 void TestWorkshopCommissions();
+void TestWorkshopCommander();
 void TestWorkshopAutomation();
 namespace {
 // 这些用例隔离物流/配方行为，生产机显式接入起始箱；断电与配电由专项测试覆盖。
@@ -249,6 +250,7 @@ int main() {
         history["workshopTutorialsSeen"] = invalid;
         Check(ReadTutorialHistory(history).empty(), "malformed optional history defaults to unseen");
     }
+    TestWorkshopCommander();
     TestWorkshopCommissions();
     TestWorkshopAutomation();
     CheckLateAssaults();
