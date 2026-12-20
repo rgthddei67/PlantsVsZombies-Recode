@@ -40,6 +40,40 @@ std::unique_ptr<World> Fixture(int completed = 8, int grid = 1) {
     w.CompleteAssault();
 }
 
+/** 大量并网机组没有总功率上限。净耗要计入支援，且不能把满电后的弃电算作回充。 */
+void CheckMeter() {
+    auto w = Fixture(146);
+    auto seed = w->Save();
+    auto& s = seed["state"];
+    s["energy"] = 300000;
+    s["columns"] = s["rows"] = 20;
+    Load(*w,seed);
+    for (int i = 0; i < 21; ++i) {
+        const int slot = FactoryIndex(4+i/10,2*(i%10));
+        Check(w->Build(slot,Machine::Reactor,0) && w->ConnectPower(MainPowerSource,slot), "build grid");
+        if (i < 19) Check(w->SetMachineRunning(slot,true), "schedule reactor");
+    }
+    Check(w->Build(2,Machine::Overdrive,0) && w->Build(3,Machine::FieldRepair,0) && w->StartAssault(), "start meter");
+    Check(w->Power().reactors == 21 && w->Power().online == 19 && w->Power().generation == 19*96, "uncapped generation");
+    w->Tick(.4f);
+    Check(w->WaveSpill() > .2 && std::abs(w->RecentBalance()) < 1e-6, "spill does not add charge");
+    Check(w->CommitSupport(2) && w->CommitSupport(3) && !w->CommitSupport(2), "two pulses once");
+    Check(w->Power().demand == 0 && std::abs(w->Meter().peakPulse - .65) < 1e-6
+        && std::abs(w->RecentBalance() + .65) < 1e-6, "apparent surplus, actual drain");
+    auto active = w->Save();
+    Load(*w,active);
+    Check(w->Save() == active && w->Meter().direct.at(Machine::Overdrive) == .35, "meter restore");
+    w->Tick(13);
+    Check(std::abs(w->RecentBalance()) < 1e-6 && std::abs(w->Meter().DirectKwh() - .65) < 1e-6, "window expires, wave totals persist");
+    Check(std::abs(w->WaveBalance() - (w->StoredElectricity()-1)) < 1e-6, "charge conserved");
+    active["schemaVersion"] = 21;
+    for (const char* key : {"state","checkpoint"}) active[key].erase("powerMeter");
+    Load(*w,active);
+    Check(w->Meter().partial && w->Meter().DirectKwh() == 0 && w->RecentBalance() == 0, "old totals cannot imply historical breakdown");
+    w->RecordBreach(); w->RecordBreach(); w->RecordBreach();
+    Check(w->Retry() && w->WaveConsumption() == 0 && w->Meter().peakPulse == 0, "meter retry");
+}
+
 struct SupplyResult { int requested = 0, supplied = 0, focusMissed = 0; };
 /** 覆盖真实开波/收波和检查点入口，精确比较原始水温和库存。 */
 void CheckReactorHandoff() {
@@ -118,12 +152,17 @@ void CheckReactorRecovery() {
     legacy["schemaVersion"] = 12;
     UseLegacyBlueprintLayout(legacy);
     for (const char* key : {"state", "checkpoint"}) {
+        legacy[key].erase("powerMeter");
         auto& origin = legacy[key]["cells"][reactor];
         origin["reactor"]["shockLeft"] = origin.value("reactorShockLeft", 0.f);
         origin.erase("reactorShockLeft");
     }
     Load(*w, legacy);
     auto migrated = accident;
+    PowerMeter legacyMeter;
+    legacyMeter.partial = true;
+    legacyMeter.balances.front() = w->WaveBalance();
+    migrated["state"]["powerMeter"] = legacyMeter.Save();
     migrated["state"]["oldSchedule"] = migrated["checkpoint"]["oldSchedule"] = true;
     Check(w->Save() == migrated, "v12 migrates active and checkpoint shock timers and retains their original schedule");
     Check(w->Remove(reactor + 1) && !w->Enabled(grower), "removing wreck by its right tile keeps stun");
@@ -162,7 +201,7 @@ SupplyResult CompareDispatch(int mode, int grid = 5, float focusDemand = 1.35f) 
     auto w = Fixture(22, grid);
     // 生产结构对应后期豌豆 + 冰瓜两套供弹。三案购买同样传感器/门，只改变接线。
     for (int row = 0; row < Rows; ++row) {
-        const int i = row * MaxColumns;
+        const int i = FactoryIndex(row, 0);
         for (auto [offset, type] : {std::pair{2, Machine::Grower}, {3, Machine::Feeder}, {5, Machine::MelonGrower}, {6, Machine::Cooler}, {7, Machine::Feeder},
             {8, Machine::StockSensor}, {9, Machine::Not}, {10, Machine::StockSensor}, {11, Machine::Not},
             {12, Machine::EnemySensor}, {13, Machine::And}, {14, Machine::StockSensor}, {15, Machine::Not}, {16, Machine::Or}}) {
@@ -352,6 +391,7 @@ void TestWorkshopPower() {
     Check(plant->Retry() && plant->Save() == retryNuclear, "nuclear retry restores unpaid startup");
     auto corrupt = retryNuclear; corrupt["state"]["storedKwh"] = 100000; Check(!plant->Load(corrupt, error) && plant->Save() == retryNuclear, "invalid battery load atomic");
     const auto brute = CompareDispatch(0), basic = CompareDispatch(1), smart = CompareDispatch(2);
+    CheckMeter();
     CheckReactorHandoff();
     CheckReactorRecovery();
     std::cout << "Power supply comparison (10 full-stock-start continuous waves): requested=" << brute.requested

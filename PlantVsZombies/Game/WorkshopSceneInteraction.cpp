@@ -205,7 +205,7 @@ void WorkshopScene::DrawInteraction(Graphics* g) {
     g->PushClipRect(static_cast<int>(kGridX), static_cast<int>(kGridY), static_cast<int>(kViewW), static_cast<int>(kViewH));
     if (removing) for (int edge = 0; edge < 3; ++edge) g->DrawRect(kGridX + edge, kGridY + edge, kViewW - edge * 2, kViewH - edge * 2, kRemoveColor);
     if (!panning && hover >= 0) {
-        const auto center = CellScreenCenter(hover / Workshop::MaxColumns, hover % Workshop::MaxColumns);
+        const auto center = CellScreenCenter(Workshop::FactoryRow(hover), Workshop::FactoryColumn(hover));
         const float size = kCellW * mMapZoom;
         const float width = World().Cells()[hover].type == Workshop::Machine::Reactor ? 2 * size : size;
         const auto outline = removing ? glm::vec4(255, 94, 71, 255) : kHoverColor;
@@ -226,13 +226,13 @@ void WorkshopScene::DrawInteraction(Graphics* g) {
         }
     }
     if (wiring && mWireSource >= 0 && !panning && (!TouchControls() || IsFactoryPointer(mouse))) {
-        const auto source = CellScreenCenter(mWireSource / Workshop::MaxColumns, mWireSource % Workshop::MaxColumns);
+        const auto source = CellScreenCenter(Workshop::FactoryRow(mWireSource), Workshop::FactoryColumn(mWireSource));
         DrawSignalWire(g, source, mouse, mTool == Tool::WireB ? 1 : 0, World().Cells()[mWireSource].signal);
         g->FillCircle(source.x, source.y, 5, glm::vec4(241, 221, 255, 255));
     }
     if (power && mWireSource != -1 && !panning && (!TouchControls() || IsFactoryPointer(mouse))) {
         const auto source = mWireSource == Workshop::MainPowerSource ? mPowerSourceButton->GetCenter()
-            : CellScreenCenter(mWireSource / Workshop::MaxColumns, mWireSource % Workshop::MaxColumns) + Vector(0, 23 * mMapZoom);
+            : CellScreenCenter(Workshop::FactoryRow(mWireSource), Workshop::FactoryColumn(mWireSource)) + Vector(0, 23 * mMapZoom);
         g->DrawLine(source.x, source.y, mouse.x, mouse.y, glm::vec4(255, 218, 87, 255));
     }
     g->PopClipRect();

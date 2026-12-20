@@ -127,6 +127,27 @@ inline constexpr std::array<Threat, 37> Threats{{
     {68, ZombieType::ZOMBIE_ELITE_DANCER, "精英舞王", 24, 0}
 }}; // period 保留为混编稀有度：越大越少；首次登场固定一只，其后进入随机池
 
+struct EnemyChoice { int id; const char* name; };
+/** 选项顺序仅供展示。存档保存类型本身，出兵表扩充或重排不会把目标改成别的兵种。 */
+inline constexpr auto EnemyChoices = [] {
+    std::array<EnemyChoice, 6 + Elites.size() + Threats.size()> choices{};
+    int n = 0;
+    choices[n++] = {HeavyEnemies,"所有重型"};
+    choices[n++] = {EliteEnemies,"工坊精英"};
+    choices[n++] = {AnyEnemy,"任意敌人"};
+    for (const auto& elite : Elites) choices[n++] = {static_cast<int>(elite.type),elite.name};
+    choices[n++] = {static_cast<int>(ZombieType::ZOMBIE_NORMAL),"普通僵尸"};
+    choices[n++] = {static_cast<int>(ZombieType::ZOMBIE_IMP),"小鬼"};
+    choices[n++] = {static_cast<int>(ZombieType::ZOMBIE_BACKUP_DANCER),"伴舞"};
+    for (const auto& threat : Threats) choices[n++] = {static_cast<int>(threat.type),threat.name};
+    return choices;
+}();
+
+constexpr const char* EnemyName(int id) {
+    for (const auto& choice : EnemyChoices) if (choice.id == id) return choice.name;
+    return nullptr;
+}
+
 /** 同波首发逐种核对，旧名单可能只包含其中一部分。 */
 inline ThreatPreview NextThreatPreview(int completedWaves, const std::vector<int>* committed = nullptr) {
     ThreatPreview preview;

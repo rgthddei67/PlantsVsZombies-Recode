@@ -131,7 +131,7 @@ void CheckSeparateInputBuffers(Machine machine, Ammo first, Ammo second, int cap
     auto save = world.Save();
     save["state"]["completedWaves"] = 8;
     std::string error;
-    const int sideBelt = MaxColumns + 3;
+    const int sideBelt = FactoryIndex(1, 3);
     Check(world.Load(save, error) && world.Build(3, machine, 0) && world.Build(2, Machine::Belt, 0)
         && world.Build(4, Machine::Belt, 2) && world.Build(sideBelt, Machine::Belt, 3), "build three intake lines");
     save = world.Save();
@@ -156,12 +156,12 @@ void CheckSeparateInputBuffers(Machine machine, Ammo first, Ammo second, int cap
 }
 void Supply(World& world) {
     for (int row = 0; row < Rows; ++row) {
-        Check(Build(world, row * MaxColumns + 2, Machine::Grower, 0), "build grower");
-        Check(Build(world, row * MaxColumns + 3, Machine::Belt, 0), "build belt");
-        Check(Build(world, row * MaxColumns + 4, Machine::Feeder, 0), "build feeder");
+        Check(Build(world, FactoryIndex(row, 2), Machine::Grower, 0), "build grower");
+        Check(Build(world, FactoryIndex(row, 3), Machine::Belt, 0), "build belt");
+        Check(Build(world, FactoryIndex(row, 4), Machine::Feeder, 0), "build feeder");
     }
-    Check(Build(world, 4 * MaxColumns, Machine::Solar, 0), "third solar");
-    Check(Build(world, 3 * MaxColumns, Machine::Solar, 0), "fourth solar");
+    Check(Build(world, FactoryIndex(4, 0), Machine::Solar, 0), "third solar");
+    Check(Build(world, FactoryIndex(3, 0), Machine::Solar, 0), "fourth solar");
 }
 // 纯逻辑测试只验证出兵事务；真实击杀、动画与啃食由可见 AutoTest 验证。
 void FinishSchedule(World& world) {
@@ -230,7 +230,7 @@ int main() {
     const auto firstUnlock = GuideTopics(1, 0), circuitsUnlock = GuideTopics(2, 1);
     Check(firstUnlock.size() == 6 && circuitsUnlock.size() == 11, "each completed wave produces one complete unlock batch");
     for (int topic : circuitsUnlock) Check(GuideUnlockWave(topic) == 2, "unlock popup does not reveal future or repeat older items");
-    Check(GuideTopics(2, 2).empty() && GuideTopics(25).size() == static_cast<int>(Machine::Count) + Plants.size() + 5, "read batches stay quiet and every item has a guide entry");
+    Check(GuideTopics(2, 2).empty() && GuideTopics(65).size() == static_cast<int>(Machine::Count) + Plants.size() + 5, "read batches stay quiet and every item has a guide entry");
     Check(GuideUnlockWave(ReactorServiceGuide) == Describe(Machine::Reactor).unlockWave, "reactor handoff guide arrives with the reactor");
     nlohmann::json guideSave = nlohmann::json::object();
     Check(ReadGuideSeenWave(guideSave, 8) == 8, "legacy saves do not replay historical unlock tutorials");
@@ -385,7 +385,7 @@ int main() {
     // 3 号带先出货，23 号带后选路；下一拍 2 和 23 同时争用 3 的唯一空位。
     World& merge = TestWorld();
     for (int i : {2, 3, 4}) Check(Build(merge, i, Machine::Belt, 0), "build merging belt line");
-    const int sideBelt = MaxColumns + 3;
+    const int sideBelt = FactoryIndex(1, 3);
     Check(Build(merge, sideBelt, Machine::Belt, 3), "build side belt");
     auto mergeSave = merge.Save();
     for (int i : {2, 3}) mergeSave["state"]["cells"][i]["stock"] = 1;
@@ -432,10 +432,10 @@ int main() {
     auto splitFixture = split.Save(); splitFixture["state"]["completedWaves"] = 1;
     Check(split.Load(splitFixture, error), "splitter fixture");
     Check(Build(split, 2, Machine::Grower, 0) && Build(split, 3, Machine::Splitter, 0), "splitter supply");
-    Check(Build(split, 4, Machine::Store, 0) && Build(split, MaxColumns + 3, Machine::Store, 0), "front and right outputs");
+    Check(Build(split, 4, Machine::Store, 0) && Build(split, FactoryIndex(1, 3), Machine::Store, 0), "front and right outputs");
     Check(split.StartAssault(), "run splitter");
     Step(split, 12);
-    const int forward = split.Cells()[4].stock, side = split.Cells()[MaxColumns + 3].stock;
+    const int forward = split.Cells()[4].stock, side = split.Cells()[FactoryIndex(1, 3)].stock;
     Check(forward > 0 && side > 0 && std::abs(forward - side) <= 1, "unwired splitter balances both exits");
     stock = 0; for (const auto& cell : split.Cells()) stock += cell.stock;
     Check(stock == split.Produced(), "splitter conserves ammo");
@@ -574,7 +574,7 @@ int main() {
     fixture = restored.Save(); fixture["state"]["energy"] = 10000;
     Check(restored.Load(fixture, error), "expansion budget");
     while (restored.Expand()) {}
-    Check(restored.Columns() == 20 && restored.FactoryRows() == 20, "expansion clamps both dimensions");
+    Check(restored.Columns() == WingColumns && restored.FactoryRows() == MaxRows, "early factory stops at original limits");
 
     // 新版五弹种共用总弹仓，残骸不进入前线；冷凝配方和存档同时保留。
     World& advanced = TestWorld();
@@ -606,7 +606,7 @@ int main() {
     // 击杀收入必须经过物流加工，多个入口共享一次掉落；每波上限独立于机器数量。
     World& recycling = TestWorld();
     fixture = recycling.Save(); fixture["state"]["completedWaves"] = 1; fixture["state"]["energy"] = 1000;
-    Check(recycling.Load(fixture, error) && recycling.Remove(0) && recycling.Remove(MaxColumns), "recycling isolates passive solar");
+    Check(recycling.Load(fixture, error) && recycling.Remove(0) && recycling.Remove(FactoryIndex(1, 0)), "recycling isolates passive solar");
     for (int start : {2, 22}) Check(Build(recycling, start, Machine::SalvagePort, 0)
         && Build(recycling, start + 1, Machine::Belt, 0) && Build(recycling, start + 2, Machine::Recycler, 0), "parallel recycling lines");
     recycling.RecordKill(); Check(recycling.PendingScrap() == 0, "preparation cannot award kills");

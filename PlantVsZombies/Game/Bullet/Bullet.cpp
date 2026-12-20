@@ -752,12 +752,7 @@ void Bullet::HitRoofTerrain()
 	else if (mBulletType == BulletType::BULLET_FIREBALL
 		|| mBulletType == BulletType::BULLET_TOXICFIREBALL) {
 		AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_IGNITE, 0.35f);
-		const float impactOffsetX = mVelocityX < 0.0f
-			? -kFireballImpactOffsetX : kFireballImpactOffsetX;
-		GameObjectManager::GetInstance().CreateGameObject<FireballImpact>(
-			LAYER_EFFECTS_WORLD, mBoard,
-			position + Vector(impactOffsetX, kFireballImpactOffsetY),
-			IsToxicFireball());
+		PlayFireballImpact();
 	}
 	else if (auto* particles = GetParticleSystem()) {
 		const char* effectName = nullptr;
@@ -1723,7 +1718,9 @@ void Bullet::HitWorkshopHeavyZombie(Zombie* zombie) {
 	PlayStandardImpactSound(zombie);
 	zombie->TakeProjectileDamage(zombie->ModifyProjectileDamage(damage, mBulletType), DamageSource::PLANT,
 		mVelocityX, false, stopped, false, mPlantDamageOrigin);
-	if (auto* particles = GetParticleSystem()) particles->EmitEffect("PeaBulletHit", GetPosition());
+	// 重弹逐个目标结算，只复用点燃后的火花，不引入普通火球的溅射和解冻。
+	if (mBulletType == BulletType::BULLET_FIREBALL) PlayFireballImpact();
+	else if (auto* particles = GetParticleSystem()) particles->EmitEffect("PeaBulletHit", GetPosition());
 	if (stopped || mWorkshopHitZombieIDs.size() == (mWorkshopEnhanced ? 3u : 2u)) { mHasHit = true; Die(); }
 }
 
@@ -1982,11 +1979,13 @@ void Bullet::HitFireballZombie(Zombie* zombie)
 		zombie->TakeProjectileDamage(zombie->ModifyProjectileDamage(directDamage, mBulletType), DamageSource::PLANT, mVelocityX,
 			false, false, false, mPlantDamageOrigin);
 		if (toxicFireball) zombie->ApplyToxinStack();
+		if (mBoard && mBoard->IsWorkshop()) PlayFireballImpact();
 		return;
 	}
 
 	AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_IGNITE, 0.35f);
-	if (!toxicFireball)
+	// 工坊允许冰火产线协同。冒险普通火球保留原有驱寒效果。
+	if (!toxicFireball && !(mBoard && mBoard->IsWorkshop()))
 	{
 		zombie->RemoveColdEffects();
 	}
@@ -2039,13 +2038,15 @@ void Bullet::HitFireballZombie(Zombie* zombie)
 		}
 	}
 
-	const float impactOffsetX = mVelocityX < 0.0f
-		? -kFireballImpactOffsetX : kFireballImpactOffsetX;
+	PlayFireballImpact();
+}
+
+/** 只生成命中演出，贯穿、伤害和冰缓由各弹种分别结算。 */
+void Bullet::PlayFireballImpact() const
+{
+	const float offsetX = mVelocityX < 0.0f ? -kFireballImpactOffsetX : kFireballImpactOffsetX;
 	GameObjectManager::GetInstance().CreateGameObject<FireballImpact>(
-		LAYER_EFFECTS_WORLD,
-		mBoard,
-		GetPosition() + Vector(impactOffsetX, kFireballImpactOffsetY),
-		toxicFireball);
+		LAYER_EFFECTS_WORLD, mBoard, GetPosition() + Vector(offsetX, kFireballImpactOffsetY), IsToxicFireball());
 }
 
 bool Bullet::IsTyphoonWindAffected() const

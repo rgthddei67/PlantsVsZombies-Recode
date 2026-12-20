@@ -149,6 +149,7 @@ protected:
 	/** 播放头盔/护盾材质声，并可抑制无防具时的普通本体 splat。 */
 	void PlayStandardImpactSound(
 		const Zombie* zombie, bool bypassShield = false, bool includeBodySplat = true) const;
+	void PlayFireballImpact() const;
 	void HitFireballZombie(Zombie* zombie);
     /** 气弹用同帧线段按行检索，避免高速穿透及外观高度影响植物命中。 */
     void UpdateHostileStraightProjectile(float deltaTime);

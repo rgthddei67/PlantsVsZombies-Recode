@@ -72,6 +72,10 @@ bool World::SetCounterOutput(int i, CounterOutput output) {
 bool World::SetSetting(int i, int setting) {
     if (!Valid(i) || mPhase == Phase::Dead || setting < 1 || setting > 1000000) return false;
     auto& c = mCells[i];
+    if (c.type == Machine::ShockMortar) {
+        if (setting > MortarMaxTargets) return false;
+        c.setting = setting; return true;
+    }
     if (c.type == Machine::HealthProbe || c.type == Machine::ChargeProbe || c.type == Machine::FireWatch) {
         if (setting > (c.type == Machine::FireWatch ? 30 : 100)) return false;
         c.setting = setting; return true;

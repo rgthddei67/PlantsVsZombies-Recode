@@ -79,7 +79,7 @@ void Board::RefreshWorkshopObservation()
     ObserveWorkshopProbes();
 }
 
-std::string Board::WorkshopPlantPlacementReason(PlantType type, int row, int column, int* totalCost) {
+std::string Board::WorkshopPlantPlacementReason(PlantType type, int row, int column, int* totalCost, int replanter) {
     const auto* info = Workshop::FindPlant(type);
     if (!mWorkshop || !info) return "工坊尚未开放此植物";
     if (mWorkshop->State() == Workshop::Phase::Dead) return "基地已失守";
@@ -87,7 +87,7 @@ std::string Board::WorkshopPlantPlacementReason(PlantType type, int row, int col
     if (row < 0 || row >= Workshop::Rows || column < 0 || column >= Workshop::FrontColumns) return "请在前线草坪内种植";
     if (mWorkshop->CompletedWaves() < info->unlockWave) return "守住第 " + std::to_string(info->unlockWave) + " 波后解锁";
     if (!Workshop::PlantUnlocked(*mWorkshop, *info)) return "尚未获得本基地的委托蓝图";
-    if (const float seconds = mWorkshop->PlantCooldown(info->key); seconds > 0)
+    if (const float seconds = mWorkshop->PlantCooldown(info->key, replanter); seconds > 0)
         return std::format("{}补种冷却：还需 {:.1f} 秒", info->name, seconds);
     if (type == PlantType::PLANT_PUMPKINSHELL && GetPumpkinAt(row, column)) return "这格已有南瓜头，不能重复套壳";
     if (!CanPlantAt(type, row, column)) return type == PlantType::PLANT_WINTERMELON ? "请选一株可升级的西瓜投手"
@@ -113,8 +113,12 @@ std::string Board::WorkshopPlantPlacementReason(PlantType type, int row, int col
 }
 
 bool Board::PlaceWorkshopPlant(PlantType type, int row, int column) {
+    return TryPlantInWorkshop(type, row, column, -1).empty();
+}
+
+std::string Board::TryPlantInWorkshop(PlantType type, int row, int column, int replanter) {
     int cost = 0;
-    if (!WorkshopPlantPlacementReason(type, row, column, &cost).empty()) return false;
+    if (auto reason = WorkshopPlantPlacementReason(type, row, column, &cost, replanter); !reason.empty()) return reason;
     const auto& info = *Workshop::FindPlant(type);
     const bool isUpgrade = IsUpgradePlantType(type);
     int inheritedLevel = 1, oldHealth = 1, oldMaximum = 1;
@@ -126,9 +130,9 @@ bool Board::PlaceWorkshopPlant(PlantType type, int row, int column) {
         oldHealth = base->mPlantHealth;
         oldMaximum = base->mPlantMaxHealth;
     }
-    if (cost > 0 && !mWorkshop->SpendEnergy(static_cast<float>(cost))) return false;
+    if (cost > 0 && !mWorkshop->SpendEnergy(static_cast<float>(cost))) return "阳光不足";
     auto* plant = CreatePlayerPlant(type, row, column);
-    if (!plant) { mWorkshop->RefundEnergy(static_cast<float>(cost)); return false; }
+    if (!plant) { mWorkshop->RefundEnergy(static_cast<float>(cost)); return "无法创建植物"; }
     if (info.blueprint != Workshop::Blueprint::Count) mWorkshop->Tasks().ConsumeFreeUse(info.blueprint);
     if (type == PlantType::PLANT_GATLINGPEA) {
         static_cast<GatlingPea*>(plant)->InheritWorkshopLevel(inheritedLevel);
@@ -140,9 +144,9 @@ bool Board::PlaceWorkshopPlant(PlantType type, int row, int column) {
     if (isUpgrade) plant->mPlantHealth = RescaleLivingPlantHealth(oldHealth, oldMaximum, plant->mPlantMaxHealth);
     if (info.ammo != Workshop::Ammo::Count) mWorkshop->EnsureAmmoQuota(row, info.ammo);
     if (type == PlantType::PLANT_ICESTORAGENUT) mWorkshop->EnsureAmmoQuota(row, Workshop::Ammo::RepairKit);
-    mWorkshop->StartPlantCooldown(info.key, GameDataManager::GetInstance().GetPlantCooldown(type));
+    mWorkshop->StartPlantCooldown(info.key, GameDataManager::GetInstance().GetPlantCooldown(type), replanter);
     RefreshWorkshopObservation();
-    return true;
+    return {};
 }
 
 float Board::GetWorkshopMoveMultiplier() const { return mWorkshop ? mWorkshop->ChallengeRules().movement : 1; }

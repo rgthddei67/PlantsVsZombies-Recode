@@ -76,6 +76,8 @@ void WorkshopScene::OpenCatalog() {
                 mCatalogNotice = type == Workshop::Machine::PressureGrower && World().CompletedWaves() >= 6 ? "需要在戴夫委托中获得高压育豆机蓝图。" : "守住第 " + std::to_string(Workshop::Describe(type).unlockWave) + " 波后解锁，届时会介绍用途与接法。";
                 return;
             }
+            mCatalogNotice = World().BuildLimitReason(type);
+            if (!mCatalogNotice.empty()) return;
             SelectBuild(type); CloseCatalog(false);
         }, ResourceKeys::Textures::IMAGE_BUTTONSMALL, false);
     }
@@ -202,30 +204,46 @@ void WorkshopScene::DrawCatalog(Graphics* g) {
         const auto summary = Summary(type, World().CompletedWaves());
         for (int line = 0; line < 2; ++line)
             Label(summary[line], x + 74, y + 38 + line * 24.0f, 13);
-        const std::string status = affordable ? "点击图卡选择建造" : "阳光不足 · 可先选中";
-        g->FillRect(x + 9, y + h - 29, w - 18, 23, unlocked && affordable ? glm::vec4(221, 232, 190, 255) : glm::vec4(209, 201, 179, 255));
-        Label(status, x + 16, y + h - 25, 13, unlocked && affordable ? kCatalogGreen : kCatalogRed);
+        const bool limited = info.buildLimit < Workshop::CellCount;
+        const int built = limited ? World().BuiltCount(type) : 0;
+        const bool full = built >= info.buildLimit;
+        if (limited) Label(std::format("在场 {}/{}",built,info.buildLimit),x + 123,y + 17,14,full ? kCatalogRed : kCatalogGreen);
+        const std::string status = full ? "已达上限 · 拆除可换位" : affordable ? "点击图卡选择建造" : "阳光不足 · 可先选中";
+        g->FillRect(x + 9, y + h - 29, w - 18, 23, !full && affordable ? glm::vec4(221, 232, 190, 255) : glm::vec4(209, 201, 179, 255));
+        Label(status, x + 16, y + h - 25, 13, !full && affordable ? kCatalogGreen : kCatalogRed);
         mMachineGuideButtons[i]->Draw(g);
         if (hover && mCatalogNotice.empty()) detail = info.Description();
     }
-    if ((mCatalogCategory == 3 && World().Unlocked(Workshop::Machine::FireWatch))
-        || (mCatalogCategory == 4 && World().Unlocked(Workshop::Machine::Overdrive))) {
-        const bool support = mCatalogCategory == 4;
-        const bool cold = World().Unlocked(Workshop::Machine::CryoStation);
-        const auto source = !support ? Workshop::Machine::FireWatch : cold ? Workshop::Machine::Proximity : Workshop::Machine::HeavyProbe;
-        const auto target = !support ? Workshop::Machine::Feeder : cold ? Workshop::Machine::CryoStation : Workshop::Machine::Overdrive;
+    // 示例只能占用空卡位。支援设备已排到第三行，保留最后一格画接线，不覆盖可点击的设备。
+    if (slot == 8 && mCatalogCategory == 4 && World().Unlocked(Workshop::Machine::Overdrive)) {
+        using M = Workshop::Machine;
+        const auto pos = Layout(mCatalogCategory,slot).pos;
+        const float x = pos.x, y = pos.y;
+        const bool rail = World().Unlocked(M::Railgun);
+        const bool cold = !rail && World().Unlocked(M::CryoStation);
+        const auto target = rail ? M::Railgun : cold ? M::CryoStation : M::Overdrive;
+        g->FillRect(x,y,309,112,glm::vec4(219,227,184,255));
+        Label(rail ? "点名集火" : cold ? "越线就冷冻" : "重敌来袭就加速",x+12,y+10,17,kCatalogGreen);
+        DrawMachineImage(g,cold ? M::Proximity : M::HeavyProbe,x+20,y+36,.95f);
+        DrawMachineImage(g,target,x+224,y+36,.95f);
+        const auto wire = SignalWireColor(0,false);
+        g->DrawLine(x+81,y+63,x+213,y+63,wire);
+        g->DrawLine(x+206,y+57,x+213,y+63,wire);
+        g->DrawLine(x+206,y+69,x+213,y+63,wire);
+        Label("接 A",x+128,y+39,15,kCatalogInk);
+        Label(rail ? "探头和重炮选同一路、同一兵种。" : "两台设备选同一路。信号高时自动启动。",x+12,y+86,14,kCatalogGreen);
+    }
+    if (slot <= 6 && mCatalogCategory == 3 && World().Unlocked(Workshop::Machine::FireWatch)) {
+        const auto source = Workshop::Machine::FireWatch, target = Workshop::Machine::Feeder;
         g->FillRect(72,401,956,99,glm::vec4(219,227,184,255));
         DrawMachineImage(g,source,91,423,1.f);
-        const auto wire = SignalWireColor(support ? 0 : 1,false);
+        const auto wire = SignalWireColor(1,false);
         g->DrawLine(151,447,230,447,wire); g->DrawLine(223,440,230,447,wire); g->DrawLine(223,454,230,447,wire);
-        Label(support ? "接 A" : "接 B",170,419,16,kCatalogInk);
+        Label("接 B",170,419,16,kCatalogInk);
         DrawMachineImage(g,target,241,423,1.f);
-        Label(!support ? "缺弹就调度" : cold ? "越线就冷冻" : "重敌来袭就加速",333,414,19,kCatalogGreen);
-        Label(support ? (cold ? "越线感应器和冷冻发生器选同一路。先点「接 A」，再依次点感应器和发生器。"
-            : "重型敌情器和火力超频站选同一路。点「接 A」，再依次点敌情器和超频站。")
-            : "把装填口的方案 2 设为缺弹路线。先点「接 B」，再依次点火力检测器和装填口。",333,445,15);
-        Label(support ? "支援成功才耗储电。双击可手动启动，支援设备每台独立冷却，改装按株冷却。"
-            : "双击检测器设置目标和门槛。灯亮为高，能切换方案或自动启动支援。",333,472,14,kCatalogGreen);
+        Label("缺弹就调度",333,414,19,kCatalogGreen);
+        Label("把装填口的方案 2 设为缺弹路线。先点「接 B」，再依次点火力检测器和装填口。",333,445,15);
+        Label("双击检测器设置目标和门槛。灯亮为高，能切换方案或自动启动支援。",333,472,14,kCatalogGreen);
     }
     Label(detail.empty() ? Text("catalog.build_hint") : detail, 75, 532, 15,
         mCatalogNotice.empty() ? kCatalogInk : kCatalogRed);
@@ -261,6 +279,7 @@ int WorkshopScene::BuildPreviewIndex() const {
 }
 std::string WorkshopScene::BuildPreviewReason(int index) const {
     // 触屏选完机器后尚无指向格，也应在下一次轻点付款前看到将接续的余时。
+    if (auto limit = World().BuildLimitReason(mBuildType); !limit.empty()) return limit;
     const float cooldown = World().RebuildCooldown(mBuildType);
     if (index < 0 && cooldown > 0) return std::format("点空地重建 · 接续冷却 {:.1f} 秒",cooldown);
     if (index < 0) return "点空地放置机器";

@@ -38,22 +38,56 @@ void WorkshopScene::DrawPowerGrid(Graphics* g) {
     const auto& world = World();
     const bool preparing = world.State() == Workshop::Phase::Planning;
     const double stored = world.StoredElectricity(), capacity = world.StorageCapacity();
-    Label("总站 · 储电与发电", 125, 53, 25, kPowerGreen);
-    Label(WorkshopWeatherText(), 125, 96, 18);
-    Label(std::format("储电  {:.2f} / {:.2f} kWh", stored, capacity), 125, 139, 25, kPowerGreen);
-    g->FillRect(125, 183, 840, 16, glm::vec4(117, 112, 81, 255));
-    g->FillRect(125, 183, static_cast<float>(840 * stored / capacity), 16, kPowerGreen);
-    Label(std::format("{}发电 {:.1f} kW    负载 {:.1f} kW    净功率 {:+.1f} kW",
-        preparing ? "预估" : "实测", power.generation, power.demand, power.generation - power.demand), 125, 225, 20);
-    const float deficit = power.demand - power.generation;
-    Label(world.LegacyAssault() ? "旧袭击沿用原电网，结算后启用储电。"
-        : deficit > .001f ? std::format("按当前负载预计可供电 {:.0f} s", 3600 * stored / deficit)
-        : "当前发电足以覆盖负载", 125, 267, 18, deficit > 0 && stored < .1 ? kPowerRed : kPowerGreen);
-    Label(std::format("{}用电 {:.2f} kWh   发电 {:.2f} kWh   弃电 {:.2f} kWh",
-        preparing ? "上一波" : "本波", world.WaveConsumption(), world.WaveGeneration(), world.WaveSpill()), 125, 313, 17);
-    Label(std::format("本波电价 {} 阳光/度    已许可核电启动费 {} 阳光", world.ElectricityPrice(), world.ReactorStartTotal()), 125, 355, 17);
-    Label(Workshop::Text("power.storage_hint"), 125, 398, 16);
-    Label(Workshop::Text("power.price_hint"), 125, 437, 15);
+    const auto& meter = world.Meter();
+    const auto recent = world.RecentBalance(), balance = world.WaveBalance();
+    const bool draining = recent <= -.005;
+    const auto paper = glm::vec4(251,244,211,255);
+    const auto signedKwh = [](double value) { return std::format("{:+.2f}",std::abs(value) < .005 ? 0. : value); };
+    Label("总站 · 储电与发电", 125, 51, 25, kPowerGreen);
+    Label(WorkshopWeatherText(), 125, 88, 16);
+    Label(std::format("储电  {:.2f} / {:.2f} kWh", stored, capacity), 125, 120, 23, kPowerGreen);
+    Label(std::format("核电{}  {}/{} 台    共 {:.0f} kW", preparing ? "许可" : "运行",power.online,power.reactors,power.nuclear), 575, 125, 17);
+    g->FillRect(125, 160, 840, 12, glm::vec4(117, 112, 81, 255));
+    g->FillRect(125, 160, static_cast<float>(840 * stored / capacity), 12, !preparing && draining ? kPowerRed : kPowerGreen);
+
+    // 左栏只解释连续负载。右栏使用真实电池变化，电控和武器的瞬间用电也能在补回前被看见。
+    g->FillRect(125,187,413,97,paper);
+    g->FillRect(552,187,413,97,paper);
+    Label(std::format("{}发电 {:.1f} kW   加工需求 {:.1f} kW",preparing ? "预估" : "当前",power.generation,power.demand),139,197,16);
+    const float surplus = power.generation - power.demand;
+    Label(std::format("产线余量  {:+.1f} kW",surplus),139,224,20,surplus < -.001f ? kPowerRed : kPowerGreen);
+    Label(preparing ? "只预估当前产线，开波后另计支援用电" : std::format("实际供给产线 {:.1f} kW，不含支援直扣",power.supplied),139,255,15);
+    if (world.LegacyAssault()) Label("旧袭击仍沿用原电网，收波后切换。",566,224,16);
+    else if (preparing) {
+        Label("上波电池变化（不含波后购电）",566,197,16);
+        Label(std::format("净变化  {} kWh",signedKwh(balance)),566,224,20,balance < -.005 ? kPowerRed : kPowerGreen);
+        Label("支援直接扣储电，发电有余也可能掉电。",566,255,15);
+    } else {
+        Label(std::format("近 {:.1f} 秒电池变化 · 已含全部直扣",meter.SampleSeconds()),566,197,16);
+        Label(std::format("净变化  {} kWh",signedKwh(recent)),566,224,20,draining ? kPowerRed : kPowerGreen);
+        const bool shortfall = power.supplied + .001f < power.demand;
+        Label(shortfall ? "储电已不足，产线正在降速" : draining && meter.SampleSeconds() >= 2
+            ? std::format("按近期净耗，储电约可用 {:.0f} 秒",stored * meter.SampleSeconds() / -recent)
+            : "数据按游戏时间更新，包含满储弃电。",566,255,15,shortfall ? kPowerRed : kPowerInk);
+    }
+    Label(std::format("{}账单  ·  发电 {:.2f}    用电 {:.2f}    弃电 {:.2f}    净存 {} kWh",
+        preparing ? "上波" : "本波",world.WaveGeneration(),world.WaveConsumption(),world.WaveSpill(),signedKwh(balance)),
+        125,300,18,balance < -.005 ? kPowerRed : kPowerGreen);
+    if (meter.partial && preparing) {
+        Label("旧存档只记录了总用电量。下次开波后可查看各类设备的用电和峰值。",125,332,16);
+    } else {
+        Label(std::format("{} {:.2f} kWh    直接扣电 {:.2f} kWh    单秒直扣峰值 {:.2f} kWh",
+            meter.partial ? "加工及旧账" : "产线加工",std::max(0.,world.WaveConsumption()-meter.DirectKwh()),meter.DirectKwh(),meter.peakPulse),125,332,16);
+        std::string details = meter.partial ? "更新后直扣" : "直扣明细";
+        if (meter.direct.empty()) details += "   暂无";
+        for (const auto& [type,kwh] : meter.direct) details += std::format("   {} {:.2f}",Workshop::Describe(type).name,kwh);
+        const auto font = ResourceKeys::Fonts::FONT_FZCQ;
+        g->DrawText(details,font,15,kPowerInk,125,361,std::min(1.f,840.f/std::max(1.f,g->MeasureTextWidth(details,font,15))));
+        Label(std::format("加工峰值 {:.1f} kW    缺电降速 {:.1f} 秒",meter.peakDemand,meter.shortageSeconds),125,390,16);
+    }
+    Label(std::format("本波电价 {} 阳光/度    核电启动 {} 阳光",world.ElectricityPrice(),world.ReactorStartTotal()),565,390,16);
+    Label(Workshop::Text("power.storage_hint"),125,422,15);
+    Label(Workshop::Text("power.price_hint"),125,448,15);
     for (const int i : {1, 3}) {
         const double amount = world.Purchasable(i == 1 ? .25 : capacity);
         auto button = mGridDialog->GetButton(i);
@@ -81,7 +115,7 @@ void WorkshopScene::ResetPowerDemo(int mode) {
     }
     mPowerDemo->Build(41, M::PowerBox, 0); mPowerDemo->ConnectPower(Workshop::MainPowerSource, 41);
     for (int row = 0; row < 10; ++row) {
-        const int i = row * Workshop::MaxColumns + 2;
+        const int i = Workshop::FactoryIndex(row, 2);
         mPowerDemo->Build(i, M::Grower, 0); mPowerDemo->Build(i + 1, M::Feeder, 0);
         mPowerDemo->SetRoute(i + 1, row < 4 ? 0 : 1);
         mPowerDemo->ConnectPower(row < 4 ? Workshop::StarterPowerBox : 41, i);

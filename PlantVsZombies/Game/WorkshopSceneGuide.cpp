@@ -90,7 +90,7 @@ Lesson Explain(int topic, bool circuits) {
         const std::string key = std::string("guide.") + def.key;
         lesson.purpose = def.Description();
         lesson.steps = GuideSteps(key);
-        lesson.tip = Text(key + ".tip");
+        lesson.tip = fieldType == M::ShockMortar ? FormatText(key + ".tip", Workshop::MortarMaxTargets) : Text(key + ".tip");
         lesson.example = Text(key + ".example");
         if (Workshop::IsProbe(fieldType)) {
             if (fieldType == M::ChargeProbe) Chain(lesson, {topic, Topic(M::Not), Topic(M::PowerBox)}, Link::SignalA);
@@ -99,11 +99,28 @@ Lesson Explain(int topic, bool circuits) {
                 lesson.nodes[3].topic = Topic(M::Feeder);
             }
             else Chain(lesson, {topic, Topic(M::Feeder)}, Link::SignalB);
+        } else if (fieldType == M::Railgun) {
+            Gate(lesson,M::Or,M::HeavyProbe,M::HeavyProbe);
+            lesson.nodes[0].label = "2 路 · 叉车";
+            lesson.nodes[1].label = "3 路 · 铸帅";
+            lesson.nodes[2].pos = Vector(635,367);
+            lesson.nodes[3].pos = Vector(915,436);
+            lesson.nodes[3].topic = topic;
+            lesson.edges.push_back({1,3,Link::SignalB,"B"});
+        } else if (fieldType == M::ShockMortar) {
+            lesson.nodes = {{Topic(M::Switch),Vector(355,366),{}},{Topic(M::EnemySensor),Vector(355,458),{}},
+                {topic,Vector(853,411),{}}};
+            lesson.edges = {{0,2,Link::SignalA,"A"},{1,2,Link::SignalB,"B"}};
         } else {
             const auto trigger = fieldType == M::FieldRepair ? M::HealthProbe : fieldType == M::Overdrive ? M::HeavyProbe
                 : fieldType == M::Replanter ? M::Vacancy : M::Proximity;
             Chain(lesson, {Topic(trigger), topic}, Link::SignalA);
         }
+        return lesson;
+    }
+    if (fieldType == M::Xor) {
+        lesson = ReadLesson("guide.xor");
+        Gate(lesson,M::Xor,M::EnemySensor,M::EnemySensor);
         return lesson;
     }
     if (topic == Topic(M::WellPump)) {
@@ -428,7 +445,7 @@ void WorkshopScene::ImportLegacyTutorials() {
     for (const int topic : Workshop::GuideTopics(mGuideSeenWave)) {
         if (topic == Workshop::CommissionGuide || topic == Workshop::ReactorServiceGuide || topic == static_cast<int>(M::PressureGrower)
             || (topic >= static_cast<int>(M::DelayRelay) && topic <= static_cast<int>(M::WellPump))
-            || Workshop::IsFieldDevice(Workshop::TopicMachine(topic))
+            || Workshop::IsFieldDevice(Workshop::TopicMachine(topic)) || topic == Topic(M::Xor)
             || topic >= Workshop::PlantGuideBase + 8) continue;
         if (topic != Workshop::PowerGuide || mPowerGuideSeen) keys.push_back(Workshop::GuideKey(topic));
     }
@@ -536,7 +553,10 @@ void WorkshopScene::CheckGuideUnlocks() {
     std::vector<int> topics;
     if (World().CompletedWaves() > mGuideSeenWave)
         topics = Workshop::AvailableGuideTopics(World(), mGuideSeenWave);
-    // 已过解锁波次的老基地从工具栏主动查看新增电路，不再叠加一组强制弹窗。
+    // 已过解锁波次的基地合并补看新火控。旧探头保持原重型规则，选兵种的用法见重炮页。
+    if (mGuideSeenWave >= Workshop::Describe(M::ShockMortar).unlockWave)
+        for (const auto type : {M::ShockMortar, M::Railgun, M::Xor})
+            if (mGuideSeenWave >= Workshop::Describe(type).unlockWave && World().Unlocked(type)) topics.push_back(Topic(type));
     const int umbrella = PlantTopic(PlantType::PLANT_UMBRELLA);
     if (mGuideSeenWave >= Workshop::GuideUnlockWave(umbrella) && !TutorialSeen(Workshop::GuideKey(umbrella)))
         topics.push_back(umbrella);

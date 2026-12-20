@@ -30,7 +30,7 @@ public:
     bool IsCatalogOpen() const;
     /** 同一坐标变换供格位绘制、输入与 AutoTest 使用；返回逻辑画布坐标。 */
     Vector CellScreenCenter(int row, int column) const;
-    bool IsCellVisible(int row, int column) const { return !mFrontView && FactoryCellAt(CellScreenCenter(row, column)) == row * Workshop::MaxColumns + column; }
+    bool IsCellVisible(int row, int column) const { return !mFrontView && FactoryCellAt(CellScreenCenter(row, column)) == Workshop::FactoryIndex(row, column); }
 
 private:
     static constexpr float kGridX = 16, kGridY = 168; // 工厂视口起点，逻辑像素；上方保留工具状态条
@@ -114,7 +114,7 @@ private:
     std::shared_ptr<GameMessageBox> mMachineConfig;
     std::unordered_map<std::string, std::shared_ptr<Button>> mConfigControls;
     int mConfigMachine = -1;
-    std::shared_ptr<GameMessageBox> mPipeMap;
+    std::shared_ptr<GameMessageBox> mEnemyPicker, mPipeMap;
     int mPipeMapPump = -1; // 水管图上的待选井，确认后才更改当前管路
     std::string mConfigNotice;
     std::shared_ptr<Button> mFitButton, mZoomInButton, mZoomOutButton, mSidebarConfigButton, mAllQuotasButton;
@@ -177,6 +177,8 @@ private:
     void SelectLayoutSlot(int slot);
     void SetConstructionTool(Tool tool);
     bool ConstructionClick(int index);
+    void OpenEnemyPicker(int plan);
+    void DrawArtilleryConfig(Graphics* g);
     void DrawFieldConfig(Graphics* g);
     void ChangeFieldTarget(int kind, int direction);
     void BeginFieldBinding();

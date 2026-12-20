@@ -50,7 +50,7 @@ void TestWorkshopMaintenance() {
     for (auto& cell : fixture["state"]["cells"]) { cell["type"] = "empty"; cell["level"] = 1; cell["powerSource"] = -1; }
     fixture["state"]["completedWaves"] = 9;
     for (int i = 0; i < 25; ++i) {
-        const int index = i / 10 * MaxColumns + i % 10;
+        const int index = FactoryIndex(i / 10, i % 10);
         fixture["state"]["cells"][index]["type"] = "solar";
         fixture["state"]["cells"][index]["level"] = 3;
     }

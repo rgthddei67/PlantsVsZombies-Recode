@@ -81,7 +81,7 @@ void WorkshopScene::UpdateMaterialWarnings() {
         mMaterialWarnings[i] = std::move(warning);
     }
     if (fresh >= 0) {
-        mMaterialNotice = std::format("{}处来料/配置待检查 · ({},{}) {}", count, fresh / Workshop::MaxColumns + 1, fresh % Workshop::MaxColumns + 1, mMaterialWarnings[fresh]);
+        mMaterialNotice = std::format("{}处来料/配置待检查 · ({},{}) {}", count, Workshop::FactoryRow(fresh) + 1, Workshop::FactoryColumn(fresh) + 1, mMaterialWarnings[fresh]);
         mMaterialNoticeUntil = now + kWarningDuration; ++mMaterialNoticeCount;
     }
     if (count == 0) { mMaterialNotice.clear(); mMaterialNoticeUntil = 0; }
@@ -150,7 +150,7 @@ void WorkshopScene::DrawToolbarIcons(Graphics* g) {
         // 在机器、接线和操作高亮之后绘制，放到上沿中央，避开两侧 A/B 端口。
         g->PushClipRect(16, 168, 780, 410);
         for (int i = 0; i < Workshop::CellCount; ++i) if (!mMaterialWarnings[i].empty()) {
-            auto point = CellScreenCenter(i / Workshop::MaxColumns, i % Workshop::MaxColumns);
+            auto point = CellScreenCenter(Workshop::FactoryRow(i), Workshop::FactoryColumn(i));
             point.y -= 28 * mMapZoom;
             g->FillCircle(point.x, point.y, 9, glm::vec4(255, 235, 144, 255));
             g->FillCircle(point.x, point.y, 7, kWarning);

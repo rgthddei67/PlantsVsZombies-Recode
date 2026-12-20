@@ -275,6 +275,11 @@
         }
       ]
     },
+    { "op": "wait_frames", "value": 5 },
+    { "op": "assert_state", "path": "workshop.guideTopic", "equals": 43 },
+    { "op": "workshop", "action": "guide_close" },
+    { "op": "wait_frames", "value": 4 },
+    { "op": "assert_state", "path": "workshop.modalOpen", "equals": false },
     {
       "op": "click",
       "target": "workshop_control",

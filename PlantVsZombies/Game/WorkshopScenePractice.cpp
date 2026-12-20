@@ -17,7 +17,7 @@ void Label(const std::string& text, float x, float y, int size = 16, glm::vec4 c
 const std::string& ButtonText(const std::string& key) {
     return Text("practice.button." + key);
 }
-Vector Center(int index) { return Vector(kPracticeX + (index % Workshop::MaxColumns + .5f) * kPracticeCell, kPracticeY + (index / Workshop::MaxColumns + .5f) * kPracticeCell); }
+Vector Center(int index) { return Vector(kPracticeX + (Workshop::FactoryColumn(index) + .5f) * kPracticeCell, kPracticeY + (Workshop::FactoryRow(index) + .5f) * kPracticeCell); }
 }
 
 void WorkshopScene::ClosePractice() {
@@ -48,7 +48,7 @@ void WorkshopScene::OpenPractice(int lesson) {
     button("run", ButtonText("run"), 754, 182, 130, [this] { PracticeAction("run"); });
     button("tick", ButtonText("tick"), 896, 182, 136, [this] { PracticeAction("tick"); });
     for (int row = 0; row < 3; ++row) for (int col = 0; col < 8; ++col) {
-        const int index = row * Workshop::MaxColumns + col;
+        const int index = Workshop::FactoryIndex(row, col);
         button("cell_" + std::to_string(index), "", kPracticeX + col * kPracticeCell, kPracticeY + row * kPracticeCell, kPracticeCell - 2,
             [this, index] { PracticeAction("cell", index); }, kPracticeCell - 2);
     }
@@ -174,7 +174,7 @@ void WorkshopScene::DrawPractice(Graphics* g) {
     else Label(lesson >= 2 ? Text("practice.panel.signal")
         : Text("practice.panel.production"), 72, 162, 13);
     for (int row = 0; row < 3; ++row) for (int col = 0; col < 8; ++col) {
-        const int index = row * Workshop::MaxColumns + col; const auto center = Center(index);
+        const int index = Workshop::FactoryIndex(row, col); const auto center = Center(index);
         const auto& cell = model.Cells()[index];
         g->FillRect(center.x - 36, center.y - 36, 70, 70, glm::vec4(150, 170, 100, 255));
         g->DrawRect(center.x - 36, center.y - 36, 70, 70, glm::vec4(100, 123, 65, 255));
@@ -185,13 +185,13 @@ void WorkshopScene::DrawPractice(Graphics* g) {
         if (index == mPractice->Selected() || index == mPractice->HighlightCell() || index == mPractice->Source())
             for (int edge = 0; edge < 3; ++edge) g->DrawRect(center.x - 35 + edge, center.y - 35 + edge, 68 - edge * 2, 68 - edge * 2, index == mPractice->HighlightCell() ? kPracticeGold : glm::vec4(75, 206, 225, 255));
     }
-    for (int i = 0; i < 3 * Workshop::MaxColumns; ++i) if (i % Workshop::MaxColumns < 8 && model.Cells()[i].powerSource != -1) {
+    for (int i = 0; i < Workshop::FactoryIndex(3, 0); ++i) if (Workshop::FactoryColumn(i) < 8 && model.Cells()[i].powerSource != -1) {
         const int source = model.Cells()[i].powerSource;
         const auto from = source == Workshop::MainPowerSource ? mPracticeControls.at("practice_station")->GetCenter() : Center(source);
         const auto to = Center(i);
         for (int d = 0; d < 2; ++d) g->DrawLine(from.x, from.y + (source == Workshop::MainPowerSource ? 0 : 24) + d, to.x, to.y + 24 + d, kPracticeGold);
     }
-    for (int i = 0; i < 3 * Workshop::MaxColumns; ++i) if (i % Workshop::MaxColumns < 8) {
+    for (int i = 0; i < Workshop::FactoryIndex(3, 0); ++i) if (Workshop::FactoryColumn(i) < 8) {
         const auto& c = model.Cells()[i];
         for (int port = 0; port < 2; ++port) if (c.inputs[port] >= 0) {
             const auto from = Center(c.inputs[port]), to = Center(i);

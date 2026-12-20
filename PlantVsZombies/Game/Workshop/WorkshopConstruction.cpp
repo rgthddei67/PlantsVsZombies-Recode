@@ -30,6 +30,7 @@ void CopySettings(Cell& to, const Cell& from) {
     to.counterMode = from.counterMode; to.counterOutput = from.counterOutput;
     to.setting = from.setting; to.upperSetting = from.upperSetting;
     to.field = {from.field.column, from.field.shell, from.field.species};
+    to.field.enemies = from.field.enemies;
     to.field.bound = from.field.bound;
     to.field.disarmed = from.field.disarmed;
 }
@@ -41,7 +42,7 @@ bool ValidLayout(const Layout& layout) {
     for (const auto& part : layout.parts) {
         const auto& c = part.config;
         const int i = part.offset;
-        if (i < 0 || i >= CellCount || i / MaxColumns >= layout.height || i % MaxColumns >= layout.width
+        if (i < 0 || i >= CellCount || FactoryRow(i) >= layout.height || FactoryColumn(i) >= layout.width
             || used[i] || c.type <= M::Empty || c.type >= M::Count || c.direction < 0 || c.direction > 3
             || c.level < 1 || c.level > MaxUpgradeLevel || (c.level != 1 && !CanUpgradeMachine(c.type))
             || c.route2 < 0 || c.route2 >= Rows || c.filter < -1 || c.filter >= ItemCount
@@ -57,8 +58,8 @@ bool ValidLayout(const Layout& layout) {
             if (f != static_cast<int>(Ammo::Melon) && f != static_cast<int>(Ammo::IceMelon)) return false;
         used[i] = true; owners[i] = c.type;
         if (c.type == M::Reactor) {
-            if (i % MaxColumns + 1 >= layout.width || used[i + 1]) return false;
-            used[i + 1] = true;
+            if (FactoryColumn(i) + 1 >= layout.width || used[RightCell(i)]) return false;
+            used[RightCell(i)] = true;
         }
     }
     auto owner = [&](int i) { return i >= 0 && i < CellCount ? owners[i] : M::Empty; };
@@ -85,6 +86,7 @@ nlohmann::json Layout::Save() const {
             {"setting",c.setting},{"upper",c.upperSetting},{"counter",static_cast<int>(c.counterMode)},
             {"output",static_cast<int>(c.counterOutput)},{"column",c.field.column},{"shell",c.field.shell},{"species",c.field.species},
             {"bound",c.field.bound},{"disarmed",c.field.disarmed}});
+        if (c.type == M::HeavyProbe || c.type == M::Railgun) list.back()["enemies"] = c.field.enemies;
     }
     return {{"width",width},{"height",height},{"parts",std::move(list)}};
 }
@@ -96,7 +98,7 @@ Layout Layout::Read(const nlohmann::json& data) {
         const auto& list = data.at("parts");
         if (!list.is_array() || list.size() > CellCount) return {};
         auto number = [](const nlohmann::json& n) {
-            if (!n.is_number_integer() || n < -2 || n > 1000000) throw std::invalid_argument("施工图数值错误");
+            if (!n.is_number_integer() || n < AnyEnemy || n > 1000000) throw std::invalid_argument("施工图数值错误");
             return n.get<int>();
         };
         auto pair = [&](const nlohmann::json& a) {
@@ -118,6 +120,7 @@ Layout Layout::Read(const nlohmann::json& data) {
             if (c.counterMode < CounterMode::Signal || c.counterMode > CounterMode::Transferred
                 || c.counterOutput < CounterOutput::Hold || c.counterOutput > CounterOutput::Toggle) return {};
             c.field = {number(j.at("column")),j.at("shell").get<bool>(),number(j.at("species"))};
+            if (j.contains("enemies")) c.field.enemies = pair(j.at("enemies"));
             c.field.bound = j.at("bound").get<bool>(); c.field.disarmed = j.at("disarmed").get<bool>();
         }
     } catch (const std::exception&) { return {}; }
@@ -138,9 +141,9 @@ nlohmann::json ReadLayoutLibrary(const nlohmann::json& document) {
 std::vector<int> World::SelectedMachines(int first, int last) const {
     std::vector<int> indices;
     if (!Valid(first) || !Valid(last)) return indices;
-    for (int r = std::min(first / MaxColumns, last / MaxColumns); r <= std::max(first / MaxColumns, last / MaxColumns); ++r)
-        for (int c = std::min(first % MaxColumns, last % MaxColumns); c <= std::max(first % MaxColumns, last % MaxColumns); ++c) {
-            const int id = FootprintOwner(r * MaxColumns + c);
+    for (int r = std::min(FactoryRow(first), FactoryRow(last)); r <= std::max(FactoryRow(first), FactoryRow(last)); ++r)
+        for (int c = std::min(FactoryColumn(first), FactoryColumn(last)); c <= std::max(FactoryColumn(first), FactoryColumn(last)); ++c) {
+            const int id = FootprintOwner(FactoryIndex(r, c));
             if (mCells[id].type != M::Empty && (indices.empty() || indices.back() != id)) indices.push_back(id);
         }
     return indices;
@@ -149,19 +152,22 @@ std::vector<int> World::SelectedMachines(int first, int last) const {
 Layout World::CaptureLayout(int first, int last) const {
     const auto cells = SelectedMachines(first, last);
     if (cells.empty()) return {};
-    int x = std::min(first % MaxColumns,last % MaxColumns), right = std::max(first % MaxColumns,last % MaxColumns);
-    const int y = std::min(first / MaxColumns,last / MaxColumns);
+    int x = std::min(FactoryColumn(first),FactoryColumn(last)), right = std::max(FactoryColumn(first),FactoryColumn(last));
+    const int y = std::min(FactoryRow(first),FactoryRow(last));
     for (int i : cells) {
-        x = std::min(x,i % MaxColumns);
-        right = std::max(right,i % MaxColumns + (mCells[i].type == M::Reactor));
+        x = std::min(x,FactoryColumn(i));
+        right = std::max(right,FactoryColumn(i) + (mCells[i].type == M::Reactor));
     }
-    const int origin = y * MaxColumns + x;
-    auto relative = [&](int id) { return std::binary_search(cells.begin(),cells.end(),id) ? id - origin : -1; };
-    Layout layout{right - x + 1, std::abs(first / MaxColumns - last / MaxColumns) + 1, {}};
+    // 按屏幕行列框选后的编号跨区不再单调。只保留框内的机器引用。
+    std::array<int, CellCount> offsets;
+    offsets.fill(-1);
+    for (int id : cells) offsets[id] = FactoryIndex(FactoryRow(id) - y, FactoryColumn(id) - x);
+    auto relative = [&](int id) { return id < 0 ? -1 : offsets[id]; };
+    Layout layout{right - x + 1, std::abs(FactoryRow(first) - FactoryRow(last)) + 1, {}};
     for (int i : cells) {
         auto& part = layout.parts.emplace_back();
         const auto& from = mCells[i]; auto& c = part.config;
-        part.offset = i - origin; c.type = from.type; c.level = from.level; c.direction = from.direction;
+        part.offset = relative(i); c.type = from.type; c.level = from.level; c.direction = from.direction;
         CopySettings(c,from);
         c.powerSource = from.powerSource == MainPowerSource ? MainPowerSource : relative(from.powerSource);
         for (int port = 0; port < 2; ++port) {
@@ -229,6 +235,7 @@ Quote World::LayoutQuote(const Layout& layout) const {
     Quote q;
     if (!ValidLayout(layout) || mPhase == Phase::Dead) { q.error = "没有可用的施工图"; return q; }
     bool freeGrower = mCommissions.FreeUses(Blueprint::PressureGrower) > 0;
+    std::array<int, static_cast<size_t>(M::Count)> additions{};
     for (const auto& p : layout.parts) {
         const auto& c = p.config;
         const auto& def = Describe(c.type);
@@ -244,28 +251,37 @@ Quote World::LayoutQuote(const Layout& layout) const {
             const auto* plant = FindPlant(static_cast<PlantType>(c.field.species));
             if (plant && !PlantUnlocked(*this,*plant)) q.error = std::format("尚未解锁{}",plant->name);
         }
+        ++additions[static_cast<size_t>(c.type)];
         if (freeGrower && c.type == M::PressureGrower) freeGrower = false;
         else q.cost += def.cost;
         for (int level = 1; level < c.level; ++level) q.cost += UpgradeCost(def.cost,level);
         for (int pump : p.pumps) if (pump >= 0) q.cost += ReactorPipeCost;
         ++q.count;
     }
+    // 预览整张图累计需求，避免同一张图中的每台炮分别通过单建检查。
+    for (size_t i = 0; i < additions.size() && q.error.empty(); ++i)
+        if (additions[i]) q.error = BuildLimitReason(static_cast<M>(i), additions[i]);
     if (q.error.empty() && (layout.width > mColumns || layout.height > mRows)) q.error = "厂区太小，请先扩建";
     if (q.error.empty() && q.cost > mEnergy) q.error = std::format("还差 {} 阳光", q.cost - static_cast<int>(mEnergy));
     return q;
 }
 
+/** 施工图沿用厂区的分区编号，落地时以左上角为原点重新计算格位。 */
+static int PasteIndex(int origin, int offset) {
+    return FactoryIndex(FactoryRow(origin) + FactoryRow(offset), FactoryColumn(origin) + FactoryColumn(offset));
+}
+
 Quote World::PasteQuote(const Layout& layout, int origin) const {
     auto q = LayoutQuote(layout);
     if (!q.Ready()) return q;
-    if (!Valid(origin) || origin % MaxColumns + layout.width > mColumns || origin / MaxColumns + layout.height > mRows) {
+    if (!Valid(origin) || FactoryColumn(origin) + layout.width > mColumns || FactoryRow(origin) + layout.height > mRows) {
         q.error = "请把整张图放进厂区";
         return q;
     }
     for (const auto& p : layout.parts) {
-        const int i = origin + p.offset;
-        if (FootprintOwner(i) != i || mCells[i].type != M::Empty || (p.config.type == M::Reactor && mCells[i+1].type != M::Empty)) {
-            q.error = std::format("第 {} 行第 {} 列已占用",i / MaxColumns + 1,i % MaxColumns + 1);
+        const int i = PasteIndex(origin, p.offset);
+        if (FootprintOwner(i) != i || mCells[i].type != M::Empty || (p.config.type == M::Reactor && mCells[RightCell(i)].type != M::Empty)) {
+            q.error = std::format("第 {} 行第 {} 列已占用",FactoryRow(i) + 1,FactoryColumn(i) + 1);
             break;
         }
     }
@@ -278,18 +294,18 @@ bool World::Paste(const Layout& layout, int origin) {
     // 先建齐全部主体再接线，支持环路、反向接线与双管共井。任一步失败均丢弃副本。
     for (const auto& p : layout.parts) {
         const auto& c = p.config;
-        const int i = origin + p.offset;
+        const int i = PasteIndex(origin, p.offset);
         if (!next->Build(i,c.type,c.direction)) return false;
         for (int level = 1; level < c.level; ++level) if (!next->Upgrade(i)) return false;
         CopySettings(next->mCells[i],c);
     }
     for (const auto& p : layout.parts) {
         const auto& c = p.config;
-        const int i = origin + p.offset;
-        if (c.powerSource != -1 && !next->ConnectPower(c.powerSource == MainPowerSource ? MainPowerSource : origin + c.powerSource,i)) return false;
+        const int i = PasteIndex(origin, p.offset);
+        if (c.powerSource != -1 && !next->ConnectPower(c.powerSource == MainPowerSource ? MainPowerSource : PasteIndex(origin, c.powerSource),i)) return false;
         for (int port = 0; port < 2; ++port) {
-            if (c.inputs[port] >= 0 && !next->Connect(origin + c.inputs[port],i,port)) return false;
-            if (p.pumps[port] >= 0 && !next->ConnectPipe(i,port,origin + p.pumps[port])) return false;
+            if (c.inputs[port] >= 0 && !next->Connect(PasteIndex(origin, c.inputs[port]),i,port)) return false;
+            if (p.pumps[port] >= 0 && !next->ConnectPipe(i,port,PasteIndex(origin, p.pumps[port]))) return false;
         }
     }
     *this = std::move(*next);

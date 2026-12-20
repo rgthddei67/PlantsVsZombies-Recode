@@ -11,10 +11,10 @@ inline constexpr int ReactorServiceGuide = 44; // 核电现场抢修和准备期
 
 /** 40～44 是既有专题页；扩展设备另占一段，保留旧图解入口与页号。 */
 constexpr int MachineTopic(Machine type) {
-    return static_cast<int>(type) + (IsFieldDevice(type) ? 20 : 0);
+    return static_cast<int>(type) + (type >= Machine::Proximity ? 20 : 0);
 }
 constexpr Machine TopicMachine(int topic) {
-    if (topic >= MachineTopic(Machine::Proximity) && topic <= MachineTopic(Machine::Controller))
+    if (topic >= MachineTopic(Machine::Proximity) && topic < MachineTopic(Machine::Count))
         return static_cast<Machine>(topic - 20);
     return topic >= 0 && topic <= static_cast<int>(Machine::WellPump) ? static_cast<Machine>(topic) : Machine::Count;
 }

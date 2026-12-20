@@ -69,7 +69,7 @@ void WorkshopScene::LocateScheduledReactors() {
         return;
     }
     mSelected = static_cast<int>(first - cells.begin());
-    const int row = mSelected / Workshop::MaxColumns, col = mSelected % Workshop::MaxColumns;
+    const int row = Workshop::FactoryRow(mSelected), col = Workshop::FactoryColumn(mSelected);
     if (!IsCellVisible(row, col) || !IsCellVisible(row, col + 1)) {
         mMapOffset = Vector(kViewW / 2 - (col + 1) * kCellW * mMapZoom, kViewH / 2 - (row + .5f) * kCellH * mMapZoom);
         ClampFactoryCamera();
@@ -106,8 +106,8 @@ void WorkshopScene::DrawPowerNetwork(Graphics* g) {
                 const int well = r.pumps[p];
                 if (well < 0 || (i != mSelected && well != mSelected)) continue;
                 const auto offset = Vector(0, (p ? -10.f : -16.f) * mMapZoom);
-                const auto from = CellScreenCenter(well / Workshop::MaxColumns, well % Workshop::MaxColumns) + offset;
-                const auto to = CellScreenCenter(i / Workshop::MaxColumns, i % Workshop::MaxColumns) + offset;
+                const auto from = CellScreenCenter(Workshop::FactoryRow(well), Workshop::FactoryColumn(well)) + offset;
+                const auto to = CellScreenCenter(Workshop::FactoryRow(i), Workshop::FactoryColumn(i)) + offset;
                 g->DrawLine(from.x, from.y, to.x, to.y, r.loose[p] ? glm::vec4(198,98,48,255) : glm::vec4(48,153,164,255));
             }
         }
@@ -121,9 +121,9 @@ void WorkshopScene::DrawPowerNetwork(Graphics* g) {
         for (int i = 0; i < Workshop::CellCount; ++i) {
             const auto& c = World().Cells()[i];
             if (c.powerSource == -1 || !ShowWire(c.powerSource, i, -1)) continue;
-            const auto end = CellScreenCenter(i / Workshop::MaxColumns, i % Workshop::MaxColumns) + Vector(0, 23 * mMapZoom);
+            const auto end = CellScreenCenter(Workshop::FactoryRow(i), Workshop::FactoryColumn(i)) + Vector(0, 23 * mMapZoom);
             const auto start = c.powerSource == Workshop::MainPowerSource ? mPowerSourceButton->GetCenter()
-                : CellScreenCenter(c.powerSource / Workshop::MaxColumns, c.powerSource % Workshop::MaxColumns) + Vector(0, 23 * mMapZoom);
+                : CellScreenCenter(Workshop::FactoryRow(c.powerSource), Workshop::FactoryColumn(c.powerSource)) + Vector(0, 23 * mMapZoom);
             const bool focus = mTracedWire.has_value() || mTool == Tool::Power || i == selectedBox || c.powerSource == selectedBox;
             if (mTracedWire) {
                 for (int offset = -2; offset <= 2; ++offset)
@@ -138,7 +138,7 @@ void WorkshopScene::DrawPowerNetwork(Graphics* g) {
     // 查线时用屏幕像素绘制端口和虚线，缩小大工厂仍能看清 A/B。
     if (mTracedWire && mTracedWire->port >= 0) {
         const auto& wire = *mTracedWire;
-        const auto center = [&](int i) { return CellScreenCenter(i / Workshop::MaxColumns, i % Workshop::MaxColumns); };
+        const auto center = [&](int i) { return CellScreenCenter(Workshop::FactoryRow(i), Workshop::FactoryColumn(i)); };
         const auto from = center(wire.source) + Vector(0, -20 * mMapZoom);
         const auto to = center(wire.target) + Vector((-14 + 28 * wire.port) * mMapZoom, -20 * mMapZoom);
         g->PushClipRect(kGridX, kGridY, kViewW, kViewH);
@@ -159,7 +159,7 @@ void WorkshopScene::DrawPowerNetwork(Graphics* g) {
             powered = c.powerSource >= 0 && network.branches[c.powerSource].enabled && network.branches[c.powerSource].speed > 0;
         if (mTracedWire && (mTracedWire->port >= 0 || (i != mTracedWire->target && i != mTracedWire->source))) continue;
         if (powered && !PowerLayerVisible()) continue;
-        const auto p = CellScreenCenter(i / Workshop::MaxColumns, i % Workshop::MaxColumns) + Vector(0, 23 * mMapZoom);
+        const auto p = CellScreenCenter(Workshop::FactoryRow(i), Workshop::FactoryColumn(i)) + Vector(0, 23 * mMapZoom);
         g->FillRect(p.x - 9, p.y - 8, 18, 16, powered ? glm::vec4(51, 68, 43, 255) : kNoPower);
         g->DrawRect(p.x - 9, p.y - 8, 18, 16, kCable);
         DrawUtilityIcon(g, "power", p.x - 6, p.y - 6, 12);
@@ -170,7 +170,7 @@ void WorkshopScene::DrawPowerNetwork(Graphics* g) {
         for (int p = 0; p < 2; ++p) {
             const int well = pumps[p];
             if (well < 0 || (p == 1 && well == pumps[0])) continue;
-            const auto center = CellScreenCenter(well / Workshop::MaxColumns, well % Workshop::MaxColumns);
+            const auto center = CellScreenCenter(Workshop::FactoryRow(well), Workshop::FactoryColumn(well));
             DrawWellMarker(g, center - Vector(size / 2, size / 2), size, well == pumps[0], well == pumps[1]);
         }
     }
@@ -198,7 +198,7 @@ std::string WorkshopScene::WireDescription(const WireLink& wire) const {
     const auto name = [&](int cell) -> std::string {
         if (cell == Workshop::MainPowerSource) return "总站";
         return std::format("{} ({}行{}列)", Workshop::Describe(World().Cells()[cell].type).name,
-            cell / Workshop::MaxColumns + 1, cell % Workshop::MaxColumns + 1);
+            Workshop::FactoryRow(cell) + 1, Workshop::FactoryColumn(cell) + 1);
     };
     if (wire.port >= 0) return std::format("信号　{} → {} · {}口", name(wire.source), name(wire.target), wire.port ? "B" : "A");
     const auto type = World().Cells()[wire.target].type;
@@ -249,11 +249,11 @@ void WorkshopScene::FocusWire(int row) {
     if (index < 0 || index >= static_cast<int>(mListedWires.size())) return;
     mTracedWire = mListedWires[index];
     mTool = Tool::Inspect; mWireSource = -1;
-    const auto visible = [this](int i) { return i < 0 || IsCellVisible(i / Workshop::MaxColumns, i % Workshop::MaxColumns); };
+    const auto visible = [this](int i) { return i < 0 || IsCellVisible(Workshop::FactoryRow(i), Workshop::FactoryColumn(i)); };
     if (!visible(mTracedWire->source) || !visible(mTracedWire->target)) {
         const int end = mTracedWire->target, start = mTracedWire->source >= 0 ? mTracedWire->source : end;
-        const Vector a((start % Workshop::MaxColumns + .5f) * kCellW, (start / Workshop::MaxColumns + .5f) * kCellH);
-        const Vector b((end % Workshop::MaxColumns + .5f) * kCellW, (end / Workshop::MaxColumns + .5f) * kCellH);
+        const Vector a((Workshop::FactoryColumn(start) + .5f) * kCellW, (Workshop::FactoryRow(start) + .5f) * kCellH);
+        const Vector b((Workshop::FactoryColumn(end) + .5f) * kCellW, (Workshop::FactoryRow(end) + .5f) * kCellH);
         mMapZoom = std::min({mMapZoom, kViewW / (std::abs(b.x - a.x) + 2 * kCellW), kViewH / (std::abs(b.y - a.y) + 2 * kCellH)});
         mMapOffset = Vector(kViewW * .5f, kViewH * .5f) - (a + b) * (.5f * mMapZoom);
         ClampFactoryCamera();
@@ -270,7 +270,7 @@ void WorkshopScene::DrawWireList(Graphics* g) {
     g->FillRect(100, 35, 900, 530, glm::vec4(235, 225, 184, 255));
     g->DrawRect(100, 35, 900, 530, glm::vec4(64, 95, 45, 255));
     const auto title = mSelected < 0 ? std::string("总站") : std::format("{} · {}行{}列", Workshop::Describe(World().Cells()[mSelected].type).name,
-        mSelected / Workshop::MaxColumns + 1, mSelected % Workshop::MaxColumns + 1);
+        Workshop::FactoryRow(mSelected) + 1, Workshop::FactoryColumn(mSelected) + 1);
     label("查线 · " + title, 132, 53, 23);
     label(!mWireNotice.empty() ? mWireNotice : mListedWires.empty() ? "这台设备尚未接线。" : "点线路查看两端，点右侧断开这条连接。", 134, 97, 15);
     const int count = static_cast<int>(mListedWires.size()), pages = std::max(1, (count + 7) / 8);

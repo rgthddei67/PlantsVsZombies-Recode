@@ -34,7 +34,7 @@ namespace {
 #if defined(__ANDROID__)
 constexpr Uint32 kWorkshopToolbarCommand = 0x8000; // 与 GameActivity 共用的 SDL 用户命令，参数 1 进入工坊、0 离开
 #endif
-constexpr float kMinZoom = 0.3f, kMaxZoom = 2.0f; // 工厂缩放范围，不影响前线或 UI
+constexpr float kMinZoom = .26f, kMaxZoom = 2.0f; // 工厂最小倍率须容纳东扩后的完整厂区
 constexpr float kFrontY = 88, kFrontRowHeight = 100; // 沿用平地草坪的五行边界，逻辑像素
 constexpr float kAutosaveSeconds = 5; // 活跃游玩时自动保存间隔，单位：秒
 constexpr Uint64 kBreachNoticeMs = 4500; // 非致命入侵提示的实际显示时长，毫秒
@@ -250,7 +250,7 @@ void WorkshopScene::OnEnter() {
     mChoosingDifficulty = mFirstVisit && (!GameAPP::mAutoTestMode || TestDriver::GetInstance().WorkshopDifficultyDialog());
     auto& resources = ResourceManager::GetInstance();
     mResourcesReady = resources.HasReanimation(ResourceKeys::Reanimations::REANIM_CRAZY_DAVE)
-        && resources.HasReanimation("NormalZombie") && resources.HasReanimation("PeaShooter") && resources.HasReanimation("SnowPeaShooter") && resources.HasReanimation("FirePea");
+        && resources.HasReanimation("NormalZombie") && resources.HasReanimation("PeaShooter") && resources.HasReanimation("SnowPeaShooter");
     for (const auto& threat : Workshop::Threats)
         mResourcesReady = resources.HasReanimation(GameDataManager::GetInstance().GetZombieAnimName(threat.type)) && mResourcesReady;
     for (const auto& elite : Workshop::Elites)
@@ -268,6 +268,10 @@ void WorkshopScene::OnEnter() {
             mResourcesReady = resources.GetTexture(std::format("PARTICLE_WORKSHOP{}HEADOFF{}", role, suffix), false) && mResourcesReady;
     // 身体动画注册成功并不代表独立枪头、投掷物和随耐久换图的装备可用。
     mResourcesReady = resources.HasReanimation("PressureShooterHead") && mResourcesReady;
+    mResourcesReady = resources.HasReanimation(ResourceKeys::Reanimations::REANIM_FIREPEA)
+        && resources.HasReanimation(ResourceKeys::Reanimations::REANIM_JALAPENO_FIRE) && mResourcesReady;
+    for (const char* key : {"PARTICLE_WINDSTREAK","PARTICLE_EQUIPMENT_FLASH","PARTICLE_EXPLOSIONCLOUD","PARTICLE_BLASTMARK"})
+        mResourcesReady = resources.GetTexture(key,false) && mResourcesReady;
     for (const char* key : {"IMAGE_PRESSURE_TANK", "IMAGE_REANIM_PRESSURE_BARREL", "IMAGE_PRESSURE_PROJECTILE",
         "IMAGE_SLUDGE_GEAR", "IMAGE_SLUDGE_PROJECTILE", "IMAGE_SLUDGE_SPLAT", "IMAGE_CRYSTALHORN_INTACT",
         "IMAGE_CRYSTALHORN_CRACKED", "IMAGE_REANIM_ZOMBIE_ELITEJACKBOX_BOX", "IMAGE_LOTUSPARASOL_INTACT",
@@ -413,7 +417,7 @@ int WorkshopScene::FactoryCellAt(Vector screen) const {
     if (!IsFactoryPointer(screen)) return -1;
     const auto point = FactoryPoint(screen);
     const int col = static_cast<int>(std::floor(point.x / kCellW)), row = static_cast<int>(std::floor(point.y / kCellH));
-    return col >= 0 && col < World().Columns() && row >= 0 && row < World().FactoryRows() ? row * Workshop::MaxColumns + col : -1;
+    return col >= 0 && col < World().Columns() && row >= 0 && row < World().FactoryRows() ? Workshop::FactoryIndex(row, col) : -1;
 }
 
 /** 视图留出场外装饰余量，限制拖动范围；它不改变格位、线路和真实前线坐标。 */
@@ -447,10 +451,10 @@ void WorkshopScene::CreateControls() {
     MakeButton("　保存返回", 752, 52, 150, [this] { if (SaveBase(true)) mPending = Pending::Back; });
     mViewButton = MakeButton("　前线", 916, 52, 165, [this] { SetFrontView(!mFrontView); });
     mCommissionsButton = MakeButton("戴夫委托", 624, 52, 114, [this] { OpenCommissions(); }, 35, 15);
+    mGridButton = MakeButton("电网", 780, 10, 300, [this] { OpenPowerGrid(); }, 33, 16);
     const size_t firstFactoryControl = mUIManager.GetButtonCount();
     mPowerSourceButton = MakeButton("总站", 580, 132, 100, [this] { SelectPowerStation(); }, 29, 14);
     mPowerWireButton = MakeButton("接电 [P]", 688, 132, 102, [this] { SelectTool(Tool::Power); }, 29, 14);
-    mGridButton = MakeButton("电网", 780, 10, 300, [this] { OpenPowerGrid(); }, 33, 16);
     mInspectButton = MakeButton("　查看", 20, 92, 75, [this] { SelectTool(Tool::Inspect); });
     mRemoveButton = MakeButton("　拆除", 100, 92, 75, [this] { SelectTool(Tool::Remove); });
     mRotateButton = MakeButton("　旋转 R", 180, 92, 90, [this] { RotateMachine(TouchControls() ? mSelected : HoveredMachine()); });
@@ -499,6 +503,8 @@ void WorkshopScene::SetFrontView(bool front) {
     mFrontView = front;
     if (mTouchActionButton) mTouchActionButton->SetPosition(front ? Vector(462, 48) : Vector(450, 129));
     if (mSpeedSlider) mSpeedSlider->SetPosition(Vector(960, front ? 62.0f : 102.0f));
+    mGridButton->SetPosition(front ? Vector(615,48) : Vector(780,10));
+    mGridButton->SetSize(front ? Vector(248,31) : Vector(300,33));
     for (const auto& button : mFactoryControls) { button->SetEnabled(!front); button->SetSkipDraw(front); }
     for (const auto& button : mQuickButtons) button->SetSkipDraw(true);
     for (const auto& button : mFrontControls) { button->SetEnabled(front); button->SetSkipDraw(!front); }
@@ -564,6 +570,10 @@ std::shared_ptr<Button> WorkshopScene::GetControlButton(const std::string& actio
     if (action == "buy_power") return mGridDialog && mGridDialog->IsActive() ? mGridDialog->GetButton(1) : nullptr;
     if (action == "grid_guide") return mGridDialog && mGridDialog->IsActive() ? mGridDialog->GetButton(2) : nullptr;
     for (int i = 0; i < 3; ++i) if (action == "power_demo_" + std::to_string(i)) return mGuide && mGuide->IsActive() ? mGuide->GetButton(13 + i) : nullptr;
+    if (mEnemyPicker && mEnemyPicker->IsActive()) {
+        for (size_t i = 0; i < Workshop::EnemyChoices.size(); ++i)
+            if (action == "enemy_pick_" + std::to_string(Workshop::EnemyChoices[i].id)) return mEnemyPicker->GetButton(i+1);
+    }
     if (auto found = mConfigControls.find(action); found != mConfigControls.end()) return found->second;
     for (size_t i = 0; i < mMachineGuideButtons.size(); ++i)
         if (action == "machine_guide_" + std::to_string(i + 1)) return mMachineGuideButtons[i];
@@ -624,8 +634,13 @@ void WorkshopScene::UpdateUpgradeControls() {
     if (mPlantCatalogButton) mPlantCatalogButton->SetText(TouchControls() ? "　植物图册" : "　植物 [B]");
     if (mPowerWireButton) mPowerWireButton->SetText(TouchControls() ? (mTool == Tool::Power ? "接电中" : "接电") : (mTool == Tool::Power ? "接电中 [P]" : "接电 [P]"), ResourceKeys::Fonts::FONT_FZCQ, 14);
     if (mGridButton) {
-        mGridButton->SetText(std::format("总站  {:.2f} / {:.2f} kWh", World().StoredElectricity(), World().StorageCapacity()));
-        mGridButton->SetTextColor(World().StoredElectricity() < .1 ? glm::vec4(255, 161, 106, 255) : kGold);
+        const bool live = World().State() == Workshop::Phase::Assault && !World().LegacyAssault();
+        const auto delta = World().RecentBalance();
+        const auto label = live && std::abs(delta) >= .005
+            ? std::format("储电 {:.2f} · {} {:.2f} 度", World().StoredElectricity(), delta < 0 ? "净耗" : "回充", std::abs(delta))
+            : std::format("总站  {:.2f} / {:.2f} kWh", World().StoredElectricity(), World().StorageCapacity());
+        mGridButton->SetText(label,ResourceKeys::Fonts::FONT_FZCQ,mFrontView ? 14 : 16);
+        mGridButton->SetTextColor(World().StoredElectricity() < .1 || (live && delta <= -.005) ? glm::vec4(255, 161, 106, 255) : kGold);
     }
     const auto* selected = mSelected >= 0 ? &World().Cells()[mSelected] : nullptr;
     if (mRemoveButton) mRemoveButton->SetText(mTool == Tool::Remove ? "　拆除中" : "　拆除", ResourceKeys::Fonts::FONT_FZCQ, 14);
@@ -677,14 +692,18 @@ void WorkshopScene::UpdateUpgradeControls() {
     const auto* nut = dynamic_cast<const IceStorageNut*>(plant);
     if (mAbilityButton) { mAbilityButton->SetText("　修复"); mAbilityButton->SetEnabled(mFrontView && nut && nut->IsReadyToActivate() && nut->CanAffordActivation()); }
     if (mAutomaticButton) { mAutomaticButton->SetText(nut && nut->IsAutomatic() ? "　自动：开" : "　自动：关"); mAutomaticButton->SetEnabled(mFrontView && nut); }
+    // 前线空闲时可直接查看掉电原因；选中有改装或技能的植物时让出位置。
+    const bool gridVisible = !mFrontView || (!mRetrofitButton->IsEnabled() && !mAutomaticButton->IsEnabled() && !mAbilityButton->IsEnabled());
+    mGridButton->SetEnabled(gridVisible);
+    mGridButton->SetSkipDraw(!gridVisible);
     // 无适用目标的操作不占据界面；保留工具自身位置，避免按钮随选择跳动。
     for (const auto& button : {mRotateButton, mConfigButton, mDisconnectButton, mSidebarConfigButton,
         mFrontUpgradeButton, mAbilityButton, mAutomaticButton}) if (button) button->SetSkipDraw(!button->IsEnabled());
     mStartButton->SetEnabled(World().State() == Workshop::Phase::Planning);
     mStartButton->SetSkipDraw(!mStartButton->IsEnabled());
     auto expand = GetControlButton("expand");
-    expand->SetEnabled(World().State() != Workshop::Phase::Dead && World().CompletedWaves() >= 3
-        && (World().Columns() < Workshop::MaxColumns || World().FactoryRows() < Workshop::MaxRows) && World().Energy() >= Workshop::ExpansionCost);
+    expand->SetText(std::format("　{} {}", World().Columns() < Workshop::WingColumns ? "扩建" : "东扩", World().NextExpansionCost()));
+    expand->SetEnabled(World().CanExpand());
     expand->SetSkipDraw(!expand->IsEnabled());
     for (size_t row = 0; row < mQuotaButtons.size(); ++row) {
         mQuotaButtons[row]->SetText(std::format("　{}路弹仓 {}/80 · 调整配额", row + 1, World().Lanes()[row].TotalStock()), ResourceKeys::Fonts::FONT_FZCQ, 14);
@@ -776,6 +795,7 @@ bool WorkshopScene::Act(const std::string& action, int index, const std::string&
     else if (action == "configure") result = World().Configure(index);
     else if (action == "recipe") result = World().SetRecipe(index, value);
     else if (action == "plan") result = World().SetPlan(index, value);
+    else if (action == "enemy0" || action == "enemy1") result = World().SetEnemyTarget(index,action == "enemy1",value);
     else if (action == "strict_split") result = World().SetStrictSplit(index, value != 0);
     else if (action == "setting") result = World().SetSetting(index, value);
     else if (action == "upper_setting") result = World().SetUpperSetting(index, value);
@@ -859,7 +879,7 @@ bool WorkshopScene::SubmitAction(const std::string& action, int index, const std
     const auto machine = index >= 0 && index < Workshop::CellCount ? World().Cells()[index].type : Workshop::Machine::Empty;
     if (const int blocked = action == "start" ? World().BlockedReactorStart() : -1; blocked >= 0) {
         ShowError(std::format("请关闭核电站（{}行{}列）的启动许可，接通井泵，再开波停机冷却。本次未扣启动费。",
-            blocked / Workshop::MaxColumns + 1, blocked % Workshop::MaxColumns + 1), "核电站无法启动");
+            Workshop::FactoryRow(blocked) + 1, Workshop::FactoryColumn(blocked) + 1), "核电站无法启动");
     } else if (action == "start" && World().Energy() < World().ReactorStartTotal()) {
         const int cost = World().ReactorStartTotal(), available = static_cast<int>(World().Energy());
         mErrorDialog = GameMessageBox::Builder(Vector(550, 290)).Title("核电站启动资金不足")
@@ -880,8 +900,8 @@ bool WorkshopScene::SubmitAction(const std::string& action, int index, const std
     else if (action == "fire_cannon")
         ShowError(std::format("开波并完成充能后，炮台需要 {} 颗对应瓜弹和本路可攻击的目标。", Workshop::CannonVolleySize), "无法开火");
     else if (action == "expand")
-        ShowError(std::format("守住第 3 波后可花费 {} 阳光扩建，工厂最大为 {}×{} 格。",
-            Workshop::ExpansionCost, Workshop::MaxColumns, Workshop::MaxRows), "无法扩建");
+        ShowError(std::format("守住第 3 波后可扩建。守住第 {} 波后可向东扩至 {}×{} 格。本次需 {} 阳光。",
+            Workshop::EastWingWave, Workshop::MaxColumns, Workshop::MaxRows, World().NextExpansionCost()), "无法扩建");
     else if (action == "buy_power" || action == "fill_power")
         ShowError("请在准备阶段购电，并确认有可用阳光和空余储电容量。", "无法购电");
     else if (action.starts_with("commission_"))
@@ -1054,7 +1074,7 @@ void WorkshopScene::Update() {
         else if (inputDialog == mPracticeDialog) ClosePractice();
         else if (inputDialog == mGuide) CloseGuide();
         else if (inputDialog == mCleanupDialog) mCleanupDialog->Close();
-        else if (inputDialog == mPipeMap) mPipeMap->Close();
+        else if (inputDialog == mPipeMap || inputDialog == mEnemyPicker) inputDialog->Close();
         else if (inputDialog == mDesk) {
             if (mDeskPage == Desk::Unfinished) OpenDesk(Desk::Work);
             else CloseDesk();
@@ -1212,6 +1232,13 @@ void WorkshopScene::UpdateTooltip() {
             + " · 建造 " + std::to_string(World().BuildCost(type)) + " 阳光", info.Description()};
         if (type == Workshop::Machine::Solar)
             lines.push_back(Workshop::FormatText("tooltip.solar", World().SolarProduction()));
+        if (Workshop::IsArtillery(type)) {
+            const auto& spec = Workshop::Support(type);
+            const bool rail = type == Workshop::Machine::Railgun;
+            lines.push_back(std::format("全厂同时在场 {} / {} 台",World().BuiltCount(type),info.buildLimit));
+            lines.push_back(std::format("基础伤害 {}{} · {:.2f} kWh · 每台冷却 {:.0f} 秒",
+                rail ? Workshop::RailgunDamage : Workshop::MortarDamage,rail ? "" : " / 只",spec.kwh,spec.cooldown));
+        }
         if (type == Workshop::Machine::Grower)
             lines.push_back("产速：" + MachineEffect(type, level, World().CompletedWaves()) + std::format("；消耗：{:.0f} 阳光/颗", Workshop::GrowEnergy));
         else if (type == Workshop::Machine::Cooler) {
@@ -1250,7 +1277,10 @@ void WorkshopScene::UpdateTooltip() {
                 + std::array<const char*, 3>{"信号上升沿", "来源机器的实际产出", "来源机器的实际出库/发射"}[static_cast<int>(cell.counterMode)] + "；B 清零");
             if (Workshop::IsFieldDevice(type)) {
                 if (type != Workshop::Machine::ChargeProbe) {
-                    std::string target = std::format("第 {} 路",cell.route+1);
+                    std::string target = std::format("第 {} 路",World().ActiveRoute(index)+1);
+                    if (type == Workshop::Machine::HeavyProbe || type == Workshop::Machine::Railgun)
+                        target += std::string(" · ") + Workshop::EnemyName(cell.field.enemies[World().ActivePlan(index)]);
+                    if (type == Workshop::Machine::ShockMortar) target += std::format(" · 至少覆盖 {} 只",cell.setting);
                     if (Workshop::UsesPlantSlot(type) || type == Workshop::Machine::Proximity) {
                         const auto* plant = Workshop::FindPlant(static_cast<PlantType>(cell.field.species));
                         if (!plant || type != Workshop::Machine::HealthProbe) target += std::format(" · 第 {} 列",cell.field.column+1);
@@ -1259,7 +1289,7 @@ void WorkshopScene::UpdateTooltip() {
                     }
                     lines.push_back(target);
                 }
-                if (Workshop::IsSupport(type)) {
+                if (Workshop::IsSupport(type) && !Workshop::IsArtillery(type)) {
                     const auto& spec = Workshop::Support(type);
                     lines.push_back(std::format("每次 {:.2f} kWh · 单台冷却 {:.0f} 秒",spec.kwh,spec.cooldown));
                 }
@@ -1434,7 +1464,7 @@ void WorkshopScene::DrawMachineVisual(Graphics* g, const Workshop::Cell& cell, f
         DrawItemIcon(g, (plan ? cell.filter2 : cell.filter) == static_cast<int>(Workshop::Ammo::IceMelon) ? Workshop::Ammo::IceMelon : Workshop::Ammo::Melon, x + 32, y + 8, 13);
         g->FillRect(x + 8, y + 43, 34 * cell.clock / Workshop::CannonChargeSeconds, 3, kGold);
     } else {
-        const char* glyph = cell.type == M::And ? "&" : cell.type == M::Or ? "OR" : cell.type == M::Not ? "!"
+        const char* glyph = cell.type == M::And ? "&" : cell.type == M::Or ? "OR" : cell.type == M::Xor ? "!=" : cell.type == M::Not ? "!"
             : cell.type == M::Latch ? "M" : cell.type == M::Timer ? "T" : cell.type == M::EnemySensor ? "Z"
             : cell.type == M::StockSensor ? "#" : cell.type == M::Counter ? "N"
             : cell.type == M::DelayRelay ? "D" : cell.type == M::Pulse ? "P" : cell.type == M::StockRegulator ? "H" : "I/O";
@@ -1525,7 +1555,7 @@ void WorkshopScene::DrawFactoryMap(Graphics* g) {
     const int hover = mMapDragging || mLeftPanning || mUIManager.GetTopActiveMessageBox() ? -1
         : World().FootprintOwner(FactoryCellAt(WorkshopPointer()));
     for (int row = 0; row < World().FactoryRows(); ++row) for (int col = 0; col < World().Columns(); ++col) {
-        const int index = row * Workshop::MaxColumns + col;
+        const int index = Workshop::FactoryIndex(row, col);
         const float x = col * kCellW, y = row * kCellH;
         if ((row + col) % 2) g->FillRect(x, y, kCellW, kCellH, glm::vec4(40, 55, 24, 18));
         const int owner = World().FootprintOwner(index);
@@ -1541,12 +1571,12 @@ void WorkshopScene::DrawFactoryMap(Graphics* g) {
     if (!mTracedWire && (mTool == Tool::WireA || mTool == Tool::WireB || (mTool == Tool::Inspect && !PowerLayerVisible())))
         for (int i = 0; i < Workshop::CellCount; ++i) for (int port = 0; port < 2; ++port) {
             const int source = World().Cells()[i].inputs[port]; if (source < 0 || !ShowWire(source, i, port)) continue;
-            const float x = i % Workshop::MaxColumns * kCellW + 18 + port * 28;
-            const float y = i / Workshop::MaxColumns * kCellH + 12;
-            DrawSignalWire(g, Vector(source % Workshop::MaxColumns * kCellW + 32, source / Workshop::MaxColumns * kCellH + 12), Vector(x, y), port, World().Cells()[source].signal);
+            const float x = Workshop::FactoryColumn(i) * kCellW + 18 + port * 28;
+            const float y = Workshop::FactoryRow(i) * kCellH + 12;
+            DrawSignalWire(g, Vector(Workshop::FactoryColumn(source) * kCellW + 32, Workshop::FactoryRow(source) * kCellH + 12), Vector(x, y), port, World().Cells()[source].signal);
         }
     for (int index : {mSelected, mWireSource}) if (index >= 0) {
-        const float x = index % Workshop::MaxColumns * kCellW, y = index / Workshop::MaxColumns * kCellH;
+        const float x = Workshop::FactoryColumn(index) * kCellW, y = Workshop::FactoryRow(index) * kCellH;
         const float footprint = World().Cells()[index].type == Workshop::Machine::Reactor ? 2 * kCellW : kCellW;
         g->DrawRect(x + 1 / mMapZoom, y + 1 / mMapZoom, footprint - 2 / mMapZoom, kCellH - 2 / mMapZoom, kGold);
     }
@@ -1554,7 +1584,7 @@ void WorkshopScene::DrawFactoryMap(Graphics* g) {
         const float pixel = 1 / mMapZoom;
         for (int i = 0; i < Workshop::CellCount; ++i) {
             if (!World().Cells()[i].IsScheduledReactor()) continue;
-            const float x = (i % Workshop::MaxColumns) * kCellW, y = (i / Workshop::MaxColumns) * kCellH;
+            const float x = (Workshop::FactoryColumn(i)) * kCellW, y = (Workshop::FactoryRow(i)) * kCellH;
             g->FillRect(x, y, 2 * kCellW, kCellH, glm::vec4(255, 210, 68, 55));
             g->DrawRect(x, y, 2 * kCellW, kCellH, kInk);
             for (int edge = 1; edge <= 3; ++edge) {
@@ -1565,7 +1595,7 @@ void WorkshopScene::DrawFactoryMap(Graphics* g) {
     }
     const int preview = BuildPreviewIndex();
     if (preview >= 0) {
-        const float x = preview % Workshop::MaxColumns * kCellW, y = preview / Workshop::MaxColumns * kCellH;
+        const float x = Workshop::FactoryColumn(preview) * kCellW, y = Workshop::FactoryRow(preview) * kCellH;
         const bool valid = World().CanBuild(preview, mBuildType, mDirection);
         if (World().FootprintOwner(preview) == preview && World().Cells()[preview].type == Workshop::Machine::Empty) {
             Workshop::Cell ghost; ghost.type = mBuildType; ghost.direction = mDirection;
@@ -1651,9 +1681,14 @@ void WorkshopScene::DrawWorkshop(Graphics* g) {
         Text(shortfall > 0 ? std::format("还缺 {} 阳光", shortfall) : "已备齐", 208, y + 18, 14,
             shortfall > 0 ? glm::vec4(152, 49, 26, 255) : kGreen);
     }
-    const float fill = static_cast<float>(World().StoredElectricity() / World().StorageCapacity());
-    g->FillRect(780, 44, 300, 4, glm::vec4(89, 84, 64, 255));
-    g->FillRect(780, 44, 300 * fill, 4, fill < .1f ? glm::vec4(196, 81, 42, 255) : kGreen);
+    if (mGridButton->IsEnabled()) {
+        const float fill = static_cast<float>(World().StoredElectricity() / World().StorageCapacity());
+        const auto bounds = mGridButton->GetDrawBounds();
+        const float barY = bounds.y + bounds.h;
+        const bool draining = World().State() == Workshop::Phase::Assault && World().RecentBalance() <= -.005;
+        g->FillRect(bounds.x, barY, bounds.w, 3, glm::vec4(89, 84, 64, 255));
+        g->FillRect(bounds.x, barY, bounds.w * fill, 3, fill < .1f || draining ? glm::vec4(196, 81, 42, 255) : kGreen);
+    }
     const int wave = World().CompletedWaves() + 1;
     const int eliteCount = World().State() == Workshop::Phase::Planning
         ? World().ScheduledElites(wave, World().Tasks().ChallengeForWave(wave)).count : 0;
@@ -1754,7 +1789,7 @@ nlohmann::json WorkshopScene::Inspect() const {
                 j["unfinished"]["visible"].push_back(mUnfinishedMachines.at(mUpgradePage*kUpgradeRows+row));
     }
     if (!mFrontView && mSelected >= 0)
-        j["selectedVisible"] = IsCellVisible(mSelected / Workshop::MaxColumns, mSelected % Workshop::MaxColumns);
+        j["selectedVisible"] = IsCellVisible(Workshop::FactoryRow(mSelected), Workshop::FactoryColumn(mSelected));
     j["frontTool"] = static_cast<int>(mFrontTool); j["frontBuildType"] = static_cast<int>(mFrontBuildType);
     j["plantCatalogOpen"] = mPlantCatalog && mPlantCatalog->IsActive();
     j["guideOpen"] = mGuide && mGuide->IsActive(); j["guideSeenWave"] = mGuideSeenWave;
@@ -1783,6 +1818,7 @@ nlohmann::json WorkshopScene::Inspect() const {
     j["configControls"] = nlohmann::json::array();
     for (const auto& [key, button] : mConfigControls) if (button->IsEnabled()) j["configControls"].push_back(key);
     j["configOpen"] = mMachineConfig && mMachineConfig->IsActive(); j["configMachine"] = mConfigMachine;
+    j["enemyPicker"] = mEnemyPicker && mEnemyPicker->IsActive();
     if (mPipeMap && mPipeMap->IsActive()) j["pipeMapPump"] = mPipeMapPump;
     j["wireToolsVisible"] = mWireAButton && !mWireAButton->IsSkipDraw();
     j["frontColumns"] = Workshop::FrontColumns;
@@ -1829,6 +1865,29 @@ nlohmann::json WorkshopScene::Inspect() const {
     auto* particleSystem = GetParticleSystem();
     j["hasPeaHitParticles"] = particleSystem && particleSystem->GetEffectActiveParticleCount("PeaBulletHit") > 0;
     j["hasIceHitParticles"] = particleSystem && particleSystem->GetEffectActiveParticleCount("SnowPeaBulletHit") > 0;
+    // 仅导出实绘结果。发射记录不能证明强制贴图已注册、命中特效已落到战场上。
+    int fireQuads = 0;
+    for (const auto& obj : GameObjectManager::GetInstance().GetAllGameObjects()) {
+        if (!obj || !obj->IsActive() || obj->GetTag() != "FireballImpact") continue;
+        const auto* effect = dynamic_cast<const AnimatedObject*>(obj.get());
+        if (const auto anim = effect ? effect->GetAnimatorInternal() : nullptr) fireQuads += anim->GetLastRenderProbe().quadCount;
+    }
+    j["fireImpactQuads"] = fireQuads;
+    for (const char* key : {"WorkshopRailImpact","WorkshopMortarBurst"}) {
+        int count = 0, quads = 0;
+        float width = 0, height = 0;
+        if (particleSystem) for (const auto& effect : particleSystem->GetEffectsForTesting()) {
+            if (!effect || effect->GetName() != key || !effect->GetActiveParticleCount()) continue;
+            ++count;
+            const auto probe = effect->GetLastRenderProbe();
+            quads += probe.quadCount;
+            width = std::max(width,probe.maxX - probe.minX);
+            height = std::max(height,probe.maxY - probe.minY);
+        }
+        j["artilleryEffects"][key] = {{"count",count},{"quads",quads},{"width",width},{"height",height}};
+    }
+    if (mConfigMachine >= 0 && Workshop::IsArtillery(World().Cells()[mConfigMachine].type))
+        j["artilleryCoverage"] = mBoard->WorkshopArtilleryCoverage(mConfigMachine);
     j["hasChilledZombie"] = false;
     for (int id : mBoard->mEntityRegistry.GetAllPlantIDs()) {
         const auto* p = mBoard->mEntityRegistry.GetPlant(id);

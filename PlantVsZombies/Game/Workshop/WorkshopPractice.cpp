@@ -26,7 +26,7 @@ int Practice::UnlockWave(int lesson) {
 void Practice::Reset(int lesson) {
     mLesson = std::clamp(lesson, 0, LessonCount - 1); mStep = 0; mSelected = mSource = -1; mTool = Tool::Inspect;
     mRunning = mVerifying = false; mVerificationTime = 0; mLowStockSet = false; mLessonTime = mPowerClock = 0; mProducedBeforeLow = 0; mEnemies = {}; mNotice.clear();
-    mWorld.Reset(); mWorld.Remove(0); mWorld.Remove(MaxColumns);
+    mWorld.Reset(); mWorld.Remove(0); mWorld.Remove(FactoryIndex(1, 0));
     // 练习统一开放已用于课程的电路；此副本没有正式基地的布局或奖励进度。
     auto setup = mWorld.Save(); setup["state"]["completedWaves"] = 3;
     setup["state"]["energy"] = 50000;
@@ -67,7 +67,7 @@ void Practice::Reset(int lesson) {
 }
 
 bool Practice::ClickCell(int index) {
-    if (index < 0 || index / MaxColumns >= 3 || index % MaxColumns >= 8) return false;
+    if (index < 0 || FactoryRow(index) >= 3 || FactoryColumn(index) >= 8) return false;
     const auto type = mWorld.Cells()[index].type;
     if (mTool == Tool::Power) {
         if (type == Machine::PowerBox) {

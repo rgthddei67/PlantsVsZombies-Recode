@@ -1,0 +1,45 @@
+<Emitter>
+  <Name>WorkshopMortarBurst</Name>
+  <Image>PARTICLE_BLASTMARK</Image>
+  <EmitterOffsetY>9</EmitterOffsetY>
+  <SpawnMinActive>1</SpawnMinActive><SpawnMaxLaunched>1</SpawnMaxLaunched>
+  <SystemDuration>.06</SystemDuration><ParticleDuration>.72</ParticleDuration>
+  <ParticleScale>.50 1.16,24 1.22</ParticleScale><ParticleStretch>.48</ParticleStretch>
+  <ParticleRotation>[-6 6]</ParticleRotation><ParticleAlpha>.42,50 0</ParticleAlpha>
+</Emitter>
+<Emitter>
+  <Name>MortarDust</Name>
+  <Image>PARTICLE_EXPLOSIONCLOUD</Image>
+  <SpawnMinActive>9</SpawnMinActive><SpawnMaxLaunched>9</SpawnMaxLaunched>
+  <SystemDuration>.06</SystemDuration><ParticleDuration>[.42 .64]</ParticleDuration>
+  <ParticleScale>[.34 .55] [.62 .98],55 .40</ParticleScale>
+  <ParticleAlpha>.75,45 0</ParticleAlpha>
+  <ParticleRed>1 .96,35 .28</ParticleRed><ParticleGreen>.85 .48,35 .21</ParticleGreen><ParticleBlue>.30 .12,35 .17</ParticleBlue>
+  <ParticleRotation>[-25 25]</ParticleRotation><ParticleSpinSpeed>[-120 120]</ParticleSpinSpeed>
+  <Field>
+    <FieldType>Position</FieldType>
+    <X>[-26 26] [-95 95],44 [-112 112]</X>
+    <Y>[5 22] [-19 11],56 [-43 -16]</Y>
+  </Field>
+</Emitter>
+<Emitter>
+  <Name>MortarFlash</Name>
+  <Image>PARTICLE_EQUIPMENT_FLASH</Image>
+  <SpawnMinActive>1</SpawnMinActive><SpawnMaxLaunched>1</SpawnMaxLaunched>
+  <SystemDuration>.06</SystemDuration><ParticleDuration>.34</ParticleDuration>
+  <ParticleScale>.75 3.3,43 3.55</ParticleScale><ParticleStretch>.80 .44,43 .25</ParticleStretch>
+  <ParticleAlpha>1,22 0</ParticleAlpha>
+  <ParticleRed>1</ParticleRed><ParticleGreen>1 .50</ParticleGreen><ParticleBlue>.63 .08</ParticleBlue>
+</Emitter>
+<Emitter>
+  <Name>MortarShrapnel</Name>
+  <Image>PARTICLE_WINDSTREAK</Image>
+  <SpawnMinActive>14</SpawnMinActive><SpawnMaxLaunched>14</SpawnMaxLaunched>
+  <SystemDuration>.06</SystemDuration><ParticleDuration>[.25 .50]</ParticleDuration>
+  <EmitterType>Box</EmitterType><EmitterBoxX>[-82 82]</EmitterBoxX><EmitterBoxY>[-13 14]</EmitterBoxY>
+  <LaunchSpeed>[75 155]</LaunchSpeed><RandomLaunchSpin>1</RandomLaunchSpin>
+  <ParticleScale>[.13 .24] .05</ParticleScale><ParticleStretch>.45</ParticleStretch>
+  <ParticleRotation>[-110 110]</ParticleRotation><ParticleGravity>150</ParticleGravity>
+  <ParticleAlpha>1,66 0</ParticleAlpha>
+  <ParticleRed>1</ParticleRed><ParticleGreen>1 .62</ParticleGreen><ParticleBlue>.63 .09</ParticleBlue>
+</Emitter>

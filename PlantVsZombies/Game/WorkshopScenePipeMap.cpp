@@ -18,7 +18,7 @@ struct PipeMapGrid {
         origin = Vector(400 - world.Columns() * size / 2, 320 - world.FactoryRows() * size / 2);
     }
     Vector Cell(int index) const {
-        return origin + Vector(index % Workshop::MaxColumns * size, index / Workshop::MaxColumns * size);
+        return origin + Vector(Workshop::FactoryColumn(index) * size, Workshop::FactoryRow(index) * size);
     }
     float size;
     Vector origin;
@@ -29,7 +29,7 @@ void Label(const std::string& text, float x, float y, int size, glm::vec4 color 
 }
 
 std::string WellLocation(int index) {
-    return index < 0 ? "未接水源" : std::format("井（{}行{}列）", index / Workshop::MaxColumns + 1, index % Workshop::MaxColumns + 1);
+    return index < 0 ? "未接水源" : std::format("井（{}行{}列）", Workshop::FactoryRow(index) + 1, Workshop::FactoryColumn(index) + 1);
 }
 }
 
@@ -73,7 +73,7 @@ void WorkshopScene::DrawPipeMap(Graphics* g, int pipe) {
     g->DrawRect(100, 30, 900, 540, kInk);
     Label(std::format("{}号管 · 水源地图", pipe + 1), 130, 54, 25);
     for (int row = 0; row < world.FactoryRows(); ++row) for (int col = 0; col < world.Columns(); ++col) {
-        const int i = row * Workshop::MaxColumns + col;
+        const int i = Workshop::FactoryIndex(row, col);
         const auto pos = grid.Cell(i);
         g->FillRect(pos.x, pos.y, size, size, (row + col) % 2 ? glm::vec4(174, 188, 144, 255) : glm::vec4(188, 199, 155, 255));
         g->DrawRect(pos.x, pos.y, size, size, glm::vec4(139, 153, 113, 255));
@@ -84,7 +84,7 @@ void WorkshopScene::DrawPipeMap(Graphics* g, int pipe) {
     for (int i = 0; i < Workshop::CellCount; ++i) {
         const auto& cell = world.Cells()[i];
         if (cell.type != M::Empty)
-            DrawMachineVisual(g, cell, i % Workshop::MaxColumns * kCellW + 7, i / Workshop::MaxColumns * kCellH + 3, scale, true, false);
+            DrawMachineVisual(g, cell, Workshop::FactoryColumn(i) * kCellW + 7, Workshop::FactoryRow(i) * kCellH + 3, scale, true, false);
     }
     g->PopTransform();
 

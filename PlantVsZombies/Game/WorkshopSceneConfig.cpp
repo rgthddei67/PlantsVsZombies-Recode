@@ -18,6 +18,8 @@ void Label(const std::string& text, float x, float y, int size = 16, glm::vec4 c
 }
 
 void WorkshopScene::CloseMachineConfig() {
+    if (mEnemyPicker) mEnemyPicker->Close();
+    mEnemyPicker.reset();
     if (mPipeMap) mPipeMap->Close();
     mPipeMap.reset();
     if (mCleanupDialog) mCleanupDialog->Close();
@@ -56,8 +58,20 @@ void WorkshopScene::OpenMachineConfig(int index) {
         add("cfg_disconnect_b", "断开 B", 835, 124, 120, [action] { action("disconnect_b"); });
     }
     if (Workshop::IsFieldDevice(type)) {
-        if (type != M::ChargeProbe && type != M::Controller && type != M::Replanter)
+        if (Workshop::IsArtillery(type)) {
+            for (int plan = 0; plan < 2; ++plan) {
+                const float x = plan ? 575.f : 143.f;
+                const auto suffix = std::to_string(plan);
+                add("cfg_plan"+suffix,"切换方案",x+211,177,164,[action,plan] { action("plan",plan); });
+                add("cfg_route"+suffix,"选择路线",x,221,154,[this,action,plan] {
+                    const auto& c = World().Cells()[mConfigMachine];
+                    action(plan ? "route1" : "route0",((plan ? c.route2 : c.route)+1) % Workshop::Rows);
+                });
+                if (type == M::Railgun) add("cfg_enemy"+suffix,"选择目标",x+164,221,211,[this,plan] { OpenEnemyPicker(plan); });
+            }
+        } else if (type != M::ChargeProbe && type != M::Controller && type != M::Replanter)
             add("cfg_route0","选择路线",143,192,169,[this,action] { action("route0",(World().Cells()[mConfigMachine].route + 1) % Workshop::Rows); });
+        if (type == M::HeavyProbe) add("cfg_enemy0","选择目标",332,192,236,[this] { OpenEnemyPicker(0); });
         if (type == M::Proximity || type == M::HealthProbe || type == M::Vacancy)
             add("cfg_column","切换列",327,192,130,[this] { ChangeFieldTarget(0,1); });
         if (type == M::HealthProbe || type == M::Vacancy)
@@ -66,12 +80,13 @@ void WorkshopScene::OpenMachineConfig(int index) {
             add("cfg_species","按品种",143,245,273,[this] { ChangeFieldTarget(2,1); });
         if (Workshop::UsesPlantSlot(type)) add("cfg_bind",type == M::Replanter ? "去前线记住" : "去前线指定",
             724,192,208,[this] { BeginFieldBinding(); });
-        if (type == M::HealthProbe || type == M::FireWatch || type == M::ChargeProbe) {
+        if (type == M::HealthProbe || type == M::FireWatch || type == M::ChargeProbe || type == M::ShockMortar) {
             for (int i=0; i<4; ++i) {
                 const int delta = std::array{-5,-1,1,5}[i];
                 add("cfg_setting"+std::to_string(i),delta < 0 ? std::to_string(delta) : "+"+std::to_string(delta),
-                    481+i*114.f,302,101,[this,action,type,delta] {
-                        action("setting",std::clamp(World().Cells()[mConfigMachine].setting+delta,1,type == M::FireWatch ? 30 : 100));
+                    481+i*114.f,type == M::ShockMortar ? 274.f : 302.f,101,[this,action,type,delta] {
+                        const int limit = type == M::ShockMortar ? Workshop::MortarMaxTargets : type == M::FireWatch ? 30 : 100;
+                        action("setting",std::clamp(World().Cells()[mConfigMachine].setting+delta,1,limit));
                     });
             }
         }
@@ -83,7 +98,7 @@ void WorkshopScene::OpenMachineConfig(int index) {
             });
         }
     }
-    if (Workshop::HasSelectionInput(type)) {
+    if (Workshop::HasSelectionInput(type) && !Workshop::IsArtillery(type)) {
         add("cfg_plan0", "手动方案 1", (type == M::Splitter || type == M::PowerBox ? 140.0f : 235.0f), (type == M::Splitter ? 172.0f : type == M::PowerBox ? 253.0f : 382.0f), 190, [action] { action("plan", 0); });
         add("cfg_plan1", "手动方案 2", (type == M::Splitter || type == M::PowerBox ? 345.0f : 665.0f), (type == M::Splitter ? 172.0f : type == M::PowerBox ? 253.0f : 382.0f), 190, [action] { action("plan", 1); });
     }
@@ -235,6 +250,10 @@ void WorkshopScene::RefreshMachineConfig() {
     if (Workshop::IsFieldDevice(c.type)) {
         const auto* def = Workshop::FindPlant(static_cast<PlantType>(c.field.species));
         set("cfg_route0",std::format("第 {} 路  ·  切换",c.route+1));
+        if (Workshop::IsArtillery(c.type)) set("cfg_route1",std::format("第 {} 路  ·  切换",c.route2+1));
+        if (c.type == M::HeavyProbe || c.type == M::Railgun)
+            for (int plan = 0; plan < 2; ++plan)
+                set("cfg_enemy"+std::to_string(plan),std::string("目标 · ")+Workshop::EnemyName(c.field.enemies[plan]));
         set("cfg_column",std::format("第 {} 列",c.field.column+1),!def);
         set("cfg_layer",c.field.shell ? "外层南瓜" : "内层植物",!def);
         set("cfg_species",def ? std::string("整路查找  ·  ")+def->name : "只看单格  ·  点此改查品种");
@@ -248,7 +267,7 @@ void WorkshopScene::RefreshMachineConfig() {
         && c.Inventory(static_cast<Workshop::Ammo>(World().ActiveFilter(mConfigMachine))) >= Workshop::CannonVolleySize);
     for (int i = 0; i < 4; ++i) if (auto it = mConfigControls.find("cfg_setting" + std::to_string(i)); it != mConfigControls.end()) {
         const int delta = std::array<int, 4>{-5, -1, 1, 5}[i];
-        it->second->SetEnabled(std::clamp(c.setting + delta, 1, c.type == M::FireWatch ? 30 : Workshop::IsProbe(c.type) ? 100 : Workshop::IsTimedLogic(c.type) ? 120 : c.type == M::StockRegulator ? c.upperSetting - 1 : 1000000) != c.setting);
+        it->second->SetEnabled(std::clamp(c.setting + delta, 1, c.type == M::FireWatch ? 30 : c.type == M::ShockMortar ? Workshop::MortarMaxTargets : Workshop::IsProbe(c.type) ? 100 : Workshop::IsTimedLogic(c.type) ? 120 : c.type == M::StockRegulator ? c.upperSetting - 1 : 1000000) != c.setting);
     }
     for (int i = 0; i < 4; ++i) if (auto it = mConfigControls.find("cfg_upper" + std::to_string(i)); it != mConfigControls.end()) {
         const int delta = std::array<int, 4>{-5, -1, 1, 5}[i];
@@ -282,7 +301,7 @@ void WorkshopScene::DrawMachineConfig(Graphics* g) {
     if (circuits && Workshop::HasSignalInput(type, 1)) Label(connection(1), 415, 133, 14, SignalWireColor(1, false));
     if (Workshop::RatedPower(type) > 0 || type == M::PowerBox) {
         const auto source = c.powerSource;
-        Label(source == Workshop::MainPowerSource ? "供电来源：总站" : source < 0 ? (type == M::PowerBox || Workshop::IsPowerFacility(type) ? "未接总站：点总站，再点本机" : "未接电：按P先点配电箱，再点机器") : std::format("供电来源：配电箱 ({},{})", source / Workshop::MaxColumns + 1, source % Workshop::MaxColumns + 1), 325, 183, 15, kConfigGreen);
+        Label(source == Workshop::MainPowerSource ? "供电来源：总站" : source < 0 ? (type == M::PowerBox || Workshop::IsPowerFacility(type) ? "未接总站：点总站，再点本机" : "未接电：按P先点配电箱，再点机器") : std::format("供电来源：配电箱 ({},{})", Workshop::FactoryRow(source) + 1, Workshop::FactoryColumn(source) + 1), 325, 183, 15, kConfigGreen);
     }
     if (type == M::Splitter) Label("当前方案 " + std::to_string(World().ActivePlan(mConfigMachine) + 1)
         + (!circuits ? " · 手动选择" : c.inputs[1] >= 0 ? " · B 关选1，开选2" : " · 未接 B，使用手动选择"), 530, 180, 15, kConfigGreen);
@@ -325,7 +344,7 @@ void WorkshopScene::DrawMachineConfig(Graphics* g) {
             const int i = r.pumps[p];
             const float x = 140 + p * 420.f;
             const auto status = r.repairing == p ? " · 抢修中" : r.loose[p] ? " · 脱管" : "";
-            Label(std::format("{}号管  {}{}", p + 1, i < 0 ? "未接水源" : std::format("井({},{})", i / Workshop::MaxColumns + 1, i % Workshop::MaxColumns + 1), status), x, 369, 16);
+            Label(std::format("{}号管  {}{}", p + 1, i < 0 ? "未接水源" : std::format("井({},{})", Workshop::FactoryRow(i) + 1, Workshop::FactoryColumn(i) + 1), status), x, 369, 16);
             g->FillRect(x+220, 378, 150, 6, i < 0 ? kConfigInk : glm::vec4(57,145,155,255));
             if (r.loose[p]) g->FillRect(x+275, 375, 23, 12, glm::vec4(213,111,55,255));
             if (r.repairing == p) g->FillRect(x+275, 375, 23*(1-r.repairLeft/Workshop::ReactorRepairSeconds), 12, kConfigGreen);

@@ -1,10 +1,66 @@
 #include "WorkshopAssault.h"
 #include <algorithm>
 #include <cmath>
+#include <stdexcept>
 
 namespace Workshop {
 namespace {
 constexpr std::array<float, 3> kPowerLevels{1, 1.2f, 1.4f}; // 升级功率倍率，增长低于产速，奖励升级效率
+}
+
+double PowerMeter::DirectKwh() const {
+    double total = 0;
+    for (const auto& [type, kwh] : direct) total += kwh;
+    return total;
+}
+double PowerMeter::SampleSeconds() const {
+    return elapsed - std::floor(elapsed) + (balances.size() - 1);
+}
+
+/** 每秒采一次累计值，差额包含支援脉冲与满储弃电。当前秒的扣电可立即反映在读数里。 */
+void PowerMeter::Advance(float dt, const PowerInfo& power, double balance) {
+    peakDemand = std::max(peakDemand, static_cast<double>(power.demand));
+    if (power.supplied + .001f < power.demand) shortageSeconds += dt;
+    const auto before = std::floor(elapsed);
+    elapsed += dt;
+    if (before == std::floor(elapsed)) return;
+    pulse = 0;
+    balances.push_back(balance);
+    if (balances.size() > Window) balances.pop_front();
+}
+
+nlohmann::json PowerMeter::Save() const {
+    nlohmann::json data = {{"elapsed",elapsed},{"peakDemand",peakDemand},{"shortageSeconds",shortageSeconds},
+        {"pulse",pulse},{"peakPulse",peakPulse},{"balances",balances},{"partial",partial},{"direct",nlohmann::json::object()}};
+    for (const auto& [type,kwh] : direct) data["direct"][Describe(type).key] = kwh;
+    return data;
+}
+
+/** 展示账单也随检查点恢复；它不参与分电和付款。 */
+void PowerMeter::Read(const nlohmann::json& data, double used) {
+    auto check = [](bool ok) { if (!ok) throw std::runtime_error("工坊用电账单错误"); };
+    auto number = [&](const nlohmann::json& value, double minimum = 0.) {
+        check(value.is_number() && value >= minimum && value < 1e10);
+        return value.get<double>();
+    };
+    elapsed = number(data.at("elapsed"));
+    peakDemand = number(data.at("peakDemand"));
+    shortageSeconds = number(data.at("shortageSeconds"));
+    pulse = number(data.at("pulse"));
+    peakPulse = number(data.at("peakPulse"));
+    partial = data.at("partial").get<bool>();
+    const auto& history = data.at("balances");
+    check(history.is_array() && history.size() == std::min<double>(Window,std::floor(elapsed)+1));
+    balances.clear();
+    for (const auto& value : history) balances.push_back(number(value,-1e10));
+    direct.clear();
+    check(data.at("direct").is_object());
+    for (const auto& [key,value] : data.at("direct").items()) {
+        const auto type = FindMachine(key);
+        check(IsSupport(type) || type == Machine::Controller);
+        direct[type] = number(value);
+    }
+    check(shortageSeconds <= elapsed && pulse <= peakPulse && peakPulse <= DirectKwh() + 1e-6 && DirectKwh() <= used + 1e-6);
 }
 
 float RatedPower(Machine type, int level) {
@@ -116,7 +172,7 @@ bool World::CanProcess(int index) const {
 bool HasSignalInput(Machine type, int port) {
     if (IsProbe(type)) return false;
     if (type == Machine::Reactor) return port == 0 || port == 1;
-    if (port == 1) return HasSelectionInput(type) || type == Machine::And || type == Machine::Or || type == Machine::Latch || type == Machine::Counter;
+    if (port == 1) return HasSelectionInput(type) || type == Machine::And || type == Machine::Or || type == Machine::Xor || type == Machine::Latch || type == Machine::Counter;
     return port == 0 && !IsPowerFacility(type) && type != Machine::Empty && RatedPower(type) == 0 && type != Machine::Switch && type != Machine::EnemySensor;
 }
 
@@ -152,20 +208,28 @@ float World::MachinePower(int index) const {
 /** 每拍先汇总真实负载，再按优先层级分配；同级同比分配，未使用电力立即供下一层。 */
 PowerNetwork World::Distribution(float seconds, Machine preview) const {
     PowerNetwork result;
-    for (int i = 0; i < CellCount; ++i) {
+    for (int i = 0; i < FactorySlots(); ++i) {
         const auto& c = mCells[i];
+        if (c.type == Machine::Reactor) ++result.total.reactors;
         if (c.powerSource != MainPowerSource || !c.manual) continue;
-        if (c.type == Machine::Reactor && mPhase != Phase::Planning) result.total.generation += ReactorAt(i).power;
-        else result.total.generation += UnitGeneration(c.type);
+        if (c.type == Machine::Reactor) {
+            const float kw = mPhase == Phase::Planning ? UnitGeneration(c.type) : ReactorAt(i).power;
+            result.total.online += kw > 0;
+            result.total.nuclear += kw;
+            result.total.generation += kw;
+        } else result.total.generation += UnitGeneration(c.type);
     }
-    for (int i = 0; i < CellCount; ++i) if (mCells[i].type == Machine::PowerBox) {
+    std::array<int, CellCount> boxes;
+    int boxCount = 0;
+    for (int i = 0; i < FactorySlots(); ++i) if (mCells[i].type == Machine::PowerBox) {
+        boxes[boxCount++] = i;
         auto& b = result.branches[i];
         b.connected = mCells[i].powerSource == MainPowerSource;
         b.enabled = b.connected && Enabled(i);
         b.priority = ActivePlan(i) == 1;
         b.speed = b.enabled ? 1 : 0;
     }
-    for (int i = 0; i < CellCount; ++i) if (RatedPower(mCells[i].type) > 0) {
+    for (int i = 0; i < FactorySlots(); ++i) if (RatedPower(mCells[i].type) > 0) {
         const int box = mCells[i].powerSource;
         if (box >= 0) result.branches[box].demand += MachinePower(i);
     }
@@ -173,7 +237,9 @@ PowerNetwork World::Distribution(float seconds, Machine preview) const {
     const float efficiency = mCommissions.Bonuses().power * ChallengeRules().power;
     const float previewDemand = RatedPower(preview) / efficiency;
     result.total.demand = previewDemand;
-    for (auto& b : result.branches) {
+    // 按实际配电箱遍历，两级分配无需每拍反复扫描扩建后的所有空格。
+    for (int i = 0; i < boxCount; ++i) {
+        auto& b = result.branches[boxes[i]];
         b.demand /= efficiency;
         result.total.demand += b.demand;
     }
@@ -182,13 +248,18 @@ PowerNetwork World::Distribution(float seconds, Machine preview) const {
     float remaining = result.total.capacity, weighted = 0;
     for (bool priority : {true, false}) {
         float demand = priority ? 0 : previewDemand;
-        for (const auto& b : result.branches) if (b.priority == priority) demand += b.demand;
+        for (int i = 0; i < boxCount; ++i) {
+            const auto& b = result.branches[boxes[i]];
+            if (b.priority == priority) demand += b.demand;
+        }
         const float supply = std::min(remaining, demand);
         remaining -= supply; result.total.supplied += supply;
         const float ratio = demand > 0 ? supply / demand : 1;
         const float speed = ratio * ratio;
         weighted += demand * speed;
-        for (auto& b : result.branches) if (b.priority == priority && b.enabled) {
+        for (int i = 0; i < boxCount; ++i) {
+            auto& b = result.branches[boxes[i]];
+            if (b.priority != priority || !b.enabled) continue;
             b.allocated = b.demand * ratio;
             b.speed = speed;
         }

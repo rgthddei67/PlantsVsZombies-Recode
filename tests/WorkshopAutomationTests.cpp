@@ -11,6 +11,148 @@ void Check(bool ok, std::source_location at = std::source_location::current()) {
     if (!ok) { std::cerr << "Workshop automation failed at line " << at.line() << '\n'; std::exit(1); }
 }
 
+/** 原厂区和东区共用一块地图，物流、双格足迹、复制和回退不能靠相邻编号推算。 */
+void TestEastWing() {
+    World w;
+    auto base = w.Save();
+    base["schemaVersion"] = 21;
+    auto& state = base["state"];
+    state["columns"] = state["rows"] = 20;
+    state["completedWaves"] = EastWingWave;
+    state["energy"] = 200000;
+    std::string error;
+    Check(w.Load(base,error) && w.Cells()[40].type == M::PowerBox && w.Cells()[20].type == M::Solar);
+    Check(w.StartAssault() && w.Expand() && w.Build(400,M::Belt,0));
+    Check(w.Load(w.Save(),error));
+    w.RecordBreach(); w.RecordBreach(); w.RecordBreach();
+    Check(w.Retry() && w.Columns() == 20 && w.Cells()[400].type == M::Empty && w.Save()["state"]["cells"].size() == WingCells);
+    const auto budget = w.Energy();
+    while (w.Expand()) {}
+    Check(w.Columns() == MaxColumns && w.FactoryRows() == MaxRows && budget-w.Energy() == EastWingCost*10);
+    for (int i=0; i<CellCount; ++i) Check(FactoryIndex(FactoryRow(i),FactoryColumn(i)) == i);
+    const int reactor = FactoryIndex(2,19), pump = FactoryIndex(3,20), box = FactoryIndex(3,18);
+    Check(w.Build(reactor,M::Reactor,0) && w.FootprintOwner(FactoryIndex(2,20)) == reactor);
+    Check(!w.Build(FactoryIndex(2,20),M::Belt,0) && !w.Build(FactoryIndex(2,39),M::Reactor,0));
+    Check(w.Build(box,M::PowerBox,0) && w.Build(pump,M::WellPump,0) && w.ConnectPower(box,pump));
+    Check(w.Build(FactoryIndex(2,21),M::Switch,0) && w.Connect(FactoryIndex(2,21),box,0));
+    Check(w.ConnectPipe(reactor,0,pump));
+    const auto copy = Layout::Read(w.CaptureLayout(FactoryIndex(2,18),FactoryIndex(3,21)).Save());
+    for (int col : {3,18,31}) {
+        Check(w.Paste(copy,FactoryIndex(6,col)));
+        Check(w.Cells()[FactoryIndex(7,col)].inputs[0] == FactoryIndex(6,col+3));
+        Check(w.Cells()[FactoryIndex(7,col+2)].powerSource == FactoryIndex(7,col));
+        Check(w.ReactorAt(FactoryIndex(6,col+1)).pumps[0] == FactoryIndex(7,col+2));
+    }
+    const int west = FactoryIndex(0,19), east = FactoryIndex(0,20);
+    Check(w.Build(west,M::Grower,0) && w.Build(east,M::Store,0) && w.ConnectPower(StarterPowerBox,west));
+    Check(w.Build(CellCount-1,M::Switch,0) && !w.CanBuild(CellCount,M::Switch,0));
+    const auto full = w.Save();
+    Check(w.Load(full,error) && w.Save() == full && w.StartAssault());
+    for (int i=0; i<200; ++i) w.Tick(FactoryStep);
+    Check(w.Cells()[east].stock == 1);
+    Check(w.Load(w.Save(),error) && w.Remove(FactoryIndex(2,20)) && w.Cells()[reactor].type == M::Empty);
+}
+
+/** 每台机按植物分开计时，拆机时卡片可能还在冷却，即使机身已就绪也要接续。 */
+void TestReplanterCards() {
+    World w;
+    auto seed = w.Save();
+    seed["state"]["completedWaves"] = 25;
+    seed["state"]["energy"] = 50000;
+    std::string error;
+    Check(w.Load(seed,error) && w.Build(1,M::Replanter,0) && w.Build(2,M::Replanter,0) && w.StartAssault());
+    w.StartPlantCooldown("wallnut", 26, 1);
+    w.StartPlantCooldown("wallnut", 20);
+    Check(w.PlantCooldown("wallnut",2) == 0 && w.PlantCooldown("pea",1) == 0);
+    Check(w.CommitSupport(1) && w.SetRoute(1,4) && w.Tick(9) && w.Cells()[1].clock == 0);
+    const auto layout = w.CaptureLayout(1,1);
+    Check(w.Remove(1) && w.Load(w.Save(),error) && w.Tick(1) && w.Paste(layout,3));
+    Check(w.PlantCooldown("wallnut",3) > 15.9f && w.PlantCooldown("wallnut",3) < 16.1f);
+    Check(w.PlantCooldown("wallnut") < 10.1f && w.Paste(layout,4) && w.PlantCooldown("wallnut",4) == 0);
+    auto previous = w.Save();
+    previous["schemaVersion"] = 21;
+    previous["state"]["cells"][3].erase("plantCooldowns");
+    previous["state"]["removedSupport"]["replanter"] = {3.f};
+    Check(w.Load(previous,error) && w.PlantCooldown("wallnut",2) == w.PlantCooldown("wallnut"));
+    Check(w.Build(5,M::Replanter,0) && w.Cells()[5].clock == 3 && w.PlantCooldown("wallnut",5) == w.PlantCooldown("wallnut"));
+    w.StartPlantCooldown("wallnut", 25, 2);
+    Check(w.PlantCooldown("wallnut",2) == 25 && w.PlantCooldown("wallnut",3) < 11);
+    const auto good = w.Save();
+    auto bad = good;
+    bad["state"]["cells"][3]["plantCooldowns"]["unknown"] = 2;
+    Check(!w.Load(bad,error) && w.Save() == good);
+    w.RecordBreach(); w.RecordBreach(); w.RecordBreach();
+    Check(w.Retry() && w.PlantCooldown("wallnut",2) == 0 && w.PlantCooldown("wallnut") == 0);
+}
+
+/** 两方案各持有自己的路线和目标；逻辑门严格读取前一拍，图纸复制配置而不复制运行状态。 */
+void TestFireControl() {
+    World w;
+    auto seed = w.Save();
+    seed["state"]["completedWaves"] = 65;
+    seed["state"]["energy"] = 120000;
+    seed["state"]["gridLevel"] = 6;
+    seed["state"]["storedKwh"] = 8;
+    std::string error;
+    Check(w.Load(seed,error));
+    const int marshal = static_cast<int>(ZombieType::ZOMBIE_LEGION_MARSHAL);
+    Check(w.Build(1,M::HeavyProbe,0) && w.Build(2,M::Switch,0) && w.Build(3,M::Xor,0)
+        && w.Build(4,M::Railgun,0) && w.Build(5,M::ShockMortar,0));
+    Check(w.SetEnemyTarget(1,0,marshal) && !w.SetEnemyTarget(1,1,marshal) && !w.SetEnemyTarget(4,0,999));
+    Check(w.SetRoute(4,3,1) && w.SetEnemyTarget(4,0,AnyEnemy) && w.SetEnemyTarget(4,1,marshal));
+    Check(w.SetSetting(5,16) && !w.SetSetting(5,MortarMaxTargets+1) && !w.SetEnemyTarget(5,0,marshal));
+    Check(w.Connect(1,3,0) && w.Connect(2,3,1) && w.Connect(3,4,0) && w.Connect(1,4,1));
+    Check(w.StartAssault() && w.Tick(.26f) && !w.Cells()[3].signal);
+    Check(w.Tick(.26f) && w.Cells()[3].signal && w.ActivePlan(4) == 0);
+    w.SampleProbe(1,true);
+    Check(w.Tick(.26f) && w.Cells()[3].signal && w.ActivePlan(4) == 1 && w.ActiveRoute(4) == 3);
+    Check(w.Tick(.26f) && !w.Cells()[3].signal && w.Configure(2));
+    Check(w.Tick(.51f) && w.Cells()[3].signal && w.CommitSupport(4) && w.CommitSupport(5));
+    Check(!w.CommitSupport(4) && w.SetEnemyTarget(4,0,EliteEnemies) && !w.CommitSupport(4));
+    Check(w.Load(w.Save(),error) && w.Cells()[4].field.enemies[1] == marshal && w.Cells()[4].clock > 0);
+    const auto layout = Layout::Read(w.CaptureLayout(1,5).Save());
+    Check(w.Paste(layout,21) && w.Cells()[24].clock == 0 && w.Cells()[24].inputs[1] == 21
+        && w.Cells()[24].field.enemies == w.Cells()[4].field.enemies && w.Cells()[25].setting == 16);
+    const auto before = w.Save();
+    auto bad = before;
+    bad["state"]["cells"][4]["field"]["enemies"][0] = 999;
+    Check(!w.Load(bad,error) && w.Save() == before);
+    Check(w.Remove(4) && w.Build(6,M::Railgun,0) && w.Cells()[6].clock > 0);
+}
+
+/** 上限只统计当前在场台数。施工图整笔报价、停机、拆机换位和读档都不能刷新或绕过。 */
+void TestArtilleryLimits() {
+    for (const M type : {M::Railgun, M::ShockMortar}) {
+        World w;
+        auto seed = w.Save();
+        seed["state"]["completedWaves"] = 65;
+        seed["state"]["energy"] = 200000;
+        seed["state"]["gridLevel"] = 6;
+        seed["state"]["storedKwh"] = 8;
+        std::string error;
+        Check(w.Load(seed,error));
+        const int limit = Describe(type).buildLimit;
+        Check(limit == (type == M::Railgun ? 4 : 3));
+        for (int i = 1; i < limit; ++i) Check(w.Build(i,type,0));
+        const auto pair = w.CaptureLayout(1,2);
+        const auto before = w.Save();
+        Check(!w.LayoutQuote(pair).Ready() && !w.Paste(pair,21) && w.Save() == before);
+        Check(w.Build(limit,type,0) && w.Configure(limit) && w.BuiltCount(type) == limit);
+        Check(w.StartAssault() && w.CommitSupport(1) && w.CommitSupport(2));
+        const auto full = w.Save();
+        Check(!w.CanBuild(8,type,0) && !w.Build(8,type,0) && w.Save() == full);
+        for (const char* part : {"state","checkpoint"}) {
+            auto bad = full;
+            bad[part]["cells"][8] = bad[part]["cells"][limit];
+            Check(!w.Load(bad,error) && w.Save() == full);
+        }
+        Check(w.Remove(1) && w.Remove(2) && w.Load(w.Save(),error));
+        Check(w.Paste(pair,21) && w.BuiltCount(type) == limit);
+        for (int i : {21,22}) Check(w.Cells()[i].clock > 0 && !w.CommitSupport(i));
+        Check(w.Load(w.Save(),error) && !w.Build(8,type,0));
+    }
+}
+
 /** 同一拍装填旧缓存、接收退料时，先前的新弹仍须计入委托，后续回填只增加物理流量。 */
 void TestReturnedStock() {
     auto world = std::make_unique<World>();
@@ -166,6 +308,10 @@ void TestSupportCooldowns() {
 }
 
 void TestWorkshopAutomation() {
+    TestEastWing();
+    TestReplanterCards();
+    TestFireControl();
+    TestArtilleryLimits();
     TestReturnedStock();
     TestSupportCooldowns();
     auto ptr = std::make_unique<World>(); auto& w = *ptr;

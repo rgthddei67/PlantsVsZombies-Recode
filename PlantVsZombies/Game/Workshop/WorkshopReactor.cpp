@@ -109,8 +109,8 @@ float World::ReactorShockRemaining(int origin) const {
 
 bool World::Shocked(int i) const {
     for (const auto& [owner, remaining] : mReactorShocks) if (
-        std::abs(owner / MaxColumns - i / MaxColumns) <= 1 &&
-        i % MaxColumns >= owner % MaxColumns - 1 && i % MaxColumns <= owner % MaxColumns + 2) return true;
+        std::abs(FactoryRow(owner) - FactoryRow(i)) <= 1 &&
+        FactoryColumn(i) >= FactoryColumn(owner) - 1 && FactoryColumn(i) <= FactoryColumn(owner) + 2) return true;
     return false;
 }
 
@@ -130,7 +130,7 @@ std::string World::ReactorAlert() const {
     }
     if (index < 0) return {};
     constexpr std::array labels{"", "机组损毁", "水管脱落", "高温", "危险高温"};
-    return std::format("核电 ({},{}) · {}", index / MaxColumns + 1, index % MaxColumns + 1, labels[static_cast<size_t>(highest)]);
+    return std::format("核电 ({},{}) · {}", FactoryRow(index) + 1, FactoryColumn(index) + 1, labels[static_cast<size_t>(highest)]);
 }
 
 void World::TickReactors(float dt, const PowerNetwork& network) {
@@ -212,10 +212,10 @@ void World::ReadReactors(const nlohmann::json& cells) {
     mReactors.clear();
     mReactorShocks.clear();
     auto check = [](bool valid) { if (!valid) throw std::runtime_error("核电机组状态或供水接线错误"); };
-    for (int i = 0; i < CellCount; ++i) {
+    for (int i = 0; i < std::ssize(cells); ++i) {
         const auto& c = cells.at(i);
         if (const auto shock = c.find("reactorShockLeft"); shock != c.end()) {
-            check(Valid(i) && i % MaxColumns + 1 < mColumns && shock->is_number() && *shock >= 0 && *shock <= kShockTime);
+            check(Valid(i) && FactoryColumn(i) + 1 < mColumns && shock->is_number() && *shock >= 0 && *shock <= kShockTime);
             if (const float remaining = shock->get<float>(); remaining > 0) mReactorShocks.emplace(i, remaining);
         }
         if (mCells[i].type != Machine::Reactor) { check(!c.contains("reactor")); continue; }

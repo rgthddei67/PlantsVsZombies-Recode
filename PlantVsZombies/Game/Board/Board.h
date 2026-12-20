@@ -219,6 +219,8 @@ private:
     void UpdateWorkshopCannons();
     void UpdateWorkshopAutomation(float seconds, bool signalUpdated);
     void ObserveWorkshopProbes();
+    /** 机身或手种共用同一笔种植事务，返回空串表示已付款并落地。 */
+    std::string TryPlantInWorkshop(PlantType type, int row, int column, int replanter);
     Zombie* FindWorkshopCannonTarget(int row);
 	BoardState mBoardState = BoardState::CHOOSE_CARD;
 	int mSun = 50;
@@ -266,7 +268,7 @@ public:
     /** 配置面板的手动齐射入口；暂停时只预留，恢复运行后发射。 */
     bool FireWorkshopCannon(int machineIndex);
     /** 预览与正式种植共用资格检查。空串表示可种植，totalCost 返回含继承等级补差的阳光总价。 */
-    std::string WorkshopPlantPlacementReason(PlantType type, int row, int column, int* totalCost = nullptr);
+    std::string WorkshopPlantPlacementReason(PlantType type, int row, int column, int* totalCost = nullptr, int replanter = -1);
     bool PlaceWorkshopPlant(PlantType type, int row, int column);
     /** 正式领奖入口：提交本基地奖励，并按原比例同步现存植物生命上限。 */
     bool ClaimWorkshopCommission(int index);
@@ -279,6 +281,8 @@ public:
     bool RemoveWorkshopPlant(int plantID);
     /** 支援站与改装控制器共用提交。自动冷冻跳过仍冻结的目标，手动允许刷新；失败不耗电或冷却。 */
     std::string ActivateWorkshopDevice(int index, bool automatic = false);
+    /** 当前火控方案可命中的敌人数，不消耗电力或改变冷却。 */
+    int WorkshopArtilleryCoverage(int index);
     bool RetrofitWorkshopPlant(int plantID, Workshop::Retrofit branch);
     bool BindWorkshopPlant(int index, int row, int column, bool shell);
     void RecordWorkshopPlantShot(PlantType type, int row);

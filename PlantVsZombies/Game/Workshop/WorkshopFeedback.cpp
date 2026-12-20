@@ -8,6 +8,7 @@ namespace Workshop {
 const char* SignalName(bool signal) { return signal ? "开（高）" : "关（低）"; }
 std::string PortLabel(const Cell& cell, int port) {
     if (IsProbe(cell.type)) return port == 0 ? "无 A 口" : "无 B 口";
+    if (IsArtillery(cell.type)) return port == 0 ? "A 开火许可" : "B 火控方案";
     if (IsSupport(cell.type) || cell.type == Machine::Controller) return port == 0 ? "A 启动" : "无 B 口";
     if (cell.type == Machine::Reactor) return port == 0 ? "A 抢修许可" : "B 降至常规";
     if (port == 1) {
@@ -39,12 +40,12 @@ std::vector<std::string> World::Explain(int index) const {
     std::function<std::string(int, int)> rule = [&](int at, int depth) -> std::string {
         if (!Valid(at)) return "未连接";
         const auto& node = mCells[at];
-        if (depth == 0) return std::format("{}({},{})", Describe(node.type).name, at / MaxColumns + 1, at % MaxColumns + 1);
+        if (depth == 0) return std::format("{}({},{})", Describe(node.type).name, FactoryRow(at) + 1, FactoryColumn(at) + 1);
         if (node.type == Machine::EnemySensor) return node.setting == 1 ? std::format("第{}路有僵尸", node.route + 1) : std::format("第{}路敌数≥{}", node.route + 1, node.setting);
         if (node.type == Machine::StockSensor) return std::format("{}{}库存≥{}", node.inputs[0] < 0 ? std::format("第{}路", node.route + 1) : "指定机器的", AmmoName(node.filter), node.setting);
         if (node.type == Machine::ChargeProbe) return std::format("全厂余电低于{}%",node.setting);
         if (node.type == Machine::Proximity) return std::format("第{}路有敌人越过第{}列警戒线",node.route+1,node.field.column+1);
-        if (node.type == Machine::HeavyProbe) return std::format("第{}路出现重型敌人",node.route+1);
+        if (node.type == Machine::HeavyProbe) return std::format("第{}路出现{}",node.route+1,EnemyName(node.field.enemies[0]));
         if (node.type == Machine::FireWatch) return std::format("第{}路有敌且缺弹或停火达{}秒",node.route+1,node.setting);
         if (node.type == Machine::HealthProbe || node.type == Machine::Vacancy) {
             const auto* plant = FindPlant(static_cast<PlantType>(node.field.species));
@@ -59,8 +60,9 @@ std::vector<std::string> World::Explain(int index) const {
             }
             return "条件不成立（" + rule(node.inputs[0], depth - 1) + "）";
         }
-        if (node.type == Machine::And || node.type == Machine::Or) return "（" + rule(node.inputs[0], depth - 1)
-            + (node.type == Machine::And ? " 且 " : " 或 ") + rule(node.inputs[1], depth - 1) + "）";
+        if (node.type == Machine::And || node.type == Machine::Or || node.type == Machine::Xor)
+            return "（" + rule(node.inputs[0], depth - 1) + (node.type == Machine::And ? " 且 " : node.type == Machine::Xor ? " != " : " 或 ")
+                + rule(node.inputs[1], depth - 1) + "）";
         return Describe(node.type).name;
     };
     for (int port = 0; circuits && port < 2; ++port) {
@@ -103,7 +105,7 @@ std::vector<std::string> World::Explain(int index) const {
         + "自动启停请控制所接配电箱；本机手动关闭为0用电。");
     if (RatedPower(c.type) > 0) {
         result.push_back(c.powerSource < 0 ? "未接配电箱：按P，先点配电箱再点本机。"
-            : std::format("连接配电箱({},{})；实际加工速度{:.0f}%。", c.powerSource / MaxColumns + 1, c.powerSource % MaxColumns + 1, MachineSpeed(index) * 100));
+            : std::format("连接配电箱({},{})；实际加工速度{:.0f}%。", FactoryRow(c.powerSource) + 1, FactoryColumn(c.powerSource) + 1, MachineSpeed(index) * 100));
     }
     if (c.type == Machine::PowerBox) {
         const auto b = Distribution().branches[index];
@@ -127,14 +129,23 @@ std::vector<std::string> World::Explain(int index) const {
     return result;
 }
 
-float World::PlantCooldown(const std::string& key) const {
-    const auto found = mPlantCooldowns.find(key);
-    return mPhase == Phase::Planning || found == mPlantCooldowns.end() ? 0 : found->second;
+float World::PlantCooldown(const std::string& key, int replanter) const {
+    if (mPhase == Phase::Planning) return 0;
+    const auto* timers = &mPlantCooldowns;
+    if (replanter != -1) {
+        const auto it = mReplantCooldowns.find(replanter);
+        if (it == mReplantCooldowns.end()) return 0;
+        timers = &it->second;
+    }
+    const auto found = timers->find(key);
+    return found == timers->end() ? 0 : found->second;
 }
-void World::StartPlantCooldown(const std::string& key, float seconds) {
+void World::StartPlantCooldown(const std::string& key, float seconds, int replanter) {
     if (mPhase != Phase::Assault || !std::isfinite(seconds) || seconds <= 0 || seconds > 600
         || !FindPlant(std::string_view(key))) return;
-    mPlantCooldowns[key] = seconds;
+    if (replanter == -1) mPlantCooldowns[key] = seconds;
+    else if (Valid(replanter) && mCells[replanter].type == Machine::Replanter)
+        mReplantCooldowns[replanter][key] = seconds;
 }
 
 /** 只检查接到本格的真实库存；混料缓存不删除，冷凝机可保留下一配方原料。 */

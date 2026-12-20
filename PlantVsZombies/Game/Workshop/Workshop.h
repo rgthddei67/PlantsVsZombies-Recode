@@ -2,6 +2,7 @@
 #include "../WeatherTypes.h"
 #include <array>
 #include <cstdint>
+#include <deque>
 #include <numeric>
 #include <map>
 #include <optional>
@@ -16,9 +17,19 @@ namespace Workshop {
 inline constexpr int Level = -100; // 独立 Board 身份，不占用冒险、生存或小游戏编号
 inline constexpr int Rows = 5; // 前线行数，与独立工厂的行数无关
 inline constexpr int BaseMaxHealth = 3; // 新基地初始生命，单位：点；越线损失随基地进度保留
-inline constexpr int MaxColumns = 20; // 工厂最大列数；同时作为稳定格位索引的行跨度
+inline constexpr int WingColumns = 20; // 原厂区固定跨度，旧档、信号线和图纸的格位编号保持原值
+inline constexpr int MaxColumns = 2 * WingColumns; // 东扩后的最大列数
 inline constexpr int MaxRows = 20; // 工厂最大行数
+inline constexpr int WingCells = WingColumns * MaxRows;
 inline constexpr int CellCount = MaxRows * MaxColumns;
+
+/** 厂区连续，编号按 20 列分区追加。跨区相邻、图纸平移均经行列换算，不能直接加减编号。 */
+constexpr int FactoryIndex(int row, int column) {
+    return column / WingColumns * WingCells + row * WingColumns + column % WingColumns;
+}
+constexpr int FactoryRow(int index) { return index % WingCells / WingColumns; }
+constexpr int FactoryColumn(int index) { return index / WingCells * WingColumns + index % WingColumns; }
+constexpr int RightCell(int index) { return FactoryIndex(FactoryRow(index), FactoryColumn(index) + 1); }
 inline constexpr int MagazineCapacity = 80; // 每行弹药与维修包共用的总容量
 inline constexpr int ShooterCost = 150; // 每株新增射手的阳光费用
 inline constexpr int IceShooterCost = 200; // 每株寒冰射手的阳光费用
@@ -26,7 +37,9 @@ inline constexpr int ColdUnlockWave = 3; // 守住此波后开放寒冰生产线
 inline constexpr float CoolingEnergy = 2.0f; // 每颗普通豌豆加工为寒冰弹额外消耗的阳光
 inline constexpr int FrontColumns = 9; // 前线整块草坪的列数，种植与设备选格共用
 inline constexpr int MaxShootersPerLane = FrontColumns; // 旧增援入口也服从同时占格上限
-inline constexpr int ExpansionCost = 250; // 工厂宽、高各扩建两格的阳光费用，分别不超过 20 格
+inline constexpr int ExpansionCost = 250; // 每次扩建的阳光费用；宽高各增加两格，达到上限的方向停止
+inline constexpr int EastWingWave = 40; // 守住第 40 波后，解锁向东延伸的厂区
+inline constexpr int EastWingCost = 1500; // 每向东扩两列的阳光费用
 inline constexpr float GrowPeriod = 2.5f; // 基础育豆机制造一颗豌豆的间隔，单位：秒
 inline constexpr float GrowEnergy = 1.0f; // 每颗豌豆消耗的阳光能源
 inline constexpr float SolarRate = 1.2f; // 基础集光器每秒产生的阳光能源
@@ -47,7 +60,7 @@ enum class Machine { Empty, Solar, Grower, Belt, Splitter, Store, Feeder,
     SporeGrower, MelonGrower, SalvagePort, Recycler, Counter, Cannon, PowerBox, RepairAssembler, PressureGrower,
     DelayRelay, Pulse, StockRegulator, Battery, Photovoltaic, Windmill, Reactor, WellPump,
     Proximity, HealthProbe, HeavyProbe, Vacancy, FireWatch, ChargeProbe,
-    Overdrive, FieldRepair, CryoStation, Replanter, Barrier, Controller, Count };
+    Overdrive, FieldRepair, CryoStation, Replanter, Barrier, Controller, Railgun, ShockMortar, Xor, Count };
 // 弹药与维修包进入前线弹仓，残骸只参与工厂物流；本版存档单独校验。
 enum class Ammo { Pea, Ice, Spore, Melon, IceMelon, RepairKit, Scrap, Count };
 inline constexpr int AmmoCount = static_cast<int>(Ammo::Scrap);
@@ -63,8 +76,8 @@ inline constexpr float IceMelonEnergy = 6; // 每颗西瓜冷凝为冰瓜的额�
 inline constexpr float RepairKitEnergy = 10; // 每份维修包加工消耗的阳光，另需一份残骸
 inline constexpr std::array<float, 3> RepairKitPeriods{4, 3.2f, 2.5f}; // 维修机各级生产周期，游戏秒/包
 inline constexpr int MainPowerSource = -2; // 固定总站身份，不占工厂格；-1 表示未接电
-inline constexpr int StarterPowerBox = 2 * MaxColumns; // 开局配电箱格位，位于两台集光器下方
-inline constexpr int SaveVersion = 21; // v21 保存精英委托、出兵名单和各路截料余时
+inline constexpr int StarterPowerBox = FactoryIndex(2, 0); // 开局配电箱格位，位于两台集光器下方
+inline constexpr int SaveVersion = 22; // v22 支持东扩、火控方案、各机种植冷却和独立用电账单
 inline constexpr float SpringSquashRearm = 20.0f; // 弹簧倭瓜领到维修包后重新上弦所需的袭击秒数
 inline constexpr int DeepMelonCycle = 4; // 每株深寒冰瓜实际投出几发触发一次强化
 inline constexpr float DeepMelonFreeze = 1.5f; // 强化冰瓜命中可冻结目标的定身秒数
@@ -113,6 +126,7 @@ struct Definition {
     int cost;
     int unlockWave;
     int capacity;
+    int buildLimit = CellCount; // 全厂同类同时在场台数上限，默认仅受厂区格位限制
 };
 const Definition& Describe(Machine type);
 Machine FindMachine(const std::string& key);
@@ -148,6 +162,22 @@ inline constexpr std::array<int, 6> GridCosts{0, 225, 450, 750, 1125, 1500}; // 
 int UnlockedGridLevel(int completedWaves);
 struct PowerInfo {
     float capacity = 0, demand = 0, speed = 1, generation = 0, supplied = 0; // 全部功率为 kW
+    float nuclear = 0; // 计入总发电的核电功率，kW
+    int reactors = 0, online = 0; // 全厂机组数与实际发电数，准备期显示许可并网数
+};
+/** 总站账单。加工负载按模拟步积分，支援在实际扣电时入账，间歇耗电不会被瞬时读数漏掉。 */
+struct PowerMeter {
+    static constexpr int Window = 10; // 观察最近约 10 个游戏秒的储电变化
+    double elapsed = 0, peakDemand = 0, shortageSeconds = 0;
+    double pulse = 0, peakPulse = 0; // 本秒与单秒最大直接扣电，kWh
+    std::map<Machine, double> direct; // 按设备分类的本波直接扣电，kWh
+    std::deque<double> balances{0.0}; // 各整秒起点的累计电池净变化，kWh
+    bool partial = false; // 旧存档有总额但无分项，不能将旧的支援误算成加工用电
+    double DirectKwh() const;
+    double SampleSeconds() const;
+    void Advance(float dt, const PowerInfo& power, double balance);
+    nlohmann::json Save() const;
+    void Read(const nlohmann::json& data, double used);
 };
 struct BranchPower {
     float demand = 0, allocated = 0, speed = 0;
@@ -159,7 +189,8 @@ struct PowerNetwork {
 };
 
 constexpr bool IsProbe(Machine type) { return type >= Machine::Proximity && type <= Machine::ChargeProbe; }
-constexpr bool IsSupport(Machine type) { return type >= Machine::Overdrive && type <= Machine::Barrier; }
+constexpr bool IsArtillery(Machine type) { return type == Machine::Railgun || type == Machine::ShockMortar; }
+constexpr bool IsSupport(Machine type) { return (type >= Machine::Overdrive && type <= Machine::Barrier) || IsArtillery(type); }
 constexpr bool IsFieldDevice(Machine type) { return IsProbe(type) || IsSupport(type) || type == Machine::Controller; }
 constexpr bool UsesPlantSlot(Machine type) {
     return type == Machine::HealthProbe || type == Machine::Vacancy || type == Machine::Replanter || type == Machine::Controller;
@@ -178,6 +209,12 @@ inline constexpr float ControlCooldown = 15.f; // 每株电控改装触发冷却
 inline constexpr float ControlDuration = 5.f; // 电控超频、护盾持续秒数
 struct SupportSpec { double kwh; float cooldown, duration; };
 const SupportSpec& Support(Machine type);
+inline constexpr int RailgunDamage = 9600; // 磁轨重炮单次基础伤害，仍走目标护甲与单击限伤
+inline constexpr int MortarDamage = 760; // 震荡榴炮范围内每名目标的基础伤害
+inline constexpr float MortarRadius = 1.5f; // 落点向左右各覆盖的格宽
+inline constexpr int MortarMinTargets = 8; // 震荡榴炮默认自动开火门槛，按每次实际覆盖的敌人数
+inline constexpr int MortarMaxTargets = 100; // 每发破片最多命中的目标数，同时限制可设的开火门槛
+inline constexpr int HeavyEnemies = -1, EliteEnemies = -2, AnyEnemy = -3; // 负值表示目标组，非负值为稳定 ZombieType
 struct FieldTarget {
     int column = 5; // 前线列，从 0 起
     bool shell = false;
@@ -186,6 +223,7 @@ struct FieldTarget {
     bool pending = false; // 已按信号补回基础株，后续升级不会因空格警报解除而中断
     bool bound = false; // 控制器在明确指定植物前不发指令
     bool observed = false; // Board 最近一次采样，下一拍由电路读取
+    std::array<int, 2> enemies{HeavyEnemies, HeavyEnemies}; // 重型敌情器只读第一项，磁轨重炮由 B 选择方案
 };
 
 struct Cell {
@@ -286,7 +324,11 @@ struct Quote {
 class World {
 public:
     World();
-    /** 建造预览与正式事务共用的只读检查，包含格位、占用、方向、解锁及阳光资格。 */
+    /** 全厂已放置的台数，含待机、冷却中的机器。拆除即腾出名额。 */
+    int BuiltCount(Machine type) const;
+    /** 单建与图纸共用的在场上限检查，空串表示本次数量可放置。 */
+    std::string BuildLimitReason(Machine type, int additional = 1) const;
+    /** 建造预览与正式事务共用的只读检查，包含格位、占用、方向、解锁、在场上限及阳光资格。 */
     bool CanBuild(int index, Machine type, int direction) const;
     /** 玩家建造事务；拒绝时状态和资源不变。 */
     bool Build(int index, Machine type, int direction);
@@ -311,6 +353,8 @@ public:
     int ReturnAmmo(int row, Ammo item, int store, bool commit);
     /** 设置前线检测或联动目标；设置不推进电路或补种。 */
     bool SetFieldTarget(int index, int column, bool shell, int species = -1);
+    /** 只改变监测/点名目标，不清除已付费设备的冷却。 */
+    bool SetEnemyTarget(int index, int plan, int enemy);
     void SampleProbe(int index, bool high);
     void ObserveShot(int row);
     float QuietSeconds(int row) const { return mQuiet.at(row); }
@@ -318,7 +362,7 @@ public:
     void InterruptReplant(int row, int column, bool shell, bool shovel);
     void ContinueReplant(int index, bool pending);
     bool CanDischarge(double kwh) const;
-    bool Discharge(double kwh);
+    bool Discharge(Machine source);
     /** Board 确认支援生效后按工厂格扣电，只启动这台设备的冷却，持续效果留在当时的目标路线。 */
     bool CommitSupport(int index);
     /** 下一台同类设备将接续的冷却秒数，仅查询，不占用记录。 */
@@ -363,6 +407,9 @@ public:
     double WaveConsumption() const { return mUsedKwh; }
     double WaveGeneration() const { return mGeneratedKwh; }
     double WaveSpill() const { return mSpilledKwh; }
+    double WaveBalance() const { return mGeneratedKwh - mUsedKwh - mSpilledKwh; }
+    double RecentBalance() const { return WaveBalance() - mMeter.balances.front(); }
+    const PowerMeter& Meter() const { return mMeter; }
     float MachineSpeed(int index) const;
     /** 修复的资源预检与原子付款；任一资源不足时均不扣除。 */
     bool CanRepair(int row, float sunCost) const;
@@ -402,6 +449,8 @@ public:
     int PendingScrap() const { return mPendingScrap; }
     int WaveScrap() const { return mWaveScrap; }
     bool AddShooter(int row, bool ice = false);
+    int NextExpansionCost() const { return mColumns < WingColumns ? ExpansionCost : EastWingCost; }
+    bool CanExpand() const;
     bool Expand();
     /** 启动条件通过后，按玩家选择接回水管，再建立波前检查点和扣费。 */
     bool StartAssault(bool reconnectPipes = false);
@@ -444,9 +493,9 @@ public:
     const char* DifficultyName() const;
     /** 推进经营模拟，返回本次是否提交过新的物流/电路采样。 */
     bool Tick(float seconds);
-    /** 同种植物共享补种冷却，单位游戏秒；准备阶段返回零且不启动冷却。 */
-    float PlantCooldown(const std::string& key) const;
-    void StartPlantCooldown(const std::string& key, float seconds);
+    /** 每台补种机各有一套种植冷却。-1 表示玩家手种，准备期停表并清除种植冷却。 */
+    float PlantCooldown(const std::string& key, int replanter = -1) const;
+    void StartPlantCooldown(const std::string& key, float seconds, int replanter = -1);
     /** 当前库存或真实上游来料与接收配置不符时的只读说明；不丢料或自动改方案。 */
     std::string MaterialWarning(int index) const;
     /** 预览装填口及其上游运输带/分流器的异种旧料；遇到生产机、仓库即停止追溯。 */
@@ -500,13 +549,15 @@ public:
     int FocusRoute(int stage) const;
     int AssaultStage() const;
     int StageSpawnEnd(int stage) const;
-    const std::array<Cell, CellCount>& Cells() const { return mCells; }
+    const std::vector<Cell>& Cells() const { return mCells; }
     const std::array<Lane, Rows>& Lanes() const { return mLanes; }
     const std::array<int, Rows>& EnemyCounts() const { return mEnemyCounts; }
     Phase State() const { return mPhase; }
     int CompletedWaves() const { return mCompletedWaves; }
     int Columns() const { return mColumns; }
     int FactoryRows() const { return mRows; }
+    /** 未东扩时只访问原厂区，存档也保持原有长度。 */
+    int FactorySlots() const { return mColumns <= WingColumns ? WingCells : CellCount; }
     int Health() const { return mHealth; }
     double Energy() const { return mEnergy; }
     int Produced() const { return mProduced; }
@@ -517,11 +568,18 @@ public:
 private:
     std::vector<int> CargoCleanupCells(int index) const;
     std::array<float, Rows> mOverdrive{}, mBarrier{}, mQuiet{}, mSupplyCut{};
-    std::map<Machine, std::vector<float>> mRemovedSupport; // 已拆设备的剩余冷却（游戏秒），每次重建同类设备取最短的一份
-    std::array<Cell, CellCount> mCells{};
+    using PlantTimers = std::map<std::string, float>;
+    struct RemovedSupport {
+        float remaining = 0; // 机身剩余冷却，游戏秒
+        PlantTimers plants; // 拆除补种机时连同其各品种余时一起保留
+    };
+    std::map<Machine, std::vector<RemovedSupport>> mRemovedSupport;
+    void TickCooldowns(float seconds, bool endWave = false);
+    std::vector<Cell> mCells; // 固定 CellCount 格，避免大厂区及读档候选对象占用 Windows 线程栈
     std::array<Lane, Rows> mLanes{};
     std::array<int, Rows> mEnemyCounts{};
-    std::map<std::string, float> mPlantCooldowns;
+    PlantTimers mPlantCooldowns; // 手动种植按品种共享
+    std::map<int, PlantTimers> mReplantCooldowns; // 仅记录仍有种植冷却的机器，不随绑定目标或图纸复制
     std::map<int, ReactorState> mReactors;
     std::map<int, float> mReactorShocks; // 事故左格及剩余游戏秒，独立于地块上当前的设备
     int mReactorKits = StartingReactorKits;
@@ -553,6 +611,7 @@ private:
     std::optional<RetryRoster> mRetryRoster;
     bool CanReuseRoster(Challenge challenge) const;
     int mGridLevel = 1; // 历史已购电网等级折算为总站的永久储电扩容
+    PowerMeter mMeter;
     double mStoredKwh = BaseStorage, mUsedKwh = 0, mGeneratedKwh = 0, mSpilledKwh = 0;
     float mSolarKw = 24, mWindKw = 6; // Board 天气的只读派生缓存，不单独存档
     float mTailRemaining = TailDuration;

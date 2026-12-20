@@ -632,7 +632,7 @@ def replant():
     t.check("nativePumpkinsByCell.2_3.hp", 4000)
     t.bounds("storedKwh", .79, .81)
     t.save("step1")
-    t.load("step1", [("/state/cells/2/clock", .2), ("/state/plantCooldowns/wintermelon", 1.7)])
+    t.load("step1", [("/state/cells/2/clock", .2), ("/state/cells/2/plantCooldowns/wintermelon", 1.7)])
     t.check("cells.2.field.pending", True)
     t.act("pause")
     t.op("wait_seconds", value=.6)

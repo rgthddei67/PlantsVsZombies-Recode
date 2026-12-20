@@ -157,7 +157,7 @@ void WorkshopScene::OpenDesk(Desk page, bool whole) {
     if (mLoadFailed || World().State() == Phase::Dead) return;
     CancelMapGesture(); ClearFrontPreview(); mTooltipLines.clear(); mHoverKey = -1;
     if (whole) {
-        CancelTool(); mAreaFirst = 0; mAreaLast = (World().FactoryRows()-1)*MaxColumns+World().Columns()-1;
+        CancelTool(); mAreaFirst = 0; mAreaLast = FactoryIndex(World().FactoryRows()-1,World().Columns()-1);
         mUpgradeChoice = Batch::Maximize;
     }
     mDeskPage = page;
@@ -254,7 +254,7 @@ void WorkshopScene::FocusUpgradeMachine(int row) {
     const int index = mUnfinishedMachines[slot];
     CloseDesk(); CancelTool();
     Act("select_machine",index);
-    const int r = index/MaxColumns, col = index%MaxColumns;
+    const int r = FactoryRow(index), col = FactoryColumn(index);
     const auto anchor = CellScreenCenter(r,col);
     ZoomFactory(std::max(1.f,mMapZoom),anchor,Vector(kGridX+kViewW/2,kGridY+kViewH/2)-anchor);
     mNotice = std::format("已选中第 {} 行第 {} 列的{}，双击可查看升级。",r+1,col+1,Describe(World().Cells()[index].type).name);
@@ -279,7 +279,7 @@ void WorkshopScene::DrawUpgradeList(Graphics* g) {
     for (int i=0; i<count; ++i) {
         const int index = mUnfinishedMachines[i];
         const bool here = first <= i && i < first+kUpgradeRows;
-        g->FillRect(x+index%MaxColumns*step,y+index/MaxColumns*step,step-1,step-1,here ? gold : otherPage);
+        g->FillRect(x+FactoryColumn(index)*step,y+FactoryRow(index)*step,step-1,step-1,here ? gold : otherPage);
     }
     Note("黄色标出本页机器",148,514,15,leaf);
     Note("机器",435,116,17,leaf); Note("工厂位置",573,116,17,leaf);
@@ -290,11 +290,11 @@ void WorkshopScene::DrawUpgradeList(Graphics* g) {
         const auto& def = Describe(c.type);
         const float top = 146+row*49.f;
         const bool hover = mDeskControls.at("desk_locate_"+std::to_string(row))->IsHovered();
-        if (hover) g->DrawRect(x+index%MaxColumns*step,y+index/MaxColumns*step,step-1,step-1,ink);
+        if (hover) g->DrawRect(x+FactoryColumn(index)*step,y+FactoryRow(index)*step,step-1,step-1,ink);
         if (hover || !(row%2)) Box(g,384,top,626,46,hover ? sage : paper);
         DrawMachineImage(g,c.type,394,top+5,.65f,c.direction);
         Note(def.name,435,top+12,17);
-        Note(std::format("{} 行 {} 列",index/MaxColumns+1,index%MaxColumns+1),573,top+12,17);
+        Note(std::format("{} 行 {} 列",FactoryRow(index)+1,FactoryColumn(index)+1),573,top+12,17);
         Note(std::format("Lv.{} / {}",c.level,MaxUpgradeLevel),699,top+12,17);
         const int wave = UpgradeWaves[c.level], cost = UpgradeCost(def.cost,c.level);
         if (world.CompletedWaves() < wave) Note(std::format("守住第 {} 波",wave),787,top+13,15,frame);
@@ -309,10 +309,10 @@ void WorkshopScene::DrawDesk(Graphics* g) {
     const bool work = page == Desk::Work, library = page == Desk::Library || page == Desk::StoreLayout;
     const auto q = (work || page == Desk::Remove)
         ? World().BatchQuote(mAreaFirst,mAreaLast,work ? mUpgradeChoice : Batch::Remove) : Quote{};
-    const int left = std::min(mAreaFirst % MaxColumns,mAreaLast % MaxColumns);
-    const int top = std::min(mAreaFirst / MaxColumns,mAreaLast / MaxColumns);
-    const int width = std::abs(mAreaFirst % MaxColumns - mAreaLast % MaxColumns) + 1;
-    const int height = std::abs(mAreaFirst / MaxColumns - mAreaLast / MaxColumns) + 1;
+    const int left = std::min(FactoryColumn(mAreaFirst),FactoryColumn(mAreaLast));
+    const int top = std::min(FactoryRow(mAreaFirst),FactoryRow(mAreaLast));
+    const int width = std::abs(FactoryColumn(mAreaFirst) - FactoryColumn(mAreaLast)) + 1;
+    const int height = std::abs(FactoryRow(mAreaFirst) - FactoryRow(mAreaLast)) + 1;
     const bool whole = width == World().Columns() && height == World().FactoryRows();
     const auto scope = whole ? "全厂" : std::format("第 {} 行 {} 列起",top+1,left+1);
     const auto balance = World().Energy();
@@ -409,7 +409,7 @@ void WorkshopScene::DrawDesk(Graphics* g) {
             const float ox = 212 - step*plan.width*.5f, oy = 411 - step*plan.height*.5f;
             for (const auto& p : plan.parts) {
                 const auto type = p.config.type;
-                const float x = ox + p.offset%MaxColumns * step, y = oy + p.offset/MaxColumns * step;
+                const float x = ox + FactoryColumn(p.offset) * step, y = oy + FactoryRow(p.offset) * step;
                 if (step >= 20.f) DrawMachineImage(g,type,x,y,step / (type == M::Reactor ? 31.f : 56.f),p.config.direction);
                 else {
                     const auto color = IsPowerFacility(type) || type == M::PowerBox ? gold
@@ -520,15 +520,15 @@ void WorkshopScene::DrawArea(Graphics* g) {
         const int count = World().ReturnAmmo(mReturnRow,mReturnItem,hover,false);
         valid = count > 0; label = valid ? std::format("退回 {} 份{}",count,AmmoName(static_cast<int>(mReturnItem))) : "请选择能接收的弹药仓";
     }
-    const int row = std::min(first/MaxColumns,last/MaxColumns), col = std::min(first%MaxColumns,last%MaxColumns);
-    const float width = w*(mTool == Tool::Paste ? mClipboard.width : std::abs(first%MaxColumns-last%MaxColumns)+1);
-    const float height = h*(mTool == Tool::Paste ? mClipboard.height : std::abs(first/MaxColumns-last/MaxColumns)+1);
+    const int row = std::min(FactoryRow(first),FactoryRow(last)), col = std::min(FactoryColumn(first),FactoryColumn(last));
+    const float width = w*(mTool == Tool::Paste ? mClipboard.width : std::abs(FactoryColumn(first)-FactoryColumn(last))+1);
+    const float height = h*(mTool == Tool::Paste ? mClipboard.height : std::abs(FactoryRow(first)-FactoryRow(last))+1);
     const auto pos = CellScreenCenter(row,col);
     const float x = pos.x - w*.5f, y = pos.y - h*.5f;
     const auto color = valid ? glm::vec4(113,254,174,255) : glm::vec4(255,126,98,255);
     g->PushClipRect(kGridX,kGridY,kViewW,kViewH);
     if (mTool == Tool::Paste) for (const auto& [offset,c,pumps] : mClipboard.parts) {
-        const float px = x + (offset%MaxColumns)*w, py = y + (offset/MaxColumns)*h;
+        const float px = x + (FactoryColumn(offset))*w, py = y + (FactoryRow(offset))*h;
         if (px >= kGridX+kViewW || py >= kGridY+kViewH || px+w*2 < kGridX || py+h < kGridY) continue;
         DrawMachineImage(g,c.type,px+w*.1f,py+h*.1f,mMapZoom*(c.type == M::Reactor ? 1.8f : 1.f),c.direction);
     }

@@ -4,7 +4,10 @@
 #include "Game/Plant/MagnetShroom.h"
 #include "Game/Plant/PlantUpgradeRules.h"
 #include "Game/Zombie/Zombie.h"
+#include "Game/AudioSystem.h"
+#include "ParticleSystem/ParticleSystem.h"
 #include "GameApp.h"
+#include <algorithm>
 #include <format>
 
 namespace {
@@ -19,6 +22,117 @@ bool Heavy(ZombieType type) {
         || type == ZombieType::ZOMBIE_GILDED_ZAMBONI || type == ZombieType::ZOMBIE_ZAMBONI
         || type == ZombieType::ZOMBIE_CATAPULT || type == ZombieType::ZOMBIE_ELITE_CATAPULT;
 }
+bool MatchesEnemy(ZombieType type, int enemy) {
+    if (enemy == HeavyEnemies) return Heavy(type);
+    if (enemy == EliteEnemies) return FindElite(type) != nullptr;
+    return enemy == AnyEnemy || static_cast<int>(type) == enemy;
+}
+
+bool ArtilleryTarget(const Zombie* z) {
+    return z && z->IsActive() && !z->IsDying() && z->HasHead() && !z->IsMindControlled()
+        && z->CanBeTargetedByProjectile(false) && z->GetColliderComponent();
+}
+
+struct AimPoint {
+    int id, row;
+    Vector center;
+};
+
+/** 只在请求开火时收集可攻击的地面目标。按碰撞箱中心计算命中范围，避开进场动画和无头残躯。 */
+std::vector<AimPoint> CollectTargets(Board& board, int row, bool mortar, int enemy) {
+    std::vector<AimPoint> points;
+    const int reach = mortar ? 1 : 0;
+    for (int r = std::max(0,row-reach); r <= std::min(Rows-1,row+reach); ++r)
+        board.mEntityRegistry.ForEachZombieInRow(r,[&](Zombie* z) {
+            if (!ArtilleryTarget(z) || (!mortar && !MatchesEnemy(z->mZombieType,enemy))) return;
+            const auto bounds = z->GetColliderComponent()->GetBoundingBox();
+            const float x = bounds.x + bounds.w * .5f;
+            if (x < 0 || x > SCENE_WIDTH) return;
+            points.push_back({z->mZombieID,r,Vector(x,bounds.y + bounds.h*.5f)});
+        });
+    return points;
+}
+
+/** 同一优先级选离屋最近者，重叠时固定按实体 ID，存读档不依赖行桶顺序。 */
+bool Nearer(const AimPoint& a, const AimPoint& b) {
+    return a.center.x != b.center.x ? a.center.x < b.center.x : a.id < b.id;
+}
+
+/** 榴炮只瞄准中心路的敌人。排序后滑动左右边界，密集军团也只需一次扫描。 */
+std::vector<int> MortarTargets(std::vector<AimPoint>& points, int row, Vector& impact) {
+    std::ranges::sort(points,Nearer);
+    const float radius = MortarRadius * CELL_COLLIDER_SIZE_X;
+    size_t left = 0, right = 0, first = 0, count = 0;
+    for (const auto& point : points) {
+        if (point.row != row) continue;
+        while (points[left].center.x < point.center.x - radius) ++left;
+        while (right < points.size() && points[right].center.x <= point.center.x + radius) ++right;
+        if (right-left <= count) continue;
+        first = left;
+        count = right-left;
+        impact = point.center;
+    }
+    // 军团可能在同一格堆积数百只。单发破片数量有限，优先打离爆心最近的目标。
+    if (count > MortarMaxTargets) {
+        const auto distance = [=](const AimPoint& p) {
+            const float dx = (p.center.x - impact.x) / CELL_COLLIDER_SIZE_X;
+            const int dy = p.row - row;
+            return dx*dx + dy*dy;
+        };
+        auto start = points.begin() + first;
+        std::partial_sort(start,start+MortarMaxTargets,start+count,[&](const AimPoint& a, const AimPoint& b) {
+            const float da = distance(a), db = distance(b);
+            return da == db ? Nearer(a,b) : da < db;
+        });
+        count = MortarMaxTargets;
+    }
+    std::vector<int> result;
+    result.reserve(count);
+    for (size_t i = first; i < first+count; ++i) result.push_back(points[i].id);
+    return result;
+}
+
+/** 面板预览与实际开火共用同一次选区算法，不改变战斗或消耗随机数。 */
+std::vector<int> AimArtillery(Board& board, int index, Vector& impact) {
+    auto& world = board.GetWorkshop();
+    const auto& cell = world.Cells()[index];
+    const int row = world.ActiveRoute(index), enemy = cell.field.enemies[world.ActivePlan(index)];
+    const bool mortar = cell.type == M::ShockMortar;
+    auto points = CollectTargets(board,row,mortar,enemy);
+    if (mortar) return MortarTargets(points,row,impact);
+    if (points.empty()) return {};
+    const auto& point = *std::ranges::min_element(points,Nearer);
+    impact = point.center;
+    return {point.id};
+}
+
+/** A 控制自动开火，B 选择整套方案。各炮复核本拍仍在场的目标，避免对已击倒的铸帅重复付款。 */
+std::string FireArtillery(Board& board, int index, bool automatic) {
+    auto& world = board.GetWorkshop();
+    const auto& cell = world.Cells()[index];
+    const int row = world.ActiveRoute(index);
+    const bool mortar = cell.type == M::ShockMortar;
+    Vector impact;
+    const auto targets = AimArtillery(board,index,impact);
+    if (targets.empty()) return "当前方案没有可命中的目标";
+    if (mortar && automatic && std::ssize(targets) < cell.setting) return "覆盖人数未达到开火门槛";
+    if (!world.CommitSupport(index)) return "请检查本机冷却和储电";
+
+    // 工坊火力走常规防具、承压分摊与单击限伤。本击不贯盾、不施加控制，也不冒充某一植物。
+    for (int id : targets) {
+        auto* z = board.mEntityRegistry.GetZombie(id);
+        if (ArtilleryTarget(z)) z->TakeDamage(mortar ? MortarDamage : RailgunDamage,DamageSource::PLANT);
+    }
+    if (auto* particles = GetParticleSystem()) {
+        if (mortar) {
+            for (int r = std::max(0,row-1); r <= std::min(Rows-1,row+1); ++r)
+                particles->EmitEffect("WorkshopMortarBurst",Vector(impact.x,board.GetCellCenterPosition(r,0).y));
+        } else particles->EmitEffect("WorkshopRailImpact",impact);
+    }
+    AudioSystem::PlaySound(mortar ? ResourceKeys::Sounds::SOUND_EXPLOSION : ResourceKeys::Sounds::SOUND_MAGNETSHROOM,.35f);
+    return {};
+}
+
 bool Attacker(const Plant* plant) {
     if (!Alive(plant)) return false;
     const auto* info = FindPlant(plant->mPlantType);
@@ -28,6 +142,12 @@ Plant* Target(const Board& board, const Workshop::Cell& c) {
     return c.field.shell ? board.GetPumpkinAt(c.route,c.field.column) : board.GetNormalPlantAt(c.route,c.field.column);
 }
 bool IsArmor(P type) { return type == P::PLANT_PUMPKINSHELL || type == P::PLANT_ICESTORAGENUT; }
+}
+
+int Board::WorkshopArtilleryCoverage(int index) {
+    if (!mWorkshop || index < 0 || index >= CellCount || !IsArtillery(mWorkshop->Cells()[index].type)) return 0;
+    Vector impact;
+    return static_cast<int>(AimArtillery(*this,index,impact).size());
 }
 
 void Plant::SaveWorkshopRetrofit(nlohmann::json& data) const {
@@ -77,7 +197,8 @@ void Board::ObserveWorkshopProbes() {
             const float edge = GetCellCenterPosition(row,c.field.column).x + CELL_COLLIDER_SIZE_X * .5f;
             mEntityRegistry.ForEachZombieInRow(row,[&](Zombie* z) {
                 if (high || !z || !z->IsActive() || z->IsDying() || z->IsMindControlled()) return;
-                high = c.type == M::HeavyProbe ? Heavy(z->mZombieType) : z->GetPosition().x <= edge;
+                high = c.type == M::HeavyProbe ? z->HasHead() && MatchesEnemy(z->mZombieType,c.field.enemies[0])
+                    : z->GetPosition().x <= edge;
             });
         } else if (c.type == M::Vacancy) high = !Alive(Target(*this,c));
         else if (c.type == M::HealthProbe) {
@@ -135,12 +256,13 @@ std::string Board::ActivateWorkshopDevice(int i, bool automatic) {
             p->mControlRemaining = ControlDuration;
         }
         p->mControlCooldown = ControlCooldown;
-        mWorkshop->Discharge(ControlKwh);
+        mWorkshop->Discharge(type);
         return {};
     }
     if (!IsSupport(type)) return "请先选中支援设备";
     if (c.SupportRemaining() > 0) return "这台设备正在冷却";
     if (!mWorkshop->CanDischarge(Support(type).kwh)) return "电池储量不够";
+    if (IsArtillery(type)) return FireArtillery(*this,i,automatic);
     if (type == M::Replanter) {
         if (c.field.disarmed || c.field.species < 0) return "先重新记住一株植物";
         const auto* existing = Target(*this,c);
@@ -154,9 +276,7 @@ std::string Board::ActivateWorkshopDevice(int i, bool automatic) {
         while (IsUpgradePlantType(step) && (!existing || existing->mPlantType != UpgradeBasePlantType(step)))
             step = UpgradeBasePlantType(step);
         if (existing && !IsUpgradePlantType(step)) return "格内已有其他植物";
-        const auto reason = WorkshopPlantPlacementReason(step,row,c.field.column);
-        if (!reason.empty()) return reason;
-        if (!PlaceWorkshopPlant(step,row,c.field.column)) return "无法补种";
+        if (auto reason = TryPlantInWorkshop(step,row,c.field.column,i); !reason.empty()) return reason;
         mWorkshop->ContinueReplant(i,step != wanted);
     } else if (type == M::CryoStation) {
         bool applied = false;
@@ -197,7 +317,7 @@ void Board::UpdateWorkshopAutomation(float dt, bool signalUpdated) {
     }
     // 只在电路提交时响应，避免跨波遗留的高电平在第一次现场采样前误扣储电。
     if (!signalUpdated) return;
-    // 同拍按工厂行列顺序消耗储电和物料。整路效果不叠加，自动站等效果结束再接力，手动仍可提前刷新。
+    // 同拍按固定格位编号消耗储电和物料，原厂区先于东区。整路效果不叠加，自动站等效果结束再接力，手动仍可提前刷新。
     for (int i = 0; i < CellCount; ++i) {
         const auto& c = mWorkshop->Cells()[i];
         if ((!IsSupport(c.type) && c.type != M::Controller) || c.SupportRemaining() > 0) continue;

@@ -1,0 +1,40 @@
+<Emitter>
+  <Name>WorkshopRailImpact</Name>
+  <Image>PARTICLE_WINDSTREAK</Image>
+  <EmitterOffsetY>-86</EmitterOffsetY>
+  <SpawnMinActive>1</SpawnMinActive><SpawnMaxLaunched>1</SpawnMaxLaunched>
+  <SystemDuration>.06</SystemDuration><ParticleDuration>.32</ParticleDuration>
+  <ParticleScale>2.35 1.7,60 1.2</ParticleScale><ParticleStretch>.65 .90,60 1.27</ParticleStretch>
+  <ParticleRed>.12 .03</ParticleRed><ParticleGreen>.94 .45</ParticleGreen><ParticleBlue>1</ParticleBlue>
+  <ParticleAlpha>.94,30 .50,68 0</ParticleAlpha>
+</Emitter>
+<Emitter>
+  <Name>RailHotCore</Name>
+  <Image>PARTICLE_WINDSTREAK</Image>
+  <EmitterOffsetY>-86</EmitterOffsetY>
+  <SpawnMinActive>1</SpawnMinActive><SpawnMaxLaunched>1</SpawnMaxLaunched>
+  <SystemDuration>.06</SystemDuration><ParticleDuration>.18</ParticleDuration>
+  <ParticleScale>.86</ParticleScale><ParticleStretch>1.79</ParticleStretch>
+  <ParticleAlpha>1,52 0</ParticleAlpha>
+</Emitter>
+<Emitter>
+  <Name>RailFlash</Name>
+  <Image>PARTICLE_EQUIPMENT_FLASH</Image>
+  <SpawnMinActive>1</SpawnMinActive><SpawnMaxLaunched>1</SpawnMaxLaunched>
+  <SystemDuration>.06</SystemDuration><ParticleDuration>.35</ParticleDuration>
+  <ParticleScale>.60 1.85,28 .80</ParticleScale><ParticleStretch>1 .68</ParticleStretch>
+  <ParticleRed>.90 .18,40 .05</ParticleRed><ParticleGreen>1 .96 .45</ParticleGreen><ParticleBlue>1</ParticleBlue>
+  <ParticleAlpha>1,25 0</ParticleAlpha>
+</Emitter>
+<Emitter>
+  <Name>RailSpall</Name>
+  <Image>PARTICLE_WINDSTREAK</Image>
+  <SpawnMinActive>18</SpawnMinActive><SpawnMaxLaunched>18</SpawnMaxLaunched>
+  <EmitterType>Circle</EmitterType><EmitterRadius>[0 14]</EmitterRadius>
+  <LaunchSpeed>[60 240]</LaunchSpeed><RandomLaunchSpin>1</RandomLaunchSpin>
+  <SystemDuration>.06</SystemDuration><ParticleDuration>[.30 .58]</ParticleDuration>
+  <ParticleRotation>[-80 80]</ParticleRotation><ParticleSpinSpeed>[-230 230]</ParticleSpinSpeed>
+  <ParticleGravity>250</ParticleGravity><ParticleScale>[.17 .28] 0</ParticleScale><ParticleStretch>.70</ParticleStretch>
+  <ParticleRed>.98 .38,45 .1</ParticleRed><ParticleGreen>1 .86</ParticleGreen><ParticleBlue>1</ParticleBlue>
+  <ParticleAlpha>1,55 0</ParticleAlpha>
+</Emitter>

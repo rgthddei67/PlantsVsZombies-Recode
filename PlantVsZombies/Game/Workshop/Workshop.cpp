@@ -57,7 +57,10 @@ constexpr std::array<Definition, static_cast<size_t>(Machine::Count)> kDefinitio
     {"cryo_station", "冷冻发生器", 6000, 19, 0},
     {"replanter", "自动补种机", 7500, 21, 0},
     {"barrier", "电磁防护站", 9000, 25, 0},
-    {"controller", "改装控制器", 500, 20, 0}
+    {"controller", "改装控制器", 500, 20, 0},
+    {"railgun", "磁轨重炮", 15000, 65, 0, 4}, // 造价（阳光）、守波门槛、无物流缓存、同时在场 4 台，允许两组双炮集火
+    {"shock_mortar", "震荡榴炮", 10500, 55, 0, 3}, // 同时在场 3 台，足够覆盖五路，仍需选择各炮的中心路
+    {"xor", "异或门", 10, 6, 0}
 }};
 
 void Require(bool condition, const char* reason) {
@@ -121,12 +124,12 @@ Machine FindMachine(const std::string& key) {
         if (key == kDefinitions[i].key) return static_cast<Machine>(i);
     return Machine::Count;
 }
-bool IsLogic(Machine type) { return IsProbe(type) || (type >= Machine::Switch && type <= Machine::Latch) || type == Machine::Counter
+bool IsLogic(Machine type) { return IsProbe(type) || type == Machine::Xor || (type >= Machine::Switch && type <= Machine::Latch) || type == Machine::Counter
     || type == Machine::DelayRelay || type == Machine::Pulse || type == Machine::StockRegulator; }
 bool IsStockSensor(Machine type) { return type == Machine::StockSensor || type == Machine::StockRegulator; }
 bool HasSignalOutput(Machine type) { return IsLogic(type) || type == Machine::Reactor; }
 bool IsTimedLogic(Machine type) { return type == Machine::Timer || type == Machine::DelayRelay || type == Machine::Pulse; }
-bool HasSelectionInput(Machine type) { return type == Machine::Cooler || type == Machine::Feeder || type == Machine::Splitter || type == Machine::Cannon || type == Machine::PowerBox; }
+bool HasSelectionInput(Machine type) { return IsArtillery(type) || type == Machine::Cooler || type == Machine::Feeder || type == Machine::Splitter || type == Machine::Cannon || type == Machine::PowerBox; }
 bool HasDirectionalOutput(Machine type) {
     return type == Machine::Grower || type == Machine::PressureGrower || type == Machine::Belt || type == Machine::Splitter
         || type == Machine::Store || type == Machine::Cooler || type == Machine::SporeGrower
@@ -208,26 +211,27 @@ void World::Reset() {
     mWaveChallenge = Challenge::None;
     mSpawnRandom = 0xA341316Cu; mAssaultTypes.clear(); mRetryRoster.reset();
     mRewardedZombieIDs.clear();
-    mCells = {}; mLanes = {}; mEnemyCounts = {};
-    mPlantCooldowns.clear(); mRemovedSupport.clear(); mOverdrive = {}; mBarrier = {}; mQuiet = {}; mSupplyCut = {};
+    mCells.assign(CellCount, {}); mLanes = {}; mEnemyCounts = {};
+    mPlantCooldowns.clear(); mReplantCooldowns.clear(); mRemovedSupport.clear(); mOverdrive = {}; mBarrier = {}; mQuiet = {}; mSupplyCut = {};
     mReactors.clear(); mReactorShocks.clear(); mReactorKits = StartingReactorKits; mReactorRandom = 1;
     mPhase = Phase::Planning; mColumns = 10; mRows = 10; mHealth = BaseMaxHealth; mCompletedWaves = 0;
     mEnergy = kInitialEnergy; mTransportClock = 0; mSpawnClock = 0;
     mRemainingSpawns = 0; mSpawned = 0;
     mGridLevel = 1; mLegacyAssault = false;
     mStoredKwh = BaseStorage; mUsedKwh = mGeneratedKwh = mSpilledKwh = 0;
+    mMeter = {};
     mTailRemaining = TailDuration;
     SetPowerWeather(RainIntensity::CLEAR, TyphoonStrength::NONE);
     mProduced = 0; mFired = 0; mDelivered = 0; mCheckpoint = nullptr;
     mProcessed = 0; mIceFired = 0; mPendingScrap = 0; mWaveScrap = 0; mRecycled = 0;
     // 两座集光器避免拆线耗尽能源后无法恢复；拆除仍返还原价。
     mCells[0].type = Machine::Solar;
-    mCells[MaxColumns].type = Machine::Solar;
-    mCells[0].paidCost = mCells[MaxColumns].paidCost = Describe(Machine::Solar).cost;
+    mCells[FactoryIndex(1, 0)].type = Machine::Solar;
+    mCells[0].paidCost = mCells[FactoryIndex(1, 0)].paidCost = Describe(Machine::Solar).cost;
     mCells[StarterPowerBox].type = Machine::PowerBox;
     mCells[StarterPowerBox].powerSource = MainPowerSource;
 }
-bool World::Valid(int i) const { return i >= 0 && i < CellCount && i / MaxColumns < mRows && i % MaxColumns < mColumns; }
+bool World::Valid(int i) const { return i >= 0 && i < CellCount && FactoryRow(i) < mRows && FactoryColumn(i) < mColumns; }
 bool World::Unlocked(Machine type) const {
     return type >= Machine::Empty && type < Machine::Count && Describe(type).unlockWave <= mCompletedWaves
         && (type != Machine::PressureGrower || mCommissions.Has(Blueprint::PressureGrower));
@@ -355,18 +359,35 @@ bool World::Enabled(int i) const {
 /** 双格核电站只在左格保存实体；右格的点击、拆除和占位都查同一所有者。 */
 int World::FootprintOwner(int i) const {
     if (!Valid(i)) return -1;
-    if (i % MaxColumns > 0 && mCells[i - 1].type == Machine::Reactor) return i - 1;
+    if (FactoryColumn(i) > 0) {
+        const int left = FactoryIndex(FactoryRow(i), FactoryColumn(i) - 1);
+        if (mCells[left].type == Machine::Reactor) return left;
+    }
     return i;
 }
+int World::BuiltCount(Machine type) const {
+    return static_cast<int>(std::ranges::count(mCells, type, &Cell::type));
+}
+
+std::string World::BuildLimitReason(Machine type, int additional) const {
+    const auto& def = Describe(type);
+    if (def.buildLimit == CellCount) return {};
+    const int built = BuiltCount(type);
+    if (additional <= def.buildLimit - built) return {};
+    if (additional > def.buildLimit)
+        return std::format("图纸含 {} 台{}，超出全厂同时在场上限 {} 台。",additional,def.name,def.buildLimit);
+    return std::format("{}最多同时在场 {} 台，已放 {} 台。请先拆除 {} 台再建造。",def.name,def.buildLimit,built,built + additional - def.buildLimit);
+}
+
 bool World::CanBuild(int i, Machine type, int direction) const {
     return Valid(i) && mPhase != Phase::Dead && type > Machine::Empty && Unlocked(type)
         && direction >= 0 && direction <= 3 && FootprintOwner(i) == i && mCells[i].type == Machine::Empty
-        && (type != Machine::Reactor || (i % MaxColumns + 1 < mColumns && mCells[i + 1].type == Machine::Empty))
-        && mEnergy >= BuildCost(type);
+        && (type != Machine::Reactor || (FactoryColumn(i) + 1 < mColumns && mCells[RightCell(i)].type == Machine::Empty))
+        && mEnergy >= BuildCost(type) && BuildLimitReason(type).empty();
 }
 float World::RebuildCooldown(Machine type) const {
     const auto it = mRemovedSupport.find(type);
-    return it == mRemovedSupport.end() ? 0.f : std::ranges::min(it->second);
+    return it == mRemovedSupport.end() ? 0.f : std::ranges::min_element(it->second, {}, &RemovedSupport::remaining)->remaining;
 }
 bool World::Build(int i, Machine type, int direction) {
     if (!CanBuild(i, type, direction)) return false;
@@ -378,16 +399,22 @@ bool World::Build(int i, Machine type, int direction) {
     // 拆除全额退款，换格和图纸重建也必须先接续同类旧机的余时。额外购置的新机仍独立就绪。
     if (auto it = mRemovedSupport.find(type); it != mRemovedSupport.end()) {
         auto& times = it->second;
-        const auto first = std::ranges::min_element(times);
-        mCells[i].clock = *first;
+        const auto first = std::ranges::min_element(times, {}, &RemovedSupport::remaining);
+        mCells[i].clock = first->remaining;
+        if (!first->plants.empty()) mReplantCooldowns.emplace(i, std::move(first->plants));
         times.erase(first);
         if (times.empty()) mRemovedSupport.erase(it);
     }
     if (type == Machine::Reactor) { mCells[i].manual = false; mReactors.emplace(i, ReactorState{}); }
-    mCells[i].route = (i / MaxColumns) % Rows;
+    mCells[i].route = FactoryRow(i) % Rows;
     mCells[i].route2 = (mCells[i].route + 1) % Rows;
     if (type == Machine::Feeder) mCells[i].filter = mCells[i].filter2 = 0;
     if (type == Machine::Cannon) mCells[i].filter = mCells[i].filter2 = static_cast<int>(Ammo::Melon);
+    if (type == Machine::Railgun) {
+        mCells[i].route2 = mCells[i].route;
+        mCells[i].field.enemies[1] = static_cast<int>(ZombieType::ZOMBIE_LEGION_MARSHAL);
+    }
+    if (type == Machine::ShockMortar) mCells[i].setting = MortarMinTargets;
     if (type == Machine::Timer) mCells[i].setting = 4;
     if (type == Machine::DelayRelay || type == Machine::Pulse) mCells[i].setting = 2;
     if (type == Machine::EnemySensor) mCells[i].setting = 1;
@@ -408,8 +435,11 @@ bool World::Remove(int i) {
     if (mCells[i].type == Machine::Battery && mCells[i].powerSource == MainPowerSource
         && mStoredKwh > StorageCapacity() - BatteryStorage + 1e-8) return false;
     mEnergy += RemoveRefund(i);
-    if (const float remaining = mCells[i].SupportRemaining(); remaining > 0)
-        mRemovedSupport[mCells[i].type].push_back(remaining);
+    if (const float remaining = mCells[i].SupportRemaining(); remaining > 0 || mReplantCooldowns.contains(i)) {
+        auto& device = mRemovedSupport[mCells[i].type].emplace_back();
+        device.remaining = remaining;
+        if (auto timers = mReplantCooldowns.extract(i)) device.plants = std::move(timers.mapped());
+    }
     mReactors.erase(i);
     if (mCells[i].type == Machine::WellPump) for (auto& [owner, r] : mReactors)
         for (int p = 0; p < 2; ++p) if (r.pumps[p] == i) {
@@ -482,7 +512,7 @@ bool World::SetRoute(int i, int row, int plan) {
     const auto type = mCells[i].type;
     if (type != Machine::Feeder && type != Machine::Cannon && type != Machine::EnemySensor && !IsStockSensor(type) && !IsFieldDevice(type)) return false;
     if (plan < 0) plan = ActivePlan(i);
-    if (plan > 1 || (plan == 1 && type != Machine::Feeder && type != Machine::Cannon)) return false;
+    if (plan > 1 || (plan == 1 && type != Machine::Feeder && type != Machine::Cannon && !IsArtillery(type))) return false;
     if (type == Machine::Replanter && mCells[i].route != row) mCells[i].field = {};
     if (type == Machine::Controller && mCells[i].route != row) mCells[i].field.bound = false;
     (plan == 1 ? mCells[i].route2 : mCells[i].route) = row; return true;
@@ -544,9 +574,16 @@ bool World::AddShooter(int row, bool ice) {
         || (ice && mCompletedWaves < ColdUnlockWave)) return false;
     mEnergy -= cost; ++mLanes[row].shooters; return true;
 }
+bool World::CanExpand() const {
+    return mPhase != Phase::Dead && (mColumns < MaxColumns || mRows < MaxRows)
+        && mCompletedWaves >= (mColumns < WingColumns ? 3 : EastWingWave) && mEnergy >= NextExpansionCost();
+}
 bool World::Expand() {
-    if (mPhase == Phase::Dead || (mColumns >= MaxColumns && mRows >= MaxRows) || mCompletedWaves < 3 || mEnergy < ExpansionCost) return false;
-    mEnergy -= ExpansionCost; mColumns = std::min(MaxColumns, mColumns + 2); mRows = std::min(MaxRows, mRows + 2); return true;
+    if (!CanExpand()) return false;
+    mEnergy -= NextExpansionCost();
+    mColumns = std::min(MaxColumns, mColumns + 2);
+    mRows = std::min(MaxRows, mRows + 2);
+    return true;
 }
 bool World::StartAssault(bool reconnectPipes) {
     if (mPhase != Phase::Planning || BlockedReactorStart() >= 0) return false;
@@ -558,6 +595,7 @@ bool World::StartAssault(bool reconnectPipes) {
     mCheckpoint.erase("retryRoster"); // 战中仅保留一份正式名单，下一次失守再从该名单恢复。
     mEnergy -= startCost;
     mUsedKwh = mGeneratedKwh = mSpilledKwh = 0;
+    mMeter = {};
     mTailRemaining = TailDuration;
     mPhase = Phase::Assault; mSpawned = 0; mWaveScrap = 0;
     StartReactors();
@@ -602,9 +640,9 @@ bool World::Retry() {
     ReadState(retry.at("state")); mCheckpoint = nullptr; return true;
 }
 int World::Neighbor(int i, int direction) const {
-    const int row = i / MaxColumns + (direction == 1 ? 1 : direction == 3 ? -1 : 0);
-    const int col = i % MaxColumns + (direction == 0 ? 1 : direction == 2 ? -1 : 0);
-    return row >= 0 && row < mRows && col >= 0 && col < mColumns ? row * MaxColumns + col : -1;
+    const int row = FactoryRow(i) + (direction == 1 ? 1 : direction == 3 ? -1 : 0);
+    const int col = FactoryColumn(i) + (direction == 0 ? 1 : direction == 2 ? -1 : 0);
+    return row >= 0 && row < mRows && col >= 0 && col < mColumns ? FactoryIndex(row, col) : -1;
 }
 
 /** 只约束入库类型；改变筛选时不销毁已经储存的其他弹药。 */
@@ -654,8 +692,8 @@ OutputInfo World::InspectOutput(int i, bool side) const {
 /** 电路读取上一拍信号；物流按拍初库存预留目标容量，选路结束后统一搬运。 */
 void World::TransportStep() {
     std::array<bool, CellCount> previousSignals;
-    std::ranges::transform(mCells, previousSignals.begin(), &Cell::signal);
-    for (int i = 0; i < CellCount; ++i) {
+    for (int i = 0; i < FactorySlots(); ++i) previousSignals[i] = mCells[i].signal;
+    for (int i = 0; i < FactorySlots(); ++i) {
         auto& c = mCells[i];
         const bool a = c.inputs[0] >= 0 && previousSignals[c.inputs[0]];
         const bool b = c.inputs[1] >= 0 && previousSignals[c.inputs[1]];
@@ -680,6 +718,7 @@ void World::TransportStep() {
         }
         case Machine::And: c.signal = a && b; break;
         case Machine::Or: c.signal = a || b; break;
+        case Machine::Xor: c.signal = a != b; break;
         case Machine::Not: c.signal = !a; break;
         case Machine::Latch: if (b) c.signal = false; else if (a) c.signal = true; break;
         case Machine::Counter: {
@@ -723,7 +762,7 @@ void World::TransportStep() {
     int transferCount = 0;
     // 四邻每格每拍最多送来一件，单个料仓的预留计数最多为 4。
     std::array<std::array<std::uint8_t, ItemCount>, CellCount> reserved{};
-    for (int i = 0; i < CellCount; ++i) {
+    for (int i = 0; i < FactorySlots(); ++i) {
         auto& c = mCells[i];
         if (!Valid(i) || c.TotalStock() <= 0 || (!Enabled(i) && RatedPower(c.type) == 0)) continue;
         bool moved = false;
@@ -787,12 +826,7 @@ bool World::Tick(float seconds) {
         for (int row = 0; row < Rows; ++row) mQuiet[row] = mEnemyCounts[row] ? std::min(30.f,mQuiet[row]+dt) : 0.f;
         auto elapse = [dt](auto& timers) { for (float& time : timers) time = std::max(0.f,time-dt); };
         elapse(mOverdrive); elapse(mBarrier); elapse(mSupplyCut);
-        for (auto it = mRemovedSupport.begin(); it != mRemovedSupport.end();) {
-            elapse(it->second);
-            std::erase(it->second, 0.f);
-            if (it->second.empty()) it = mRemovedSupport.erase(it);
-            else ++it;
-        }
+        TickCooldowns(dt);
         const int producedBefore = mProduced + mProcessed, recycledBefore = mRecycled;
         const auto network = Distribution(dt);
         if (!mReactors.empty() || !mReactorShocks.empty()) TickReactors(dt, network);
@@ -805,16 +839,14 @@ bool World::Tick(float seconds) {
             mStoredKwh = std::clamp(balance, 0.0, capacity);
             mUsedKwh += used; mGeneratedKwh += generated; mSpilledKwh += std::max(0.0, balance - capacity);
         }
+        mMeter.Advance(dt,network.total,WaveBalance());
         if (mRemainingSpawns == 0) mTailRemaining = std::max(0.0f, mTailRemaining - dt);
         std::array<bool, CellCount> working{};
-        for (int i = 0; i < CellCount; ++i) working[i] = CanProcess(i);
-        for (auto it = mPlantCooldowns.begin(); it != mPlantCooldowns.end();) {
-            it->second = std::max(0.0f, it->second - dt);
-            if (it->second <= 0) it = mPlantCooldowns.erase(it); else ++it;
-        }
+        for (int i = 0; i < FactorySlots(); ++i) if (mCells[i].type != Machine::Empty) working[i] = CanProcess(i);
         mEnergy += SolarProduction() * dt;
-        for (int i = 0; i < CellCount; ++i) {
+        for (int i = 0; i < FactorySlots(); ++i) {
             auto& c = mCells[i];
+            if (c.type == Machine::Empty) continue;
             // 关停或断开 A 口只停止请求，不冻结已经启动的冷却。
             if (IsSupport(c.type)) {
                 c.clock = std::max(0.f, c.clock - dt);
@@ -943,7 +975,7 @@ void World::CompleteAssault() {
     mWaveChallenge = Challenge::None;
     mAssaultTypes.clear();
     mLegacyAssault = false;
-    mPlantCooldowns.clear();
+    TickCooldowns(0, true);
     mEnergy += 150 + mCompletedWaves * 20.0f;
     mCheckpoint = nullptr;
 }
@@ -1049,7 +1081,12 @@ std::string World::Status(int i) const {
 
 nlohmann::json World::SaveState() const {
     nlohmann::json cells = nlohmann::json::array(), lanes = nlohmann::json::array();
-    for (const auto& c : mCells) cells.push_back({{"type", Describe(c.type).key}, {"powerSource", c.powerSource}, {"level", c.level}, {"direction", c.direction}, {"stock", c.stock},
+    // 未向东扩建时仍只写原厂区，避免空白地块加倍存档与自动保存耗时。
+    const int slots = FactorySlots();
+    cells.get_ref<nlohmann::json::array_t&>().reserve(slots);
+    for (int i = 0; i < slots; ++i) {
+        const auto& c = mCells[i];
+        cells.push_back({{"type", Describe(c.type).key}, {"powerSource", c.powerSource}, {"level", c.level}, {"direction", c.direction}, {"stock", c.stock},
         {"iceStock", c.iceStock}, {"extraStock", c.extraStock}, {"nextItem", c.nextItem}, {"recipe", c.recipe},
         {"count", c.count}, {"previousInput", c.previousInput}, {"route", c.route}, {"filter", c.filter}, {"iceNext", c.iceNext},
         {"plan", c.plan}, {"route2", c.route2}, {"filter2", c.filter2}, {"strictSplit", c.strictSplit}, {"processing", c.processing}, {"paidCost", c.paidCost},
@@ -1057,14 +1094,15 @@ nlohmann::json World::SaveState() const {
         {"producedItems", c.producedItems}, {"transferredItems", c.transferredItems},
         {"volleyRemaining", c.volleyRemaining}, {"volleyRoute", c.volleyRoute}, {"volleyAmmo", static_cast<int>(c.volleyAmmo)}, {"volleyClock", c.volleyClock},
         {"inputs", c.inputs}, {"setting", c.setting}, {"upperSetting", c.upperSetting}, {"clock", c.clock}, {"signal", c.signal}, {"manual", c.manual}, {"alternate", c.alternate}});
-    for (int i = 0; i < CellCount; ++i) {
-        const auto& c = mCells[i];
         if (std::ranges::any_of(c.returnedStock, [](int count) { return count != 0; }))
             cells[i]["returnedStock"] = c.returnedStock;
         if (!IsFieldDevice(c.type)) continue;
+        if (const auto it = mReplantCooldowns.find(i); it != mReplantCooldowns.end())
+            cells[i]["plantCooldowns"] = it->second;
         const auto& t = c.field;
         cells[i]["field"] = {{"column", t.column}, {"shell", t.shell}, {"species", t.species}, {"disarmed", t.disarmed},
             {"pending", t.pending}, {"bound", t.bound}};
+        if (c.type == Machine::HeavyProbe || c.type == Machine::Railgun) cells[i]["field"]["enemies"] = t.enemies;
     }
     SaveReactors(cells);
     for (const auto& l : mLanes) lanes.push_back({{"ammo", l.ammo}, {"iceAmmo", l.iceAmmo}, {"plainQuota", l.plainQuota}, {"shooters", l.shooters},
@@ -1078,11 +1116,17 @@ nlohmann::json World::SaveState() const {
         {"pendingScrap", mPendingScrap}, {"waveScrap", mWaveScrap}, {"recycled", mRecycled}, {"rewardedZombies", mRewardedZombieIDs},
         {"reactorKits", mReactorKits}, {"reactorRandom", mReactorRandom},
         {"storedKwh", mStoredKwh}, {"usedKwh", mUsedKwh}, {"generatedKwh", mGeneratedKwh},
-        {"spilledKwh", mSpilledKwh}, {"tailRemaining", mTailRemaining},
+        {"spilledKwh", mSpilledKwh}, {"powerMeter", mMeter.Save()}, {"tailRemaining", mTailRemaining},
         {"gridLevel", mGridLevel}, {"legacyAssault", mLegacyAssault}, {"commissions", mCommissions.Save()}, {"waveChallenge", static_cast<int>(mWaveChallenge)},
         {"overdrive", mOverdrive}, {"barrier", mBarrier}, {"quiet", mQuiet}, {"supplyCut", mSupplyCut}, {"removedSupport", nlohmann::json::object()},
-        {"cells", cells}, {"lanes", lanes}, {"plantCooldowns", mPlantCooldowns}};
-    for (const auto& [type, times] : mRemovedSupport) state["removedSupport"][Describe(type).key] = times;
+        {"cells", std::move(cells)}, {"lanes", std::move(lanes)}, {"plantCooldowns", mPlantCooldowns}};
+    for (const auto& [type, devices] : mRemovedSupport) {
+        auto& list = state["removedSupport"][Describe(type).key];
+        for (const auto& device : devices) {
+            if (device.plants.empty()) list.push_back(device.remaining);
+            else list.push_back({{"remaining",device.remaining},{"plantCooldowns",device.plants}});
+        }
+    }
     if (mRetryRoster) state["retryRoster"] = {{"challenge", static_cast<int>(mRetryRoster->challenge)},
         {"optionalSiege", mRetryRoster->optionalSiege}, {"spawnRandom", mRetryRoster->randomAfter}, {"assaultTypes", mRetryRoster->types}};
     return state;
@@ -1111,6 +1155,7 @@ void World::ReadState(const nlohmann::json& s) {
     mRows = ReadInt(s, "rows", 10, MaxRows); Require(mRows % 2 == 0, "无效工厂高度");
     mHealth = ReadInt(s, "health", 0, BaseMaxHealth); Require((mHealth == 0) == (mPhase == Phase::Dead), "死亡状态不一致");
     mCompletedWaves = ReadInt(s, "completedWaves", 0, 100000);
+    Require(mColumns <= WingColumns || mCompletedWaves >= EastWingWave, "尚未开放工厂东区");
     const auto& rewarded = s.at("rewardedZombies");
     // 同波召唤和前一波留场对象也可能取得正式 ID，不能用计划入场数裁剪击杀记录。
     Require(rewarded.is_array(), "击杀收益记录错误");
@@ -1139,16 +1184,21 @@ void World::ReadState(const nlohmann::json& s) {
     };
     mStoredKwh = electricity("storedKwh"); mUsedKwh = electricity("usedKwh");
     mGeneratedKwh = electricity("generatedKwh"); mSpilledKwh = electricity("spilledKwh");
+    mMeter.Read(s.at("powerMeter"), mUsedKwh);
     mTailRemaining = ReadFloat(s, "tailRemaining", 0, TailDuration);
-    const auto& cooldowns = s.at("plantCooldowns");
-    Require(cooldowns.is_object() && cooldowns.size() <= Plants.size(), "种植冷却记录错误");
-    mPlantCooldowns.clear();
-    for (const auto& entry : cooldowns.items()) {
-        Require(FindPlant(std::string_view(entry.key())) != nullptr, "种植冷却引用未知植物");
-        const float seconds = ReadFloat(cooldowns, entry.key().c_str(), 0, 600);
-        Require(mPhase != Phase::Planning || seconds == 0, "准备阶段不应有种植冷却");
-        if (seconds > 0) mPlantCooldowns.emplace(entry.key(), seconds);
-    }
+    auto readPlants = [this](const nlohmann::json& cooldowns) {
+        Require(cooldowns.is_object() && cooldowns.size() <= Plants.size(), "种植冷却记录错误");
+        PlantTimers timers;
+        for (const auto& entry : cooldowns.items()) {
+            Require(FindPlant(std::string_view(entry.key())) != nullptr, "种植冷却引用未知植物");
+            const float seconds = ReadFloat(cooldowns, entry.key().c_str(), 0, 600);
+            Require(mPhase != Phase::Planning || seconds == 0, "准备阶段不应有种植冷却");
+            if (seconds > 0) timers.emplace(entry.key(), seconds);
+        }
+        return timers;
+    };
+    mPlantCooldowns = readPlants(s.at("plantCooldowns"));
+    mReplantCooldowns.clear();
     Require(s.at("energy").is_number(), "阳光余额类型错误");
     mEnergy = s.at("energy").get<double>();
     Require(std::isfinite(mEnergy) && mEnergy >= 0, "阳光余额错误");
@@ -1215,11 +1265,15 @@ void World::ReadState(const nlohmann::json& s) {
     mProcessed = ReadInt(s, "processed", 0, 1000000000); mIceFired = ReadInt(s, "iceFired", 0, 1000000000);
     mPendingScrap = ReadInt(s, "pendingScrap", 0, 1000000000);
     mWaveScrap = ReadInt(s, "waveScrap", 0, ScrapPerWave); mRecycled = ReadInt(s, "recycled", 0, 1000000000);
-    const auto& cells = s.at("cells"); Require(cells.is_array() && cells.size() == CellCount, "工厂格数错误");
-    for (int i = 0; i < CellCount; ++i) {
+    const int slots = FactorySlots();
+    const auto& cells = s.at("cells"); Require(cells.is_array() && std::ssize(cells) == slots, "工厂格数错误");
+    mCells.assign(CellCount, {}); // 东扩前的波前检查点必须清掉战中新增的整个东区。
+    std::array<int, static_cast<size_t>(Machine::Count)> built{};
+    for (int i = 0; i < slots; ++i) {
         const auto& j = cells[i]; auto& c = mCells[i];
         c.type = FindMachine(j.at("type").get<std::string>()); Require(c.type < Machine::Count, "未知机器");
         Require(Unlocked(c.type) && (Valid(i) || c.type == Machine::Empty), "机器尚未解锁或在地界外");
+        Require(++built[static_cast<size_t>(c.type)] <= Describe(c.type).buildLimit, "机器超过同时在场上限");
         c.level = j.contains("level") ? ReadInt(j, "level", 1, MaxUpgradeLevel) : 1;
         Require(c.level == 1 || (CanUpgradeMachine(c.type) && mCompletedWaves >= UpgradeWaves[c.level - 1]), "机器等级尚未解锁或类型不支持升级");
         c.powerSource = ReadInt(j, "powerSource", MainPowerSource, CellCount - 1);
@@ -1248,6 +1302,11 @@ void World::ReadState(const nlohmann::json& s) {
         c.clock = ReadFloat(j, "clock", 0, IsSupport(c.type) ? Support(c.type).cooldown : 120.f);
         c.upperSetting = ReadInt(j, "upperSetting", 1, 1000000);
         c.field = {};
+        if (j.contains("plantCooldowns")) {
+            Require(c.type == Machine::Replanter, "非补种机带有植物冷却");
+            auto timers = readPlants(j.at("plantCooldowns"));
+            if (!timers.empty()) mReplantCooldowns.emplace(i,std::move(timers));
+        }
         if (IsFieldDevice(c.type)) {
             const auto& field = j.at("field");
             c.field.column = ReadInt(field, "column", 0, FrontColumns - 1);
@@ -1256,6 +1315,15 @@ void World::ReadState(const nlohmann::json& s) {
             c.field.disarmed = ReadBool(field, "disarmed");
             c.field.pending = ReadBool(field, "pending");
             c.field.bound = ReadBool(field, "bound");
+            if (field.contains("enemies")) {
+                const auto& enemies = field.at("enemies");
+                Require(enemies.is_array() && enemies.size() == 2, "敌情方案数量错误");
+                for (int plan = 0; plan < 2; ++plan) {
+                    const auto& id = enemies[plan];
+                    Require(id.is_number_integer() && id >= AnyEnemy && id < static_cast<int>(ZombieType::NUM_ZOMBIE_TYPES), "敌情目标越界");
+                    c.field.enemies[plan] = id.get<int>();
+                }
+            }
             Require(ValidField(c), "战场目标或阈值错误");
             if (c.field.species >= 0)
                 Require(PlantUnlocked(*this,*FindPlant(static_cast<PlantType>(c.field.species))),"前线设备绑定了未解锁植物");
@@ -1307,16 +1375,23 @@ void World::ReadState(const nlohmann::json& s) {
     for (const auto& [key, pending] : removed.items()) {
         const auto type = FindMachine(key);
         Require(IsSupport(type) && Unlocked(type) && pending.is_array() && !pending.empty(), "已拆支援设备类型错误");
-        // 每次重建先取回一份，同类在场和拆下的总数不可能超过厂区格数。
-        const auto built = std::ranges::count(mCells, type, &Cell::type);
-        Require(std::cmp_less_equal(pending.size(), mRows * mColumns - built), "已拆支援设备数量越界");
+        // 每次重建先取回旧机冷却，在场数加未过期的旧机数不会超过该类设备的历史并存上限。
+        const int limit = std::min(mRows * mColumns, Describe(type).buildLimit);
+        Require(std::cmp_less_equal(pending.size(), limit - built[static_cast<size_t>(type)]), "已拆支援设备数量越界");
         auto& timers = mRemovedSupport[type];
         for (const auto& time : pending) {
-            Require(time.is_number() && time > 0 && time <= Support(type).cooldown, "已拆支援设备冷却越界");
-            timers.push_back(time.get<float>());
+            auto& device = timers.emplace_back();
+            if (type == Machine::Replanter && time.is_object()) {
+                device.remaining = ReadFloat(time,"remaining",0,Support(type).cooldown);
+                device.plants = readPlants(time.at("plantCooldowns"));
+                Require(!device.plants.empty(), "已拆补种机缺少种植冷却");
+            } else {
+                Require(time.is_number() && time > 0 && time <= Support(type).cooldown, "已拆支援设备冷却越界");
+                device.remaining = time.get<float>();
+            }
         }
     }
-    for (int i = 0; i < CellCount; ++i) for (int p = 0; p < 2; ++p) if (mCells[i].inputs[p] >= 0) {
+    for (int i = 0; i < FactorySlots(); ++i) for (int p = 0; p < 2; ++p) if (mCells[i].inputs[p] >= 0) {
         const int source = mCells[i].inputs[p];
         Require(Valid(source) && mCells[source].type != Machine::Empty && mCells[i].type != Machine::Empty, "信号引用空格");
         const auto& target = mCells[i];
@@ -1325,9 +1400,9 @@ void World::ReadState(const nlohmann::json& s) {
     }
     Require(mStoredKwh <= StorageCapacity() + 1e-8, "储电超过已接入电池容量");
     ReadReactors(s.at("cells"));
-    for (int i = 0; i < CellCount; ++i) {
+    for (int i = 0; i < FactorySlots(); ++i) {
         const auto& c = mCells[i];
-        if (c.type == Machine::Reactor) Require(i % MaxColumns + 1 < mColumns && mCells[i + 1].type == Machine::Empty, "核电站占地重叠或越界");
+        if (c.type == Machine::Reactor) Require(FactoryColumn(i) + 1 < mColumns && mCells[RightCell(i)].type == Machine::Empty, "核电站占地重叠或越界");
         if (c.powerSource == -1) continue;
         Require((c.type == Machine::PowerBox || IsPowerFacility(c.type)) ? c.powerSource == MainPowerSource
             : RatedPower(c.type) > 0 && Valid(c.powerSource) && mCells[c.powerSource].type == Machine::PowerBox, "无效供电来源或配电箱串接");
@@ -1464,6 +1539,27 @@ bool World::Load(const nlohmann::json& document, std::string& error) {
             for (const char* key : {"state", "checkpoint"}) if (auto& state = upgraded[key]; state.is_object())
                 state["supplyCut"] = std::array<float, Rows>{};
         }
+        if (version <= 21) {
+            // 旧档只知共享余时。现有补种机继承一次，下一次种植开始各自计时。
+            for (const char* key : {"state", "checkpoint"}) if (auto& state = upgraded[key]; state.is_object()) {
+                Require(state.at("cells").size() == WingCells, "旧厂区格数错误");
+                PowerMeter meter;
+                meter.partial = state.at("usedKwh") != 0 || state.at("generatedKwh") != 0;
+                meter.balances.front() = state.at("generatedKwh").get<double>() - state.at("usedKwh").get<double>()
+                    - state.at("spilledKwh").get<double>();
+                state["powerMeter"] = meter.Save();
+                const auto& cards = state.at("plantCooldowns");
+                if (!cards.empty()) {
+                    for (auto& cell : state.at("cells")) if (cell.at("type") == "replanter")
+                        cell["plantCooldowns"] = cards;
+                    auto& removed = state.at("removedSupport");
+                    if (removed.contains("replanter")) for (auto& time : removed.at("replanter")) {
+                        Require(time.is_number() && time > 0, "已拆补种机冷却错误");
+                        time = {{"remaining", time}, {"plantCooldowns", cards}};
+                    }
+                }
+            }
+        }
         World candidate; candidate.ReadState(upgraded.at("state"));
         candidate.mCheckpoint = upgraded.at("checkpoint");
         if (candidate.mPhase != Phase::Planning) {
@@ -1497,11 +1593,18 @@ nlohmann::json World::Inspect() const {
     j["power"] = {{"storageCapacity", StorageCapacity()}, {"electricityPrice", ElectricityPrice()},
         {"generation", power.generation}, {"supplied", power.supplied}, {"reactorStartCost", ReactorStartTotal()}, {"capacity", power.capacity}, {"demand", power.demand}, {"speed", power.speed},
         {"liveDemand", mPhase == Phase::Assault && !mLegacyAssault ? power.demand : 0}, {"unlockedLevel", UnlockedGridLevel(mCompletedWaves)}};
+    j["power"]["onlineReactors"] = power.online;
+    j["power"]["reactors"] = power.reactors;
+    j["power"]["nuclearKw"] = power.nuclear;
+    j["power"]["waveBalance"] = WaveBalance();
+    j["power"]["recentBalance"] = RecentBalance();
+    j["power"]["recentSeconds"] = mMeter.SampleSeconds();
+    j["power"]["directKwh"] = mMeter.DirectKwh();
     j["focusRoutes"] = std::array<int, 3>{FocusRoute(0), FocusRoute(1), FocusRoute(2)};
     j["assaultStage"] = AssaultStage(); j["focusRoute"] = FocusRoute(AssaultStage());
     for (const auto& plant : Plants) j["plantCooldownRemaining"][plant.key] = PlantCooldown(plant.key);
     j["cannonCount"] = 0; j["cannonShots"] = std::uint64_t{};
-    for (int i = 0; i < CellCount; ++i) if (mCells[i].type != Machine::Empty) {
+    for (int i = 0; i < FactorySlots(); ++i) if (mCells[i].type != Machine::Empty) {
         auto& cell = j["cells"][i];
         cell["activePlan"] = ActivePlan(i); cell["activeRoute"] = ActiveRoute(i); cell["activeFilter"] = ActiveFilter(i);
         cell["refund"] = RemoveRefund(i);
