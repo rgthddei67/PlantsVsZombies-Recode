@@ -236,7 +236,7 @@
 [PLANT_DEEPWINTERMELON]
 深寒冰瓜
 [PLANT_DEEPWINTERMELON_DESCRIPTION]
-戴夫工坊的冰瓜改造。每投出三发普通冰瓜，下一发就会冻结落点附近的僵尸。
+戴夫工坊的冰瓜进阶改造。每投出 3 发普通冰瓜，下一发便会凝结深寒之力，直接冻结落点附近的僵尸。“光减速还不够稳妥，”深寒冰瓜敲了敲结霜的瓜皮，“偶尔也得给他们安排一场彻底的冬眠。”
 
 [PLANT_IMITATER]
 模仿者
@@ -710,43 +710,43 @@
 铆盾工僵尸
 
 [ZOMBIE_RIVET_SHIELD_DESCRIPTION]
-戴夫工坊第72波首发。入场5秒抗寒，重盾截停直射和穿透弹。用西瓜越盾砸本体，或先拆掉盾牌再集中火力。
+戴夫工坊第 72 波首发。入场后自带 5 秒抗寒效果，厚重铆盾会截停直射与穿透弹药。建议用西瓜等投掷植物越盾打击本体，或先击破盾牌再集中火力。“穿透弹？在我这面钢板前面都得乖乖排队。”
 
 [ZOMBIE_LINE_CUTTER]
 截料工僵尸
 
 [ZOMBIE_LINE_CUTTER_DESCRIPTION]
-戴夫工坊第85波首发。钢钳预热后截断本路装填口5秒。冰缓不影响钢钳，冻结可以拖住它。提前备弹，库存照常使用。
+戴夫工坊第 85 波首发。钢钳预热完毕后，会强制截断本路装填口 5 秒。冰缓不会拖慢钢钳蓄力，但冻结可以有效拖住它；提前备足弹药，断供期间本路已有库存仍可照常使用。“剪断补给线只是热身——至于你们仓里还剩多少，那就看运气了。”
 
 [ZOMBIE_WALL_BREAKER]
 破壁锤手僵尸
 
 [ZOMBIE_WALL_BREAKER_DESCRIPTION]
-戴夫工坊第100波首发。脚下冒火星时不怕冰缓和冻结。黄黑斜纹标出重锤落点，启动防护或在落锤前击倒它。
+戴夫工坊第 100 波首发。脚下迸出火星期间免疫冰缓与冻结；地面出现黄黑斜纹即预示重锤落点，请及时启动防护，或抢在落锤前将其击倒。“施工禁区已标好，不让路就只能连根砸平了。”
 
 [ZOMBIE_OVERDRIVE_FOREMAN]
 超频领班僵尸
 
 [ZOMBIE_OVERDRIVE_FOREMAN_DESCRIPTION]
-戴夫工坊第70波起的委托精英。号角能让同路最近六名普通队员驱寒，加快推进和攻击。看到警灯就集火，别让他吹响号角。
+戴夫工坊第 70 波起登场的委托精英。吹响号角可为同路最近的 6 名普通队员驱寒，并加快推进与攻击速度。一旦看到警灯亮起请立刻集火，别让他把号角吹响！“加班时间到，全员提速！”
 
 [ZOMBIE_ARMORED_FORKLIFT]
 装甲叉车僵尸
 
 [ZOMBIE_ARMORED_FORKLIFT_DESCRIPTION]
-戴夫工坊第70波起的委托精英。加速冲撞第一道防线，撞击后会熄火一阵。用坚果接住冲击，在它重新发动前集中火力。
+戴夫工坊第 70 波起登场的委托精英。会猛踩油门冲撞第一道防线，剧烈撞击后引擎会短暂熄火。善用坚果类前排硬接冲击，趁它重新发动前的空档集中火力消灭。“限速标志？仓库里可不认这套。”
 
 [ZOMBIE_FURNACE_GIANT]
 熔炉巨尸
 
 [ZOMBIE_FURNACE_GIANT_DESCRIPTION]
-戴夫工坊第70波起的委托精英。入场8秒抗寒。开炉时承受双倍伤害，随后喷烧前方两格。看见炉膛发亮就启动超频。
+戴夫工坊第 70 波起登场的委托精英。入场自带 8 秒抗寒效果；开启炉门期间自身承受双倍伤害，随后向前方两格喷射烈焰焚烧。看到炉膛发亮时果断启动超频，抓住窗口将其重创！
 
 [ZOMBIE_LEGION_MARSHAL]
 万军铸帅
 
 [ZOMBIE_LEGION_MARSHAL_DESCRIPTION]
-“我一人，便是千军万马！”工坊70波起随委托出战，100波起也会自然出现，先派1～3轮重装。首令24兵，次令36兵，此后每令48兵。休整2秒，再举旗1.5秒。免冻免黄油，冰缓不拖慢军令。加固门只守两翼，集火断旗！
+“我一人，便是千军万马！”戴夫工坊第 70 波起随委托出战，第 100 波起亦会自然现身。登场先派 1～3 轮重装压阵，随后循环发令增援：首令 24 兵、次令 36 兵，此后每令 48 兵（休整 2 秒后举旗 1.5 秒）。免疫冻结与黄油，冰缓也无法拖慢军令节奏；加固铁门只护两翼，务必趁举旗空档集火断旗！
 
 [WORKSHOP.retrofit.pumpkin.passive.name]
 厚壳
@@ -755,7 +755,7 @@
 [WORKSHOP.retrofit.pumpkin.wired.name]
 应急护壳
 [WORKSHOP.retrofit.pumpkin.wired.effect]
-5 秒内免受普通伤害。
+开启后 5 秒内免疫普通伤害。
 
 [WORKSHOP.retrofit.ice_nut.passive.name]
 加厚冰层
@@ -773,12 +773,12 @@
 [WORKSHOP.retrofit.wintermelon.wired.name]
 急速蓄冷
 [WORKSHOP.retrofit.wintermelon.wired.effect]
-5 秒内下一颗普通冰瓜带深寒。
+5 秒内投出的下一颗普通冰瓜附带深寒冻结效果。
 
 [WORKSHOP.retrofit.heavy_gatling.passive.name]
 穿透弹头
 [WORKSHOP.retrofit.heavy_gatling.passive.effect]
-每颗重弹最多命中 3 个目标。
+每颗重装弹最多穿透命中 3 个目标。
 [WORKSHOP.retrofit.heavy_gatling.wired.name]
 连射加速
 [WORKSHOP.retrofit.heavy_gatling.wired.effect]
@@ -787,215 +787,215 @@
 [WORKSHOP.retrofit.rapid_magnet.passive.name]
 双磁芯
 [WORKSHOP.retrofit.rapid_magnet.passive.effect]
-每次最多吸取 2 件装备。
+每次最多同时吸取 2 件金属装备。
 [WORKSHOP.retrofit.rapid_magnet.wired.name]
 强磁脉冲
 [WORKSHOP.retrofit.rapid_magnet.wired.effect]
-立即尝试吸取最多 3 件装备。
+立即触发强磁脉冲，尝试吸取最多 3 件金属装备。
 
 [WORKSHOP.machine.proximity.description]
-有敌人跨过指定列的右边界时，发出高信号。
+监测指定路线与列号，当有敌人越过该列右边界时输出开启（高）信号。
 [WORKSHOP.catalog.proximity.line1]
-越过警戒线就报警
+敌人越过警戒线即报警
 [WORKSHOP.catalog.proximity.line2]
-按路线与列数检测
+按路线与列号精准监测
 [WORKSHOP.guide.proximity.step1]
-1. 把感应器放在工厂，双击打开配置。
+1. 将越线感应器建在工厂空地，双击打开配置。
 [WORKSHOP.guide.proximity.step2]
-2. 选择要看的路线和警戒列。列号从房屋向右数。
+2. 选择要监测的前线路线与警戒列号（列号从靠屋侧向右递增）。
 [WORKSHOP.guide.proximity.step3]
-3. 用 B 线先点感应器，再点装填口。
+3. 通过 B 口连线，先点感应器，再点装填口。
 [WORKSHOP.guide.proximity.tip]
-敌人离开警戒区后恢复低信号。想保留警报，可接记忆器。
+敌人离开警戒区后信号自动恢复为关（低）；如需锁定警报状态，可接入记忆器。
 [WORKSHOP.guide.proximity.example]
-把装填口方案 2 设为第三路。有敌人越过第三路第六列，就切过去。
+将装填口方案 2 设为第 3 路：一旦有敌人越过第 3 路第 6 列，立即切过去支援。
 
 [WORKSHOP.machine.health_probe.description]
-检测单格或本路某品种的剩余生命比例。
+检测指定单格或同路某品种植物的剩余生命比例，低于设定值时输出开启信号。
 [WORKSHOP.catalog.health_probe.line1]
-低于设定血量报警
+血量低于设定比例报警
 [WORKSHOP.catalog.health_probe.line2]
-可只看外层南瓜
+可选内层、南瓜或同路品种
 [WORKSHOP.guide.health_probe.step1]
-1. 双击设置路线、列和血量百分比。
+1. 双击打开配置，设定目标路线、列号与警戒血量百分比。
 [WORKSHOP.guide.health_probe.step2]
-2. 选内层或南瓜，也可按同路某品种查找伤员。
+2. 可指定监测内层主植物或外层南瓜头，也可按同路某品种自动寻找伤员。
 [WORKSHOP.guide.health_probe.step3]
-3. 从检测器接 B 线到装填口，方案 2 送维修包。
+3. 将检测器接到装填口 B 口，并把方案 2 设为运送维修包。
 [WORKSHOP.guide.health_probe.tip]
-按生命比例最低的在场目标判断，空格不报警。失去整株请用防线检测器。
+以在场目标中生命比例最低者为准，空地不会触发报警；若整株阵亡，请改用防线检测器。
 [WORKSHOP.guide.health_probe.example]
-冰仓坚果低于四成血时，调一条装填线给它补维修包。
+冰仓坚果生命跌破 40% 时，自动调度一条装填线为其运送维修包。
 
 [WORKSHOP.machine.heavy_probe.description]
-本路有巨人、投篮车或冰车时输出高信号。
+监测指定路线，当场上出现巨人、投篮车、冰车或工坊精英等重型敌人时输出开启（高）信号。
 [WORKSHOP.catalog.heavy_probe.line1]
-发现重型敌人就报警
+发现重型敌人即报警
 [WORKSHOP.catalog.heavy_probe.line2]
-按路线监测
+按前线路线独立监测
 [WORKSHOP.guide.heavy_probe.step1]
-1. 配置想要防守的路线。
+1. 双击配置需要重点布防的前线路线。
 [WORKSHOP.guide.heavy_probe.step2]
-2. 重型敌情器接与门 A，同路的敌情器门槛设为 3，接与门 B。
+2. 将重型敌情器接与门 A 口，再把同路普通敌情器（门槛设 3）接与门 B 口。
 [WORKSHOP.guide.heavy_probe.step3]
-3. 从与门接到装填口 A，两个条件都达成才放行。
+3. 与门输出接装填口 A 口，两个条件同时达成时才放行备用供弹。
 [WORKSHOP.guide.heavy_probe.tip]
-巨人、冰车、投篮车和工坊专属精英都能触发。濒死或被魅惑后不再计入。
+巨人、冰车、投篮车与工坊专属精英均会触发；敌方进入濒死状态或被魅惑后不再计入。
 [WORKSHOP.guide.heavy_probe.example]
-既有重型敌人又有大群敌人时，才开放备用装填口。
+只有同时出现重型敌人与大群僵尸时，才开放备用装填口支援。
 
 [WORKSHOP.machine.vacancy.description]
-主植物或南瓜头消失时报警，两层分开看。
+监测指定格位，当内层主植物或外层南瓜头缺失时输出报警信号（两层分开检测）。
 [WORKSHOP.catalog.vacancy.line1]
-空格报警
+目标格位空缺即报警
 [WORKSHOP.catalog.vacancy.line2]
-可指定内层或外壳
+可分别监测内层与外壳
 [WORKSHOP.guide.vacancy.step1]
-1. 双击指定路线、列和要保护的层。
+1. 双击配置目标路线、列号，以及需要盯防的层级（内层或外壳）。
 [WORKSHOP.guide.vacancy.step2]
-2. 把检测器接到装填口 B，方案 2 给失守路线。
+2. 将检测器接到装填口 B 口，把方案 2 设为增援失守路线。
 [WORKSHOP.guide.vacancy.step3]
-3. 补回指定层就能恢复原有供弹方案。
+3. 重新补回指定层植物后，报警自动解除并恢复原有供弹方案。
 [WORKSHOP.guide.vacancy.tip]
-一开始就是空格也会报警。补种机先记住目标，再把两台设备接起来。
+若该格一开始就是空位也会持续报警；搭配补种机使用时，请先让补种机记住目标再连线。
 [WORKSHOP.guide.vacancy.example]
-比如第三路前排还有南瓜，壳里的射手没了。检测内层就能发现。
+例如第 3 路前排南瓜头还在，但里面的射手没了——监测内层即可第一时间发现。
 
 [WORKSHOP.machine.fire_watch.description]
-有敌时，检测整轮缺弹或该路持续停火。
+在有敌人进场时，检测该路是否出现整轮缺弹或持续停火，满足条件即报警。
 [WORKSHOP.catalog.fire_watch.line1]
-断供或停火时报警
+断供或持续停火时报警
 [WORKSHOP.catalog.fire_watch.line2]
-空闲路线不报警
+无敌人的空闲路线不报警
 [WORKSHOP.guide.fire_watch.step1]
-1. 选择路线，设置能容忍的停火秒数。
+1. 双击选择监测路线，并设定可容忍的连续停火秒数。
 [WORKSHOP.guide.fire_watch.step2]
-2. 有射手凑不齐一轮弹药，或本路持续没开火，就报警。
+2. 当该路有射手凑不齐一轮弹药，或持续未开火超过设定时长，便会输出报警信号。
 [WORKSHOP.guide.fire_watch.step3]
-3. 接装填口 B，把备用方案指向这一路。
+3. 将输出接到装填口 B 口，使备用方案及时指向该路补弹。
 [WORKSHOP.guide.fire_watch.tip]
-只有敌人在场才检测。重装机枪至少需要四颗普通弹才能开火。
+仅在该路存在敌人时生效。注意：重装机枪至少需要 4 颗普通弹才能开启一轮射击。
 [WORKSHOP.guide.fire_watch.example]
-三路库存只剩三颗豆子，机枪开不了火。让备用装填口赶快补豆。
+第 3 路弹仓只剩 3 颗豌豆导致机枪哑火，触发警报让备用装填口立刻补豆。
 
 [WORKSHOP.machine.charge_probe.description]
-检测全厂电池余量，占总容量的比例低于门槛时报警。
+监测全厂电池的剩余电量占比，低于设定百分比门槛时输出报警信号。
 [WORKSHOP.catalog.charge_probe.line1]
-储电低于门槛报警
+总储电低于门槛即报警
 [WORKSHOP.catalog.charge_probe.line2]
-监测全厂，不分支路
+监测全厂，不区分单条支路
 [WORKSHOP.guide.charge_probe.step1]
-1. 双击设定最低电量百分比。
+1. 双击打开配置，设定警戒用的最低电量百分比。
 [WORKSHOP.guide.charge_probe.step2]
-2. 把检测器接到非门 A，再把非门接到次要配电箱 A。
+2. 将检测器接入非门 A 口，再由非门输出接到次要配电箱的 A 口。
 [WORKSHOP.guide.charge_probe.step3]
-3. 电量低时关闭次要支路，电量回升后重新开机。
+3. 电量偏低时自动切断次要支路，待电量回升后自动恢复开机。
 [WORKSHOP.guide.charge_probe.tip]
-非门会把信号反过来。主供弹和井泵请留在另一只配电箱上。
+非门负责将报警信号取反；核心供弹线与井泵请接在另一只独立的配电箱上。
 [WORKSHOP.guide.charge_probe.example]
-光伏出力下降时，先给关键支路留电。
+阴雨导致光伏出力下降时，自动停掉非核心产线，优先为关键支路留电。
 
 [WORKSHOP.machine.overdrive.description]
-短时间提高一路射手的攻击速度，仍按原规则消耗弹药。
+消耗储电，短时间内大幅提升指定一路射手的攻速；提速期间仍按原规则消耗弹药。
 [WORKSHOP.catalog.overdrive.line1]
-整路火力加速
+整路射手短时火力加速
 [WORKSHOP.catalog.overdrive.line2]
 消耗储电 · 每台独立冷却
 [WORKSHOP.guide.overdrive.step1]
-1. 双击选择路线，给本路备足弹药。
+1. 双击选择目标路线，并确保该路弹仓备足弹药。
 [WORKSHOP.guide.overdrive.step2]
-2. 把同路重型敌情器接到超频站 A。
+2. 将同路的重型敌情器接到超频站 A 口。
 [WORKSHOP.guide.overdrive.step3]
-3. 有重敌和射手时自动启动，也能在配置页手动启动。
+3. 该路同时存在重型敌人与射手时会自动启动，也可在配置页手动触发。
 [WORKSHOP.guide.overdrive.tip]
-每台独立冷却。同路超频不叠加，持续高信号下，另一台会等效果结束再接力。
+每台超频站独立计算冷却，但同路超频效果不叠加；信号持续开启时，另一台会等本轮结束后自动接力。
 [WORKSHOP.guide.overdrive.example]
-巨人进场后集中开火。先看前线弹仓，别让机枪提速后断粮。
+巨人进场时瞬间拉满爆发；开超频前留意弹仓余量，避免机枪提速后瞬间断粮。
 
 [WORKSHOP.machine.field_repair.description]
-用本路一个维修包修复一路中生命比例最低的一株。
+消耗储电与本路 1 个维修包，自动修复指定路线中生命比例最低的一株植物或南瓜头。
 [WORKSHOP.catalog.field_repair.line1]
-优先修复最危险的植物
+优先抢修血量比例最低者
 [WORKSHOP.catalog.field_repair.line2]
-消耗储电和一个维修包
+消耗储电与 1 个本路维修包
 [WORKSHOP.guide.field_repair.step1]
-1. 给目标路线留出维修包配额，装填口送来维修包。
+1. 为目标路线分配维修包配额，并用装填口将维修包送入该路弹仓。
 [WORKSHOP.guide.field_repair.step2]
-2. 血量检测器和维修站选同一路，接到维修站 A。
+2. 将血量检测器与维修站设为同一路线，并连线至维修站 A 口。
 [WORKSHOP.guide.field_repair.step3]
-3. 受伤植物和南瓜头都能修，阵亡的植物要补种。
+3. 受伤的主植物与南瓜头均可修复；已阵亡的植物则需通过补种恢复。
 [WORKSHOP.guide.field_repair.tip]
-本路没包、没有伤员或电量不足时，不会消耗其他资源。
+若本路缺少维修包、场上没有伤员或储电不足，均不会白白消耗其他资源。
 [WORKSHOP.guide.field_repair.example]
-前排掉到四成血时自动抢修。每台独立冷却，两路告急时可同时抢修。
+前排掉到 40% 血以下时自动抢修；每台独立冷却，两路同时告急也能并行救援。
 
 [WORKSHOP.machine.cryo_station.description]
-冻结指定一路仍可受冻的敌人。
+消耗储电，短时间内冻结指定一路中所有可受冻结影响的敌人。
 [WORKSHOP.catalog.cryo_station.line1]
-短时冻结整路
+短时冻结整路敌军
 [WORKSHOP.catalog.cryo_station.line2]
-尊重冻结免疫
+遵循敌人自身的冻结免疫
 [WORKSHOP.guide.cryo_station.step1]
-1. 双击选定要拦截的路线。
+1. 双击选定需要急冻控场的前线路线。
 [WORKSHOP.guide.cryo_station.step2]
-2. 接同路越线感应器到发生器 A。
+2. 将同路的越线感应器连线至急冻发生器 A 口。
 [WORKSHOP.guide.cryo_station.step3]
-3. 敌人越过警戒线时发动冻结，给防线争取时间。
+3. 敌人跨过警戒线时立刻发动急冻，为防线争取宝贵的输出与缓冲时间。
 [WORKSHOP.guide.cryo_station.tip]
-自动启动只冻未冻结的敌人。手动可刷新冻结，没生效就不扣电。
+自动触发仅针对尚未被冻结的敌人；手动释放可刷新已有冻结，若场上无有效目标则不扣电。
 [WORKSHOP.guide.cryo_station.example]
-把警戒线放在第五列。等敌人追到坚果身边，再启动急冻。
+将警戒线设在第 5 列，等敌军逼近坚果身前时再启动急冻拦停。
 
 [WORKSHOP.machine.replanter.description]
-记住一格的一层和品种，失去目标时按正常条件补种。
+记录指定格位的目标层级与植物品种，一旦该位置空缺，便按正常费用与冷却自动逐级补种。
 [WORKSHOP.catalog.replanter.line1]
-记住格位、层和品种
+记忆格位、层级与植物品种
 [WORKSHOP.catalog.replanter.line2]
-逐级重种 · 正常付费
+自动逐级补种 · 照常付费
 [WORKSHOP.guide.replanter.step1]
-1. 先在前线种好目标，双击补种机，选「去前线记住」。
+1. 先在前线种好目标植物，再双击补种机，点击「去前线记住」。
 [WORKSHOP.guide.replanter.step2]
-2. 点中心记内层，点外圈记南瓜。防线检测器接到 A。
+2. 点击格子中心记录内层，点击外圈记录南瓜头；再将防线检测器连至补种机 A 口。
 [WORKSHOP.guide.replanter.step3]
-3. 空缺触发后逐步补回原品种，每步照常付费、遵守冷却。
+3. 触发空缺信号后自动按阶段补回原品种，每一步均正常消耗阳光并遵守冷却。
 [WORKSHOP.guide.replanter.tip]
-手动铲除会停用记忆，需重新指定。锁阵不能种。攻速等级和改装要重新买。
+手动铲除会停用当前记忆，需重新指定；锁阵状态下无法补种；攻速等级与植物改装需重新购买。
 [WORKSHOP.guide.replanter.example]
-冰瓜先补西瓜，再改造。补种机每台独立冷却，同种植物仍共用种植冷却。
+例如冰瓜会先补西瓜再升级；补种机每台独立冷却，但同种植物仍共享全局种植冷却。
 
 [WORKSHOP.machine.barrier.description]
-短时间保护一路植物和南瓜头，挡下普通扣血伤害。
+消耗储电，短时间内为整路植物与南瓜头展开护盾，抵挡所有普通扣血伤害。
 [WORKSHOP.catalog.barrier.line1]
-整路临时护盾
+整路展开临时护盾
 [WORKSHOP.catalog.barrier.line2]
 消耗储电 · 每台独立冷却
 [WORKSHOP.guide.barrier.step1]
-1. 配置要保护的路线。
+1. 双击配置需要提供护盾保护的前线路线。
 [WORKSHOP.guide.barrier.step2]
-2. 越线感应器接到防护站 A，检测同一路。
+2. 将监测同一路的越线感应器接到防护站 A 口。
 [WORKSHOP.guide.barrier.step3]
-3. 有植物时启动，前线亮起防护提示。
+3. 触发且该路存在植物时启动护盾，前线会亮起明显的防护提示。
 [WORKSHOP.guide.barrier.tip]
-每台独立冷却。同路防护不叠加，自动启动会等上一层结束。压扁和直接移除仍生效。
+每台独立冷却，同路防护不可叠加，自动触发会等上一层护盾结束再接续；注意无法抵挡压扁与直接移除类效果。
 [WORKSHOP.guide.barrier.example]
-敌人冲进阵地时，给这一整路争取几秒。
+高威胁敌军冲入阵地时开启防护，替整条战线硬扛数秒。
 
 [WORKSHOP.machine.controller.description]
-向一株电控改装植物发出指令，使用储电和该株冷却。
+向指定的一株电控改装植物发送激活指令，消耗基地储电并触发该株植物的专属技能冷却。
 [WORKSHOP.catalog.controller.line1]
-激活电控植物
+远程激活电控改装植物
 [WORKSHOP.catalog.controller.line2]
-对准一格的一层
+精准绑定单格的指定层级
 [WORKSHOP.guide.controller.step1]
-1. 准备期点一株支持改装的植物，选「改装」和电控分支。
+1. 在准备期点击支持改装的植物，选择「改装」并启用电控分支。
 [WORKSHOP.guide.controller.step2]
-2. 双击控制器，点「去前线指定」，再点改装好的植物。
+2. 双击控制器，点击「去前线指定」，再点选已改装的目标植物。
 [WORKSHOP.guide.controller.step3]
-3. 越线感应器接控制器 A。也能在配置页试着手动启动。
+3. 将越线感应器接到控制器 A 口实现自动触发，也可在配置页手动试放。
 [WORKSHOP.guide.controller.tip]
-中心选内层，外圈选南瓜。常规改装不接线，电控效果和冷却随植物保存。
+点击格子中心绑定内层，点击外圈绑定南瓜头；常规被动改装无需接线，电控效果与冷却随植物个体保存。
 [WORKSHOP.guide.controller.example]
-敌人逼近时，让机枪爆发、南瓜开盾，或命令冰瓜蓄冷。
+敌军逼近时自动下令：让机枪连射爆发、南瓜开盾硬抗，或让冰瓜急速蓄冷。
 
 [WORKSHOP.machine.and.description]
 当 A、B 两个输入口同时满足条件时，才输出开启（高）信号。
@@ -1297,55 +1297,55 @@ B 口触发后清除开启状态
 不耗弹药 · 高耐久前排阻挡
 
 [WORKSHOP.plant.umbrella.role]
-弹开落向自身及周围八格的篮球
+不耗弹药 · 弹开自身与周围八格的篮球
 
 [WORKSHOP.plant.spring_squash.role]
-首跳已上弦 · 用维修包再跳
+首跳已就绪 · 消耗维修包再次上弦
 [WORKSHOP.plant.deep_wintermelon.role]
 冰瓜原位改造 · 周期性范围冻结
 [WORKSHOP.plant.pumpkin.role]
-同格套壳挡啃咬 · 不占主植物位
+同格外层套壳护体 · 不占主植物位
 
 [WORKSHOP.guide.pumpkin.step1]
-1. 领到委托蓝图后，首个南瓜头免费，之后每个花费 {} 阳光。
+1. 领到委托蓝图后，首株南瓜头免费，之后每株花费 {} 阳光。
 [WORKSHOP.guide.pumpkin.step2]
-2. 点已有植物套壳，也能先种空壳，再往里种植物。每格限一个壳。
+2. 点击已有植物即可套壳，也可先种空壳再往里补种主植物；每格限套 1 个南瓜头。
 [WORKSHOP.guide.pumpkin.step3]
-3. 选中或铲除时，点中心选内层，点外圈选南瓜头。空壳可点整格。
+3. 选中或铲除时，点格子中心选中内层，点外圈选中南瓜头；空壳点整格即可。
 [WORKSHOP.guide.pumpkin.tip]
-僵尸会先啃南瓜头。小心扶梯僵尸搭梯翻过外壳，普通小丑的爆炸也能连壳带芯一起炸掉。
+僵尸会优先啃食南瓜头；需提防扶梯僵尸搭梯翻壳，以及普通小丑爆炸连壳带芯一并摧毁。
 [WORKSHOP.guide.pumpkin.example]
-把南瓜头套在精英胆小菇上。只要壳还在，僵尸贴脸也不会吓掉它积累的火力。
+给精英胆小菇套上南瓜头：只要外壳健在，僵尸贴脸也不会吓掉已积累的火力。
 [WORKSHOP.guide.pumpkin.shell]
 同格外层 · 南瓜头
 
 [WORKSHOP.guide.spring_squash.step1]
-1. 领到委托蓝图后，把倭瓜种在僵尸会走近的格子。第一次砸击已就绪。
+1. 领到委托蓝图后，将弹簧倭瓜种在僵尸必经格上；种下时首次砸击已上弦就绪。
 [WORKSHOP.guide.spring_squash.step2]
-2. 倭瓜砸完会跳回原格。把维修包经装填口送到它所在的路线。
+2. 砸击完毕后会弹回原格，请通过装填口向该路线输送维修包。
 [WORKSHOP.guide.spring_squash.step3]
-3. 回到原格后自动领取一个维修包，经过 {:g} 秒袭击时间再次上弦。
+3. 落回原格后自动领用 1 个维修包，经过 {:g} 秒袭击时间即可重新上弦。
 [WORKSHOP.guide.spring_squash.tip]
-等包和上弦时，底座的弹簧压得很矮，倭瓜也会挨咬。弹簧伸开就能再跳。
+等待维修包与上弦期间底座弹簧处于压缩状态，此时倭瓜容易挨咬；弹簧重新弹起即可再跳。
 [WORKSHOP.guide.spring_squash.example]
-把维修包送到倭瓜所在的路线
+将维修包经装填口送至弹簧倭瓜所在路线
 [WORKSHOP.tooltip.spring_squash.wait]
-等待本路弹仓送来 1 个维修包
+等待本路弹仓补给 1 个维修包
 [WORKSHOP.tooltip.spring_squash.rearm]
-维修包已领 · 上弦还需 {:.1f} 秒
+已领维修包 · 距上弦完成还需 {:.1f} 秒
 
 [WORKSHOP.guide.deep_wintermelon.step1]
-1. 领到蓝图后，在植物图册选深寒冰瓜，再点场上的冰瓜改造。
+1. 领到蓝图后，在植物图册中选中「深寒冰瓜」，点击场上已有冰瓜进行原位改造。
 [WORKSHOP.guide.deep_wintermelon.step2]
-2. 保留原株的血量和射速等级。装填口继续向本路配送冰瓜弹，每投消耗一颗。
+2. 改造保留原株的血量比例与攻速等级；继续由装填口向本路配送冰瓜弹，每投消耗 1 颗。
 [WORKSHOP.guide.deep_wintermelon.step3]
-3. 每第 {} 发都是强化弹。命中时，可冻结的直击和溅射目标会停住 {:g} 秒。
+3. 每第 {} 发为深寒强化弹：命中时将冻结范围内所有可受冻的直击与溅射目标，持续 {:g} 秒。
 [WORKSHOP.guide.deep_wintermelon.tip]
-篮里的瓜弹长出冰晶时，下一发就能冻结敌人。每株独立蓄积，断供、收波和读档都保留进度。
+当投篮里的瓜弹凝出冰晶时，即表示下一发附带冻结。每株独立计数，断供、收波与读档均保留进度。
 [WORKSHOP.guide.deep_wintermelon.example]
-普通瓜经冷凝机加工成冰瓜弹，再送到改造株所在路线
+普通西瓜经冷凝机加工为冰瓜弹，再送往深寒冰瓜所在路线
 [WORKSHOP.tooltip.deep_wintermelon]
-下一发为本轮第 {} / {} 发 · 末发冻结
+下一发为本轮第 {} / {} 发 · 末发附带冻结
 
 [WORKSHOP.plant.wallnut.role]
 不耗弹药 · 基础前排阻挡
@@ -1415,11 +1415,11 @@ B 口触发后清除开启状态
 [WORKSHOP.guide.commission.step2]
 2. 最多同时接取 2 项委托（其中战斗委托至多 1 条）；开波后敌军强化无法撤销。
 [WORKSHOP.guide.commission.step3]
-3. 困难委托可出传奇词条。完成时决定词条，记得回委托板领奖。
+3. 困难委托有机会刷出传奇词条；词条结果在任务完成时锁定，记得回委托板手动领奖。
 [WORKSHOP.guide.commission.tip]
-第 36 波起，每 5 波提高 2 个百分点，第 56 波封顶。中等和困难委托更容易刷出蓝图。
+自第 36 波起，概率每 5 波提高 2 个百分点，至第 56 波封顶；中等和困难委托更容易刷出蓝图。
 [WORKSHOP.guide.commission.example]
-目标波达到70后，新战斗委托改派精英，守住即可领奖。困难只强化点名精英。
+目标波次达到第 70 波后，新战斗委托改为派遣工坊精英，守住即可领奖；困难档仅强化被点名的精英。
 
 [WORKSHOP.guide.controls.desktop]
 快捷操作：B 打开图册 · R 旋转 · Esc 取消 · 长按左键拖拽地图 · 滚轮缩放
@@ -1573,7 +1573,7 @@ A 口未接线时不会触发；准备期与暂停时会冻结计时，读档会
 [WORKSHOP.guide.heavy_gatling.step3]
 3. 每发子弹造成三倍伤害，并穿透命中第二名敌人（第二目标承受半伤）。
 [WORKSHOP.guide.heavy_gatling.tip]
-首株免改造费，之后每株 {} 阳光。保留血量比例和攻速等级，已升级的射手需补等级差价。
+首株免收改造费，之后每株 {} 阳光；改造保留当前血量比例与攻速等级，若原射手已升级攻速，需补足等级差价。
 
 [WORKSHOP.guide.heavy_threepeater.step1]
 1. 通过委托取得蓝图后直接种在空格中，首株免费。
@@ -1877,15 +1877,15 @@ A 口未接线时不会触发；准备期与暂停时会冻结计时，读档会
 高耐久能稳稳挡住前排，但仍须给后排留足输出位，防御无法替代火力。
 
 [WORKSHOP.guide.umbrella.step1]
-1. 在后排挑一株想保护的射手或投手，在它旁边留一个空格。
+1. 选定后排需要保护的射手或投手，在它相邻位置留出一个空格。
 [WORKSHOP.guide.umbrella.step2]
-2. 把伞种进空格。篮球落向伞所在格或周围八格时，伞会自动弹开篮球。
+2. 在空格中种下叶子保护伞；每当篮球落向伞所在格或周围八格时，都会被自动弹开。
 [WORKSHOP.guide.umbrella.step3]
-3. 对角相邻的植物也在伞下。一把伞能同时照顾相邻三路的后排。
+3. 对角相邻的植物同样处于伞下，因此一把伞最多可兼顾相邻三路的后排阵地。
 [WORKSHOP.guide.umbrella.tip]
-保护伞无需供弹；隔开两行或两列的植物已超出保护范围。
+叶子保护伞不消耗弹药；距离达到两行或两列的植物已超出保护范围。
 [WORKSHOP.guide.umbrella.example]
-把伞种在两株输出植物的对角空格，两边都能得到保护。
+将保护伞种在多株输出植物的对角空位上，可同时护住两侧后排。
 
 [WORKSHOP.guide.timer.purpose]
 按固定周期交替开启与关闭，让机器有节奏地间歇运行。
@@ -1905,7 +1905,7 @@ A 口未接线时不会触发；准备期与暂停时会冻结计时，读档会
 [WORKSHOP.guide.well_pump.step1]
 1. 建造井泵，并由配电箱为其供电。
 [WORKSHOP.guide.well_pump.step2]
-2. 双击核电站，在对应管口点「地图选井」，点选井泵后确认铺管。
+2. 双击核电站，在对应管口点击「地图选井」，点选目标井泵后确认铺管。
 [WORKSHOP.guide.well_pump.step3]
 3. 井泵满供电时，1 根软管可维持常规档，2 根可支撑超载档。
 [WORKSHOP.guide.well_pump.tip]
@@ -1918,7 +1918,7 @@ A 口未接线时不会触发；准备期与暂停时会冻结计时，读档会
 [WORKSHOP.guide.wintermelon.step2]
 2. 将冷凝机切至方案 2，或向冷凝机 B 口输入开启（高）信号。
 [WORKSHOP.guide.wintermelon.tip]
-每次投射消耗一颗冰瓜弹。改造保留血量比例和攻速等级，已升级的西瓜投手需补等级差价。
+每次投射消耗 1 颗冰瓜弹；升级保留原西瓜投手的血量比例与攻速等级，若原株已升级攻速，需补足等级差价。
 
 [WORKSHOP.diagram.coolant]
 冷却水
@@ -2037,13 +2037,13 @@ A 抢修许可
 [WORKSHOP.practice.button.route]
 目标路线
 [WORKSHOP.practice.button.route2]
-方案2路线
+方案 2 路线
 [WORKSHOP.practice.button.route_first]
-方案1：第{}路
+方案 1：第 {} 路
 [WORKSHOP.practice.button.route_monitor]
-监视：第{}路
+监视：第 {} 路
 [WORKSHOP.practice.button.route_second]
-方案2：第{}路
+方案 2：第 {} 路
 [WORKSHOP.practice.button.run]
 运行练习
 [WORKSHOP.practice.button.select_machine]
@@ -2055,17 +2055,17 @@ A 抢修许可
 [WORKSHOP.practice.button.station]
 总站
 [WORKSHOP.practice.button.stock_empty]
-设为0颗
+设为 0 颗
 [WORKSHOP.practice.button.stock_full]
-设为5颗
+设为 5 颗
 [WORKSHOP.practice.button.tick]
-推进1秒
+推进 1 秒
 [WORKSHOP.practice.button.verify]
 开始检验
 [WORKSHOP.practice.button.wire_a]
-接 A口
+接 A 口
 [WORKSHOP.practice.button.wire_b]
-接 B口
+接 B 口
 [WORKSHOP.practice.button.wire_power]
 接电
 
@@ -2079,9 +2079,9 @@ A 抢修许可
 基础练习：接电补弹
 
 [WORKSHOP.practice.status.active_route]
-当前方案{} → 第{}路
+当前方案 {} → 第 {} 路
 [WORKSHOP.practice.status.allocation]
-需求{:.1f} / 分到{:.1f} kW
+需求 {:.1f} / 实分 {:.1f} kW
 [WORKSHOP.practice.status.box_connected]
 已接总站
 [WORKSHOP.practice.status.box_disconnected]
@@ -2093,7 +2093,7 @@ A 抢修许可
 [WORKSHOP.practice.status.complete]
 本课完成
 [WORKSHOP.practice.status.enemy_count]
-第3路僵尸：{}只
+第 3 路僵尸：{} 只
 [WORKSHOP.practice.status.feeder_manual]
 手动配送：选择目标路线
 [WORKSHOP.practice.status.follow_step]
@@ -2101,7 +2101,7 @@ A 抢修许可
 [WORKSHOP.practice.status.inspect_machine]
 点选机器，查看或调整配置
 [WORKSHOP.practice.status.lane_stock]
-弹仓：第2路 {}颗 · 第3路 {}颗
+弹仓：第 2 路 {} 颗 · 第 3 路 {} 颗
 [WORKSHOP.practice.status.lesson_done]
 已练 · {}
 [WORKSHOP.practice.status.machine_connected]
@@ -2123,17 +2123,17 @@ B 方案信号：{}
 [WORKSHOP.practice.status.progress]
 第 {} / {} 步
 [WORKSHOP.practice.status.signal_normal]
-B控制：普通供电
+B 口控制：普通供电
 [WORKSHOP.practice.status.signal_priority]
-B控制：优先供电
+B 口控制：优先供电
 [WORKSHOP.practice.status.stock]
-第3路库存：{}颗
+第 3 路库存：{} 颗
 [WORKSHOP.practice.status.supply_speed]
-供电{:.0f}% → 产速{:.0f}%
+供电 {:.0f}% → 产速 {:.0f}%
 [WORKSHOP.practice.status.threshold]
-门槛：{}颗
+门槛：{} 颗
 [WORKSHOP.practice.status.unwired_plan]
-B 未接线，使用手动方案
+B 口未接线，当前按手动方案运行
 
 [WORKSHOP.practice.challenge.title]
 独立分组验收
@@ -2206,7 +2206,7 @@ B 未接线，使用手动方案
 已选中信号来源，现在请点击接收信号的目标机器。
 
 [WORKSHOP.practice.panel.solar_intro]
-独立练习 · 场外三块晴天光伏供电，电池起始为空
+独立练习环境 · 由场外 3 块晴天光伏供电，初始电池电量为零
 [WORKSHOP.practice.panel.title]
 戴夫的动手练习
 [WORKSHOP.practice.panel.intro]
@@ -2378,7 +2378,7 @@ A 口接入机器时检测该机器库存；A 口未接时检测所选路线的�
 每轮预留 3 颗普通弹，单发双倍伤害；超出边界的弹道补射到本行。
 
 [WORKSHOP.tooltip.ice_nut]
-开波后可手动或自动修复。暂停时仍可手动修复，冷却计时停止。
+开波后支持手动或自动修复；暂停期间仍可手动修复，冷却计时同步暂停。
 
 [WORKSHOP.tooltip.planning]
 准备阶段可自由施工，开波后自动恢复生产。
@@ -2386,15 +2386,15 @@ A 口接入机器时检测该机器库存；A 口未接时检测所选路线的�
 [WORKSHOP.base.health]
 基地生命 {}/{}
 [WORKSHOP.base.rule_short]
-进家扣 1 点，归零失守
+僵尸进家扣 1 点，归零即失守
 [WORKSHOP.base.breach]
 僵尸进家！基地生命 {}/{}
 [WORKSHOP.base.rule]
-每只僵尸进家扣 1 点，损失的生命无法恢复。
+每有一只僵尸闯入房屋扣除 1 点基地生命，损失的生命无法恢复。
 [WORKSHOP.base.critical]
-只剩最后 1 点生命，再进一只就会失守！
+仅剩最后 1 点基地生命，再放进一只就彻底失守！
 [WORKSHOP.base.defeated]
-基地生命归零，防线失守
+基地生命归零，防线失守！
 
 [WORKSHOP.tooltip.rotate]
 按 R 键直接旋转当前机器，无需退出建造模式。
@@ -2420,7 +2420,7 @@ A 口接入机器时检测该机器库存；A 口未接时检测所选路线的�
 增加配额时从本路最大的其他配额中调拨；减少时默认补给普通弹（若减普通弹则补给寒冰弹）。
 
 [WORKSHOP.frontline.replant]
-准备期无冷却，战斗中同种植物共享补种冷却。原位改造保留攻速等级，蓝图免改造费时仍需补等级差价。
+准备期补种无冷却，战斗中同种植物共享补种冷却。原位改造会保留已有攻速等级，但即便使用免费蓝图免去改造费，仍须补足攻速等级差价。
 
 [WORKSHOP.power.demo.all]
 全部开启会互相抢电，关键路线也跟着变慢。
@@ -2473,7 +2473,7 @@ A 口接入机器时检测该机器库存；A 口未接时检测所选路线的�
 战斗失败后重试会保留当前挑战，也可在重新开波前选择放弃。
 
 [WORKSHOP.commission.blueprint_free_use]
-蓝图仅在本基地生效，首次免建造、种植或改造费。原位改造时，攻速等级差价另计。
+蓝图仅对当前基地生效，解锁后附赠 1 次免费建造、种植或改造机会（原位改造时，已升攻速的等级差价另计）。
 
 [WORKSHOP.commission.blueprint_hint]
 蓝图仅对当前基地生效，免费次数可在建造/植物图册中直接使用；已接取的委托不受刷新影响。
@@ -2488,10 +2488,10 @@ A 口接入机器时检测该机器库存；A 口未接时检测所选路线的�
 接取后累计完成 {} 份，限时 {} 袭击时间。
 
 [WORKSHOP.commission.limits]
-阳光余额 {:.0f}。最多同时接取 1 条战斗委托，详情可查看下一场袭击的路线与兵力。
+当前阳光余额 {:.0f}。最多同时接取 1 条战斗委托，点击「详情」可预览下一场袭击的路线与兵力。
 
 [WORKSHOP.commission.odds]
-后两格各有 {}% 概率刷出困难委托。下批（第 {} 波）有可用蓝图时：简单 {}% · 中等 {}% · 困难 {}%。
+后两格各有 {}% 概率刷出困难委托；下批（第 {} 波）存在可解锁蓝图时，掉率为：简单 {}% · 中等 {}% · 困难 {}%。
 
 [WORKSHOP.commission.pool]
 第 {} 波困难词条奖池 · 总掉率 {}%
