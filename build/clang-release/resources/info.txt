@@ -1472,7 +1472,7 @@ A 从假变真时触发一次
 [WORKSHOP.guide.commission.tip]
 自第 36 波起，概率每 5 波提高 2 个百分点，至第 56 波封顶；中等和困难委托更容易刷出蓝图。
 [WORKSHOP.guide.commission.example]
-目标波次达到第 70 波后，新战斗委托改为派遣工坊精英，守住即可领奖；困难档仅强化被点名的精英。
+第 70 波起委托会点名精英。第 150 波起，不接单也会遇到同路协攻，困难单还会强化自然精英。
 
 [WORKSHOP.guide.controls.desktop]
 快捷操作：B 打开图册 · R 旋转 · Esc 取消 · 长按左键拖拽地图 · 滚轮缩放

@@ -192,6 +192,84 @@ void CheckWorkshopElites() {
         "buffer released once after interruption");
 }
 
+/** 协攻用现有出兵序号集结。覆盖换路、围攻、攻坚和快攻，防止预告同路而实战分流。 */
+void CheckVanguard() {
+    for (int d : {1, 2}) for (const auto base : ChallengeCandidates(d, 149)) {
+        const auto old = ChallengeAtWave(base, 149);
+        const auto current = ChallengeAtWave(base, 150);
+        const auto& rules = DescribeChallenge(current);
+        Check(!DescribeChallenge(old).Vanguard() && rules.Vanguard() && ChallengeAtWave(old, 172) == old
+            && ChallengeAtWave(current, 200) == current && rules.team == DescribeChallenge(old).team,
+            "signed tiers and named units remain fixed");
+        for (const int wave : {150, 151, 153, 160, 172, 193, 220, 250, 400, 1000, 100000}) {
+            for (const auto difficulty : {Difficulty::Easy, Difficulty::Normal, Difficulty::Hard}) {
+                const AssaultPlan plan{wave, difficulty, false, difficulty == Difficulty::Easy};
+                const int total = plan.Count(current, false);
+                Check(total == plan.Count(Challenge::None, false), "vanguard occupies existing slots");
+                for (unsigned seed = 1; seed <= 32; ++seed) {
+                    const auto regular = plan.PlanElites(total, Challenge::None, seed);
+                    const auto booked = plan.PlanElites(total, current, seed);
+                    Check(regular.count >= 3 && regular.count <= 5 && booked.count == (d == 2
+                        ? std::min(MaxWaveElites, regular.count + rules.TeamSize()) : regular.count),
+                        "only hard contracts keep extra natural elites");
+                    auto checkPair = [&](const EliteSchedule& team, int i) {
+                        const auto [type, a] = team.entries[i - 1];
+                        const auto [other, b] = team.entries[i];
+                        Check(type != ZombieType::ZOMBIE_LEGION_MARSHAL || other != type, "stagger two marshals");
+                        Check(plan.SpawnRow(a, total) == plan.SpawnRow(b, total), "pair shares the actual spawn lane");
+                        const auto gap = plan.Arrival(b, total) - plan.Arrival(a, total);
+                        Check(gap >= 2.4f && gap <= 5.5f, "escort leads by a few game seconds");
+                    };
+                    checkPair(regular, 1);
+                    if (regular.count >= 4) checkPair(regular, regular.count - 1);
+                    int previous = 4, named = 0, marshals = 0;
+                    for (int i = 0; i < booked.count; ++i) {
+                        const auto [type, slot] = booked.entries[i];
+                        Check(slot > previous && slot < total && slot % 3, "keep normal slots and elite order");
+                        previous = slot;
+                        if (type == ZombieType::ZOMBIE_LEGION_MARSHAL) ++marshals;
+                        const bool target = rules.TeamMember(i, booked.count) >= 0;
+                        if (target) {
+                            Check(i && rules.team.at(named++) == type && rules.TeamMember(i - 1, booked.count) < 0,
+                                "each booked unit follows a natural escort");
+                            checkPair(booked, i);
+                        }
+                        Near(rules.EliteHealth(i, booked.count), d == 1 ? 1.f : target ? 2.25f : 1.25f,
+                            "only hard vanguard elites receive the new health tiers");
+                    }
+                    Check(named == rules.TeamSize() && marshals <= 2, "vanguard leader cap includes contracts");
+                }
+            }
+        }
+    }
+
+    // 同一目标波中，已签的旧精英单和协攻单可同时存在于不同档案，重试都要保留原排期。
+    auto world = std::make_unique<World>();
+    auto fixture = world->Save();
+    fixture["state"]["completedWaves"] = 171;
+    fixture["state"]["spawnRandom"] = 369;
+    BattleOffer(fixture, Challenge::FlawlessBlitz);
+    std::string error;
+    Check(world->Load(fixture, error) && world->AcceptCommission(4), "accept vanguard at wave 172");
+    auto signedBase = world->Save();
+    for (const int tier : {150, 149}) {
+        const auto challenge = ChallengeAtWave(Challenge::FlawlessBlitz, tier);
+        auto& tasks = signedBase["state"]["commissions"];
+        tasks["active"][0]["challenge"] = tasks["offers"][4]["challenge"] = static_cast<int>(challenge);
+        Check(world->Load(signedBase, error), "restore signed late contract");
+        const auto forecast = world->AssaultForecast(172, challenge);
+        Check(forecast.contains("秒") == (tier == 150) && world->StartAssault()
+            && world->WaveChallenge() == challenge && world->AssaultForecast(172, challenge) == forecast,
+            "wave preview and frozen tier agree");
+        const auto roster = world->Save()["state"]["assaultTypes"];
+        Check(world->AbandonCommission(0) && world->Load(world->Save(), error), "keep tier after abandoning mid-wave");
+        for (int i = 0; i < 3; ++i) world->RecordBreach();
+        Check(world->Retry() && world->Load(world->Save(), error) && world->AssaultForecast(172, challenge) == forecast
+            && world->StartAssault() && world->Save()["state"]["assaultTypes"] == roster,
+            "retry preserves old and paired rosters across a save");
+    }
+}
+
 /** 签约专用编号只接受适用波次；检查未接、已接、本波和重试检查点四条读档路径。 */
 void CheckSavedChallengeTiers() {
     auto world = std::make_unique<World>();
@@ -400,6 +478,7 @@ void TestWorkshopCommissions() {
     CheckSavedChallengeTiers();
     CheckScaledAssaultLimits();
     CheckWorkshopElites();
+    CheckVanguard();
     {
         auto oldWorld = std::make_unique<World>(); auto old = oldWorld->Save(); std::string error;
         old["schemaVersion"] = 9; old["state"]["completedWaves"] = 14;

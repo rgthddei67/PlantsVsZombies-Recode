@@ -244,7 +244,9 @@ void WorkshopScene::OpenCommissionDetails(int index, bool active) {
                 Workshop::Text("commission.base_only")};
         }
         float y = 94;
-        for (const auto& line : lines) { TaskText(line, 68, y, 14); y += 29; }
+        // 协攻还会逐路列出到场时刻，最长的委托也要给下边框留出余量。
+        const float spacing = std::min(29.f, 450.f / std::max(1, static_cast<int>(lines.size()) - 1));
+        for (const auto& line : lines) { TaskText(line, 68, y, 14); y += spacing; }
         if (commission.IsBattle() && commission.difficulty == 2 && commission.status == Workshop::CommissionStatus::Taken) {
             // 已领奖或放弃，任务板只留下占位；没有目标波可供还原历史掉率。
             TaskText(Workshop::Text("commission.closed_pool"), 560, 92, 17, kTaskGreen);

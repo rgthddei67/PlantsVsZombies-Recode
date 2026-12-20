@@ -335,6 +335,33 @@ def generate():
     advance(.42)
     t.check("temporalAnchorCount", 0)
     t.dump("rewound")
+
+    # 三路围攻叠加两段攻坚，七个名额含同型的点名/自然铸帅。开波后放弃委托仍按原名单结算。
+    planning(offer(14) + [("/state/completedWaves", 159), ("/guideSeenWave", 159),
+                          ("/state/difficulty", 2), ("/state/spawnRandom", 46)])
+    t.act("view_factory")
+    click("commissions")
+    click("commission_details_4")
+    t.shot("vanguard_details")
+    t.esc()
+    click("commission_accept_4")
+    click("commission_close")
+    t.dump("vanguard_signed")
+    click("start")
+    t.shot("vanguard_forecast")
+    t.dump("vanguard_forecast")
+    t.esc()
+    t.act("start")
+    t.act("pause")
+    t.check("waveChallenge", 92)
+    t.check("remainingSpawns", 1929)
+    t.act("commission_abandon", 0)
+    t.save("vanguard_frozen")
+    for i, slot in enumerate([235, 314, 688, 964, 1337, 1417, 1792]):
+        t.load("vanguard_frozen", [("/state/spawned", slot), ("/state/remainingSpawns", 1929 - slot),
+                                   ("/state/spawnClock", .02)])
+        advance(.05)
+        t.dump(f"vanguard{i}")
     t.act("reset")
     t.op("set_adventure_level", level=1)
     t.op("goto_zombie_almanac")
@@ -430,7 +457,16 @@ def verify_elites(group="elites"):
     restored = actor("rewound", 1)
     assert not restored["dying"] and restored["hp"] == restored["maxHp"] == HEALTH[6] * 1.5
     assert restored["orders"] == 0 and restored["moveSpeed"] == 0
-    print("PASS", group, "equipment, damage, control, contract bonus, roster, forecast and survival reward")
+    vanguard = data("vanguard_forecast")["gameMessageBox"]["message"]
+    assert vanguard == state("vanguard_signed")["forecast"] and "点名×2.25" in vanguard and "自然精英×1.25" in vanguard
+    assert "4路 13秒 铆盾工 → 17秒 万军铸帅(委)" in vanguard and "2路 68秒 破壁锤手 → 72秒 装甲叉车(委)" in vanguard
+    assert "5路 35秒 万军铸帅" in vanguard and vanguard.count("(委)") == 2
+    for i, (row, index) in enumerate([(4, 0), (4, 6), (5, 6), (5, 1), (2, 2), (2, 4), (1, 2)]):
+        z = actor(f"vanguard{i}", 1)
+        assert z["row"] + 1 == row and z["type"] == 69 + index
+        assert z["maxHp"] == HEALTH[index] * (2.25 if i in (1, 5) else 1.25)
+    assert actor("vanguard0", 1)["shieldHp"] == SHIELD * 1.25
+    print("PASS", group, "equipment, damage, control, contract bonus, vanguard pairs, forecast and survival reward")
 
 
 def verify_legion(group="legion"):

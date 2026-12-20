@@ -49,7 +49,8 @@ constexpr std::array<ChallengeStage, 2> kStages{{
 constexpr int kBaseCount = static_cast<int>(Challenge::FlawlessBlitz); // 19 种可抽委托，None 和疾行的已签约变体不占签位
 static_assert(static_cast<int>(Challenge::MasterFirst) == static_cast<int>(Challenge::VeteranFirst) + kBaseCount);
 static_assert(static_cast<int>(Challenge::EliteFirst) == static_cast<int>(Challenge::MasterFirst) + kBaseCount);
-static_assert(static_cast<int>(Challenge::Count) == static_cast<int>(Challenge::EliteFirst) + kBaseCount);
+static_assert(static_cast<int>(Challenge::VanguardFirst) == static_cast<int>(Challenge::EliteFirst) + kBaseCount);
+static_assert(static_cast<int>(Challenge::Count) == static_cast<int>(Challenge::VanguardFirst) + kBaseCount);
 
 // 沿用抽单时的报酬档。一、二、三机制分别派一、二、三只；先后顺序决定它们跟随哪段主攻。
 constexpr auto kForeman = ZombieType::ZOMBIE_OVERDRIVE_FOREMAN;
@@ -89,6 +90,9 @@ constexpr auto kChallenges = [] {
         rules.firstTargetWave = EliteContractWave;
         rules.team = kTeams[i].types;
         all[static_cast<int>(Challenge::EliteFirst) + i] = rules;
+        rules.stageName = "协攻";
+        rules.firstTargetWave = VanguardWave;
+        all[static_cast<int>(Challenge::VanguardFirst) + i] = rules;
     }
     return all;
 }();
@@ -101,6 +105,7 @@ const ChallengeDefinition& DescribeChallenge(Challenge challenge) {
 Challenge ChallengeAtWave(Challenge challenge, int targetWave) {
     const int base = static_cast<int>(challenge);
     if (base >= 1 && base <= kBaseCount) {
+        if (targetWave >= VanguardWave) return static_cast<Challenge>(static_cast<int>(Challenge::VanguardFirst) + base - 1);
         if (targetWave >= EliteContractWave) return static_cast<Challenge>(static_cast<int>(Challenge::EliteFirst) + base - 1);
         for (auto it = kStages.rbegin(); it != kStages.rend(); ++it)
             if (targetWave >= it->targetWave) return static_cast<Challenge>(static_cast<int>(it->first) + base - 1);
@@ -121,7 +126,11 @@ std::vector<std::string> ChallengeEffects(Challenge challenge, int targetWave) {
             team += FindElite(c.team[i])->name;
         }
         result.push_back(team);
-        if (c.difficulty == 2)
+        if (c.Vanguard()) {
+            result.push_back(std::format("前锋先上，约{:g}秒后点名精英从同路跟进", VanguardGap));
+            if (c.difficulty == 2)
+                result.push_back(std::format("血甲：点名×{:g}，自然精英×{:g}，援兵不变", VanguardTargetHealth, VanguardHealth));
+        } else if (c.difficulty == 2)
             result.push_back(std::format("仅点名精英生命×{:g}，自然精英和援兵不加成", HardContractHealth));
         if (std::ranges::find(c.team, kMarshal) != c.team.end()) {
             result.emplace_back("铸帅免疫冻结和黄油，每波至多两名");

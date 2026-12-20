@@ -474,7 +474,7 @@ public:
     float SupplyCutRemaining(int row) const { return mSupplyCut.at(row); }
     void RecordShot(Ammo type = Ammo::Pea) { ++mFired; if (type == Ammo::Ice) ++mIceFired; }
     int NextSpawnRow() const;
-    /** 只供正式排兵在 CommitSpawn 前查询；技能召唤和读档不吃点名加成。 */
+    /** 只供正式排兵在 CommitSpawn 前查询；技能召唤和读档不额外应用精英倍率。 */
     float NextEliteHealthMultiplier() const;
     void CommitSpawn();
     void CompleteAssault();

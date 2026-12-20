@@ -112,6 +112,40 @@ struct AssaultPlan {
         return regular;
     }
 
+    /** 无委托看波次，已签单看冻结的档位。旧单不因升级游戏而变难。 */
+    bool UsesVanguard(Challenge challenge) const {
+        return challenge == Challenge::None ? !oldSchedule && wave >= VanguardWave : DescribeChallenge(challenge).Vanguard();
+    }
+
+    /** 在原来两个名额之间找同路前后队。只换精英占用的序号，不改围攻路线和每三只的普通兵保留位。 */
+    void PairElites(int& front, int& rear, int total) const {
+        const int center = (front + rear) / 2;
+        const int half = std::lround(VanguardGap * (total - 1) / (2 * Duration()));
+        // 主攻与骚扰每十个名额轮转一遍。只查目标时刻附近，避免随无尽波数扫描整张出兵表。
+        constexpr int radius = 10; // 同路匹配允许前后各查的出兵名额数
+        std::array<int, Rows> first;
+        first.fill(-1);
+        const int a = center - half, b = center + half;
+        for (int i = std::max(front, a - radius); i <= std::min(center, a + radius); ++i) {
+            if (i % 3 == 0) continue;
+            auto& slot = first[SpawnRow(i, total)];
+            if (slot < 0 || std::abs(i - a) < std::abs(slot - a)) slot = i;
+        }
+        int best = 2 * radius + 1;
+        const int end = std::min(rear, b + radius);
+        for (int i = std::max(center + 1, b - radius); i <= end; ++i) {
+            if (i % 3 == 0) continue;
+            const int slot = first[SpawnRow(i, total)];
+            if (slot < 0) continue;
+            const int cost = std::abs(slot - a) + std::abs(i - b);
+            if (cost < best) {
+                front = slot;
+                rear = i;
+                best = cost;
+            }
+        }
+    }
+
     /** 从准备期已有的出兵随机状态派生本波名额；预览、换任务或切围攻不推进正式随机流。 */
     EliteSchedule PlanElites(int total, Challenge challenge, std::uint32_t seed) const {
         EliteSchedule plan;
@@ -129,8 +163,13 @@ struct AssaultPlan {
             if (elite.debut == wave) plan.entries[plan.count++].type = elite.type;
             else if (elite.debut < wave) pool[unlocked++] = elite.type;
         }
-        // 首发独占一席，委托只挤掉一个非首发名额；原名单中普通保留位依旧每三只一只。
-        const int retain = std::max(plan.count, natural - (rules.TeamSize() > 0 ? 1 : 0));
+        // 旧单照常替换一个非首发名额。协攻至少有三名精英，困难单尽量保留全部自然名额。
+        const bool paired = UsesVanguard(challenge);
+        int retain = std::max(plan.count, natural - (rules.TeamSize() > 0 ? 1 : 0));
+        if (paired) {
+            const int regular = std::clamp(natural + 1, 3, NaturalEliteCount(wave, 99));
+            retain = std::min(regular - (rules.difficulty == 1 ? 1 : 0), MaxWaveElites - rules.TeamSize());
+        }
         // 点名的铸帅先占名额。自然骰与兵种抽签相互独立，不因换单、围攻或达到上限重抽。
         int marshals = static_cast<int>(std::count(rules.team.begin(), rules.team.end(), ZombieType::ZOMBIE_LEGION_MARSHAL));
         while (plan.count < retain) {
@@ -152,6 +191,22 @@ struct AssaultPlan {
             int slot = total * (2 * i + 1) / (2 * size);
             if (slot % 3 == 0) ++slot;
             plan.entries[i].ordinal = slot;
+        }
+        // 委托每个点名目标各有一个前锋。无委托时首尾各成一队，三人时只配第一队。
+        if (paired) for (int i = 1; i < size; ++i) {
+            const bool follows = rules.TeamSize() ? rules.TeamMember(i, size) >= 0 : i == 1 || (size >= 4 && i == size - 1);
+            if (!follows) continue;
+            auto& front = plan.entries[i - 1];
+            auto& rear = plan.entries[i];
+            // 两名铸帅分开下令，保留原有概率与总数，不让两支军团同时在一路开门。
+            if (front.type == ZombieType::ZOMBIE_LEGION_MARSHAL && rear.type == front.type) {
+                for (int j = 0; j < size; ++j) {
+                    if (rules.TeamMember(j, size) >= 0 || plan.entries[j].type == front.type) continue;
+                    std::swap(front.type, plan.entries[j].type);
+                    break;
+                }
+            }
+            PairElites(front.ordinal, rear.ordinal, total);
         }
         return plan;
     }

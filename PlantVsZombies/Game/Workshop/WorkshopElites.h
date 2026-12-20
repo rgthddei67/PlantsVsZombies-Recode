@@ -7,13 +7,17 @@
 
 namespace Workshop {
 inline constexpr int EliteContractWave = 70; // 新签战斗委托改派精英的首个目标波
-inline constexpr int MaxWaveElites = 7; // 自然最多五只，委托替掉一只后补入至多三只，每波累计
+inline constexpr int VanguardWave = 150; // 协攻首次生效的目标波，已签单沿用旧排期
+inline constexpr int MaxWaveElites = 7; // 自然与点名合计，单波累计上限
 inline constexpr int MarshalNaturalWave = 100; // 万军铸帅开始参与自然抽取的波次，不抢占首发
 inline constexpr unsigned MarshalChance = 10; // 每个非首发自然名额成为铸帅的百分比
 inline constexpr int MaxWaveMarshals = 2; // 每波自然与点名合计，不限制跨波残留和麾下部队
 inline constexpr int HeavyOrderInterval = 10; // 铸帅自然登场后每隔多少波多一轮重装增援
 inline constexpr int MaxHeavyOrders = 3; // 每名铸帅起手的重装军令上限，后续始终可以召集步兵
-inline constexpr float HardContractHealth = 1.5f; // 仅困难委托点名的精英获得此生命倍率
+inline constexpr float HardContractHealth = 1.5f; // 普通精英档困难委托的点名血甲倍率
+inline constexpr float VanguardHealth = 1.25f; // 困难协攻中自然精英的血甲倍率，不传给援兵
+inline constexpr float VanguardTargetHealth = 2.25f; // 困难协攻中点名精英的总血甲倍率
+inline constexpr float VanguardGap = 4.f; // 同路两名精英的目标出场间隔，游戏秒
 inline constexpr float SupplyCutSeconds = 5.f; // 截料工截断本路装填口补给的游戏秒数，已有库存仍可动用
 
 /** 控制重兵的出场阶段，不限制发令次数、兵数或场上存量。 */

@@ -11,6 +11,7 @@
 
 namespace Workshop {
 namespace {
+constexpr float kFirstSpawnSeconds = 1.f; // 从开波到首只出兵的游戏秒数，预告与出兵时钟共用
 constexpr float kInitialEnergy = 600.0f; // 新基地启动能源，足以建立五行基础供弹与补充集光器
 constexpr std::array<Definition, static_cast<size_t>(Machine::Count)> kDefinitions{{
     {"empty", "拆除", 0, 0, 0},
@@ -308,11 +309,26 @@ std::string World::EliteForecast(int wave, Challenge challenge) const {
     const AssaultPlan plan{wave, mDifficulty, current && mOldSchedule, current && mOptionalSiege};
     const int total = current && mPhase != Phase::Planning ? mSpawned + mRemainingSpawns : PlannedSpawnCount(wave, challenge);
     const auto& rules = DescribeChallenge(challenge);
+    const bool timed = plan.UsesVanguard(challenge);
     std::string result = std::format("精英{}只 · ", elites.count);
+    if (timed) result += "预计登场时间（从开波算起）";
+    int previousRow = -1;
+    float previousTime = 0;
     for (int i = 0; i < elites.count; ++i) {
-        if (i) result += i == 2 || i == 5 ? "\n" : "  ";
         const auto [type, ordinal] = elites.entries[i];
-        result += std::format("{}路{}", plan.SpawnRow(ordinal, total) + 1, FindElite(type)->name);
+        const int row = plan.SpawnRow(ordinal, total) + 1;
+        if (timed) {
+            // 直接读实际序号。旧版跨波重试可能没有协攻，不能给两只相距很远的精英画跟进箭头。
+            const float time = kFirstSpawnSeconds + plan.Arrival(ordinal, total);
+            if (row == previousRow && time - previousTime < 1.5f * VanguardGap) result += " → ";
+            else result += std::format("\n{}路 ", row);
+            result += std::format("{:.0f}秒 {}", time, FindElite(type)->name);
+            previousRow = row;
+            previousTime = time;
+        } else {
+            if (i) result += i == 2 || i == 5 ? "\n" : "  ";
+            result += std::format("{}路{}", row, FindElite(type)->name);
+        }
         if (rules.TeamMember(i, elites.count) >= 0) result += "(委)";
     }
     return result;
@@ -323,8 +339,11 @@ std::string World::AssaultForecast(int wave, Challenge challenge) const {
     const int total = current && mPhase != Phase::Planning ? mSpawned + mRemainingSpawns : PlannedSpawnCount(wave, challenge);
     const auto elites = EliteForecast(wave, challenge);
     const auto& rules = DescribeChallenge(challenge);
-    const auto legend = rules.TeamSize() && rules.difficulty == 2
-        ? std::format(" · 委托精英生命×{:g}", HardContractHealth) : "";
+    std::string legend;
+    if (rules.Vanguard() && rules.difficulty == 2)
+        legend = std::format("\n协攻血甲 · 点名×{:g}  自然精英×{:g}", VanguardTargetHealth, VanguardHealth);
+    else if (rules.TeamSize() && rules.difficulty == 2)
+        legend = std::format(" · 委托精英生命×{:g}", HardContractHealth);
     const auto routes = plan.Routes();
     return plan.Brief(total) + legend + (routes.empty() ? "" : "\n" + routes)
         + (elites.empty() ? "" : "\n" + elites);
@@ -615,7 +634,7 @@ bool World::StartAssault(bool reconnectPipes) {
         elites.Apply(mAssaultTypes);
     }
     mRetryRoster.reset();
-    mSpawnClock = 1; return true;
+    mSpawnClock = kFirstSpawnSeconds; return true;
 }
 void World::SeedBase(std::uint32_t seed, Difficulty difficulty) {
     if (mCompletedWaves != 0 || mPhase != Phase::Planning) return;
@@ -1230,7 +1249,8 @@ void World::ReadState(const nlohmann::json& s) {
             result.push_back(value.get<int>());
         }
         // 旧波次允许没有自然精英。已签精英单则必须保留完整的分段位置和顺序。
-        Require(elites.count >= rules.TeamSize() && elites.count - rules.TeamSize() <= NaturalEliteCount(wave, 99),
+        const int minimum = rules.Vanguard() ? 2 * rules.TeamSize() : rules.TeamSize();
+        Require(elites.count >= minimum && elites.count - rules.TeamSize() <= NaturalEliteCount(wave, 99),
             "精英名单与波次不符");
         int debut = 0, marshals = 0;
         for (int i = 0; i < elites.count; ++i) {
