@@ -794,57 +794,57 @@
 立即触发强磁脉冲，尝试吸取最多 3 件金属装备。
 
 [WORKSHOP.machine.railgun.description]
-越过前排，直击指定路线最靠近房屋的匹配目标。每台独立冷却，命中仍受目标护甲和限伤影响。
+消耗电池储电，无视前排阻挡，精准狙击指定路线中最靠近房屋的匹配目标。每台独立冷却，伤害仍受目标护甲与单次限伤影响。
 [WORKSHOP.catalog.railgun.line1]
-越过前排 · 指定目标
+越过前排 · 点名狙杀
 [WORKSHOP.catalog.railgun.line2]
-A 许可开火 · B 切换目标
+耗储电 · A 开火 / B 切方案
 [WORKSHOP.guide.railgun.step1]
-1. 配置方案 1 打第 2 路叉车，方案 2 打第 3 路铸帅。备足电池。
+1. 配置两套方案（如方案 1 打第 2 路装甲叉车，方案 2 打第 3 路万军铸帅），并确保电池储电充足。
 [WORKSHOP.guide.railgun.step2]
 2. 叉车、铸帅探头分别接或门 A、B 口。或门接重炮 A 口，任一目标出现就允许开火。
 [WORKSHOP.guide.railgun.step3]
 3. 铸帅探头再接重炮 B 口。有铸帅时 B 为真，选方案 2 打铸帅。只有叉车时 B 为假，选方案 1。
 [WORKSHOP.guide.railgun.tip]
-各炮独立付款和冷却。没有符合当前方案的目标就保留这发，改线不会重置冷却。
+各炮无需弹药，独立扣电并独立冷却；A 口未接线时不会自动开火。当前方案的路线上没有匹配目标时会保留这发，修改接线或目标也不会重置冷却。
 [WORKSHOP.guide.railgun.example]
-想给抢修留电，把电量检测器接非门，再与开火信号一起接与门。
+若想给抢修留足保底电量：将电量检测器（缺电时报警）接非门取反，再与开火信号一起接与门，连入重炮 A 口。
 
 [WORKSHOP.machine.shock_mortar.description]
-以指定路线的敌人为落点，在本路和相邻路中找最密集的一群。自动开火前核对实际覆盖人数。
+消耗电池储电，以指定路线上的敌人为落点，自动挑选本路及上下相邻路中敌人最密集的区域进行爆破。自动开火前会先核对覆盖人数是否达标。
 [WORKSHOP.catalog.shock_mortar.line1]
-三路局部爆破 · 清理密集群
+三路局部爆破 · 专清密集群
 [WORKSHOP.catalog.shock_mortar.line2]
-可设最少命中数
+耗储电 · 可设最少命中数
 [WORKSHOP.guide.shock_mortar.step1]
-1. 选定两条中心路线。每炮只覆盖落点左右各一格半及上下相邻路线。
+1. 为两套方案分别选定中心路线；每次炮击覆盖落点左右各 1.5 格，以及上下相邻路线。
 [WORKSHOP.guide.shock_mortar.step2]
 2. 设好「最少命中数」，把开关或电路接到榴炮 A 口。A 为真且覆盖人数达标时才允许自动开火。
 [WORKSHOP.guide.shock_mortar.step3]
 3. 将方案 2 对应路线的敌情器接到 B 口。B 为真时切到方案 2，为假时守方案 1。
 [WORKSHOP.guide.shock_mortar.tip]
-每发最多命中离爆心最近的 {} 只。手动可忽略人数门槛，中心路仍须有目标。边路只覆盖两路。
+每发最多命中离爆心最近的 {} 只敌人，各炮独立扣电并独立冷却。手动开火可无视人数门槛，但中心路线仍须有目标；中心选在边路时只覆盖两路。
 [WORKSHOP.guide.shock_mortar.example]
-把中心放在第 3 路，铸帅增援挤到一起时，一炮就能清出射击空间。
+把中心路线设在第 3 路，当万军铸帅召出的增援挤作一团时，一炮就能清出射击空间。
 
 [WORKSHOP.machine.xor.description]
 异或门比较 A、B 两个输入。只有一真一假时才输出真。未接线的输入按假处理。
 [WORKSHOP.catalog.xor.line1]
 A != B 时输出真
 [WORKSHOP.catalog.xor.line2]
-两路只有一路报警才启动
+仅单路报警时启动设备
 [WORKSHOP.guide.xor.purpose]
 异或门只在 A、B 一真一假时输出真。两个输入相同就输出假。
 [WORKSHOP.guide.xor.step1]
-1. 两个敌情器监测不同路线，分别接到异或门 A、B。
+1. 用两台敌情器分别监测不同路线，依次接入异或门的 A 口与 B 口。
 [WORKSHOP.guide.xor.step2]
-2. 异或门输出接配电箱 A。只有一路报警时启动这条支路。
+2. 将异或门输出接到配电箱 A 口，仅在其中一路报警时启动该支路。
 [WORKSHOP.guide.xor.step3]
 3. 若两路同时报警或同时安全，异或门输出假，配电箱停止供电，把电留给其他产线。
 [WORKSHOP.guide.xor.tip]
 异或门未接线的输入按假处理。信号逐拍传递，每多经过一级逻辑门就多等一拍。
 [WORKSHOP.guide.xor.example]
-两路都需要支援时想让设备也工作，改用或门。
+如果希望两路同时告急时设备也保持开启，请改用或门。
 
 [WORKSHOP.machine.proximity.description]
 监测指定路线的警戒列。有敌人越过该列右边界时输出真。
@@ -881,21 +881,21 @@ A != B 时输出真
 冰仓坚果生命跌破 40% 时，自动调度一条装填线为其运送维修包。
 
 [WORKSHOP.machine.heavy_probe.description]
-按路线和兵种报警。默认监测所有重型敌人，也可单独盯住万军铸帅等目标。
+按指定路线与目标兵种触发报警：默认监测全部重型敌人，也可单独点名万军铸帅等特定兵种。
 [WORKSHOP.catalog.heavy_probe.line1]
-可点名一种僵尸
+可点名监测特定僵尸
 [WORKSHOP.catalog.heavy_probe.line2]
-指定路线出现即报警
+目标现身指定路线即报警
 [WORKSHOP.guide.heavy_probe.step1]
-1. 选择路线，再点击目标按钮。可选所有重型、工坊精英或一个具体兵种。
+1. 选定防守路线并点击目标按钮，可选「全部重型」「工坊精英」或某一具体兵种。
 [WORKSHOP.guide.heavy_probe.step2]
-2. 接入与门 A。再设同路敌情器门槛为 3，接入与门 B。
+2. 将输出接入与门 A 口，再把同路普通敌情器（门槛设为 3）接入与门 B 口。
 [WORKSHOP.guide.heavy_probe.step3]
-3. 与门接装填口 A。点名目标和敌群同时出现才供弹。
+3. 与门输出接装填口 A 口，仅在点名目标与敌群同时现身时放行供弹。
 [WORKSHOP.guide.heavy_probe.tip]
-默认重型含巨人、冰车、投篮车及工坊精英。濒死或被魅惑的目标不会报警。
+默认重型包含巨人、冰车、投篮车与工坊专属精英；目标濒死或被魅惑后不再触发报警。
 [WORKSHOP.guide.heavy_probe.example]
-想直接集火，可把指定铸帅的探头接到同路磁轨重炮 A 口。
+如需定点集火，可将指定万军铸帅的探头直接连到同路磁轨重炮的 A 口。
 
 [WORKSHOP.machine.vacancy.description]
 分开检测内层主植物和外层南瓜头。选定格位的目标层空缺时输出真。
@@ -989,18 +989,18 @@ A != B 时输出真
 [WORKSHOP.catalog.cryo_station.line2]
 遵循敌人自身的冻结免疫
 [WORKSHOP.guide.cryo_station.step1]
-1. 双击选定需要急冻控场的前线路线。
+1. 双击选定需要冷冻控场的前线路线。
 [WORKSHOP.guide.cryo_station.step2]
-2. 将同路的越线感应器连线至急冻发生器 A 口。
+2. 将同路的越线感应器连线至冷冻发生器 A 口。
 [WORKSHOP.guide.cryo_station.step3]
-3. 敌人跨过警戒线时立刻发动急冻，为防线争取宝贵的输出与缓冲时间。
+3. 敌人跨过警戒线时立刻发动冷冻，为防线争取宝贵的输出与缓冲时间。
 [WORKSHOP.guide.cryo_station.tip]
 自动触发仅针对尚未被冻结的敌人；手动释放可刷新已有冻结，若场上无有效目标则不扣电。
 [WORKSHOP.guide.cryo_station.example]
-将警戒线设在第 5 列，等敌军逼近坚果身前时再启动急冻拦停。
+将警戒线设在第 5 列，等敌军逼近坚果身前时再启动冷冻拦停。
 
 [WORKSHOP.machine.replanter.description]
-记住一格的植物，按原价逐级补回。每台机独立计算各种植物的冷却。
+记忆指定格位的目标层级与品种，失守后按原价自动逐级补回；每台补种机独立计算各品种的冷却。
 [WORKSHOP.catalog.replanter.line1]
 记忆格位、层级与植物品种
 [WORKSHOP.catalog.replanter.line2]
@@ -1010,11 +1010,11 @@ A != B 时输出真
 [WORKSHOP.guide.replanter.step2]
 2. 点击格子中心记录内层，点击外圈记录南瓜头；再将防线检测器连至补种机 A 口。
 [WORKSHOP.guide.replanter.step3]
-3. 空缺时逐级补回。每步消耗阳光和储电，须等本机与该品种都冷却完毕。
+3. 格位空缺时自动逐级补回，每步照常消耗阳光与储电，且须同时等待本机与该品种冷却完毕。
 [WORKSHOP.guide.replanter.tip]
 手动铲除会停用当前记忆，需重新指定；锁阵状态下无法补种；攻速等级与植物改装需重新购买。
 [WORKSHOP.guide.replanter.example]
-两台机器能同时补回两株冰瓜，都是先补西瓜再升级。手动种植另算冷却。
+两台补种机可同时补回两株冰瓜（均先补西瓜再升级）；手动种植另行计算冷却。
 
 [WORKSHOP.machine.barrier.description]
 消耗储电，短时间内为整路植物与南瓜头展开护盾，抵挡所有普通扣血伤害。
@@ -1440,7 +1440,7 @@ A 从假变真时触发一次
 [WORKSHOP.guide.blaze_torch.step2]
 2. 种在射手前方，让同路射出的豌豆穿过树桩。
 [WORKSHOP.guide.blaze_torch.step3]
-3. 过火后伤害变为 {} 倍，保留重装穿透。工坊火豆命中不会解除减速或冻结。
+3. 豌豆穿过后伤害变为 {} 倍，并保留重装弹的穿透效果；工坊火豆命中不会解除僵尸的减速或冻结。
 [WORKSHOP.guide.blaze_torch.tip]
 同一颗弹药不会叠加多次增伤；寒冰弹经过时会先融化。首株建造免费，后续每株 {} 阳光。
 [WORKSHOP.guide.blaze_torch.example]
@@ -2473,7 +2473,7 @@ A 口为假时暂停出料。严格模式下，B 为假只走正前方，为真�
 增加配额时从本路最大的其他配额中调拨；减少时默认补给普通弹（若减普通弹则补给寒冰弹）。
 
 [WORKSHOP.frontline.replant]
-准备期无冷却。战斗中手种和各台补种机分别按品种冷却。原位改造保留攻速等级，免费蓝图也须补等级差价。
+准备期补种无冷却；战斗中手动种植与各台补种机各自按品种独立计算冷却。原位改造保留攻速等级，但即便使用免费蓝图免去改造费，仍须补足攻速等级差价。
 
 [WORKSHOP.power.demo.all]
 全部开启会互相抢电，关键路线也跟着变慢。
