@@ -44,6 +44,9 @@ void WorkshopScene::OpenMachineConfig(int index) {
     add("cfg_close", "返回", 888, 48, 88, [this] { CloseMachineConfig(); });
     add("cfg_reason", "看原因", 665, 48, 105, [this] { OpenMachineReason(mConfigMachine); });
     add("cfg_guide", "图解", 785, 48, 88, [this, type] { OpenGuide(Workshop::MachineTopic(type)); });
+    if (World().Unlocked(M::Switch) && !Workshop::CanUpgradeMachine(type)
+        && (Workshop::HasSignalInput(type,0) || Workshop::HasSignalOutput(type)))
+        add("cfg_demo", "A/B 接线演示", 480, 48, 170, [this,type] { OpenSignalDemo(type); });
     if (Workshop::CanUpgradeMachine(type))
         add("cfg_upgrade", "升级", 480, 48, 170, [action] { action("upgrade_machine"); });
     if (type == M::PowerBox || Workshop::IsPowerFacility(type) || Workshop::RatedPower(type) > 0)
@@ -258,8 +261,8 @@ void WorkshopScene::RefreshMachineConfig() {
         set("cfg_layer",c.field.shell ? "外层南瓜" : "内层植物",!def);
         set("cfg_species",def ? std::string("整路查找  ·  ")+def->name : "只看单格  ·  点此改查品种");
     }
-    set("cfg_counter_mode", std::string("计数：") + std::array<const char*, 3>{"信号从关到开", "来源机器产出", "来源机器出库 / 发射"}[static_cast<int>(c.counterMode)]);
-    set("cfg_counter_output", c.counterOutput == Workshop::CounterOutput::Hold ? "输出：达标后保持开启" : "输出：每批完成翻转开 / 关");
+    set("cfg_counter_mode", std::string("计数：") + std::array<const char*, 3>{"A 口从假变真", "来源机器产出", "来源机器出库 / 发射"}[static_cast<int>(c.counterMode)]);
+    set("cfg_counter_output", c.counterOutput == Workshop::CounterOutput::Hold ? "输出：达标后保持真" : "输出：每批完成切换真假");
     set("cfg_enabled", c.manual ? "机器开启 · 点此关闭" : "机器关闭 · 点此开启");
     set("cfg_manual", (c.type == M::Switch || c.type == M::PowerBox) ? (c.manual ? "开关：开" : "开关：关") : (c.manual ? "自动：开" : "自动：待机"));
     if (c.type != M::Reactor) set("cfg_power", c.manual ? "加工电源：开" : "加工电源：关");
@@ -289,22 +292,38 @@ void WorkshopScene::DrawMachineConfig(Graphics* g) {
         Label(c.level == Workshop::MaxUpgradeLevel ? "已满级" : World().CompletedWaves() < Workshop::UpgradeWaves[c.level]
             ? std::format("守住第 {} 波后可升级", Workshop::UpgradeWaves[c.level]) : std::format("升级需 {} 阳光", cost), 480, 82, 12);
     }
-    Label(Workshop::IsFieldDevice(type) ? Workshop::Describe(type).Description() : type == M::Feeder ? Workshop::Text("config.feeder_intro") : Workshop::Text("config.intro"), 130, 96, 15);
+    const auto& intro = Workshop::IsFieldDevice(type) ? Workshop::Describe(type).Description()
+        : Workshop::Text(type == M::Feeder ? "config.feeder_intro" : "config.intro");
+    const auto font = ResourceKeys::Fonts::FONT_FZCQ;
+    g->DrawText(intro,font,15,kConfigInk,130,96,std::min(1.f,840.f/std::max(1.f,g->MeasureTextWidth(intro,font,15))));
     auto connection = [&](int port) {
         const int source = c.inputs[port];
-        const bool measuring = port == 0 && (Workshop::IsStockSensor(c.type) || (c.type == M::Counter && c.counterMode != Workshop::CounterMode::Signal));
-        return Workshop::PortLabel(c, port) + "：" + (source < 0 ? "未连接" : std::string(Workshop::Describe(World().Cells()[source].type).name)
-            + (measuring ? "（读取数量）" : std::string(" ") + Workshop::SignalName(World().Cells()[source].signal)));
+        const auto label = Workshop::PortLabel(c,port) + " · ";
+        if (source < 0) return label + "未接，" + Workshop::UnwiredAction(c,port);
+        const auto& input = World().Cells()[source];
+        return label + Workshop::Describe(input.type).name + " " +
+            (Workshop::ReadsQuantity(c,port) ? "（读数量）" : Workshop::SignalName(input.signal));
     };
     const bool circuits = World().Unlocked(M::Switch);
-    if (circuits && Workshop::HasSignalInput(type, 0)) Label(connection(0), 140, 133, 14, SignalWireColor(0, false));
-    if (circuits && Workshop::HasSignalInput(type, 1)) Label(connection(1), 415, 133, 14, SignalWireColor(1, false));
+    for (int port = 0; circuits && port < 2; ++port) if (Workshop::HasSignalInput(type,port)) {
+        const auto text = connection(port);
+        g->DrawText(text,font,14,SignalWireColor(port,false),140+port*275.f,133,
+            std::min(1.f,265.f/std::max(1.f,g->MeasureTextWidth(text,font,14))));
+    }
     if (Workshop::RatedPower(type) > 0 || type == M::PowerBox) {
         const auto source = c.powerSource;
         Label(source == Workshop::MainPowerSource ? "供电来源：总站" : source < 0 ? (type == M::PowerBox || Workshop::IsPowerFacility(type) ? "未接总站：点总站，再点本机" : "未接电：按P先点配电箱，再点机器") : std::format("供电来源：配电箱 ({},{})", Workshop::FactoryRow(source) + 1, Workshop::FactoryColumn(source) + 1), 325, 183, 15, kConfigGreen);
     }
-    if (type == M::Splitter) Label("当前方案 " + std::to_string(World().ActivePlan(mConfigMachine) + 1)
-        + (!circuits ? " · 手动选择" : c.inputs[1] >= 0 ? " · B 关选1，开选2" : " · 未接 B，使用手动选择"), 530, 180, 15, kConfigGreen);
+    if (type == M::Splitter) {
+        const bool wired = circuits && c.inputs[1] >= 0;
+        const auto rule = wired ? Workshop::PortAction(c,1) : Workshop::UnwiredAction(c,1);
+        std::string status = std::string(wired ? "B 口 · " : "") + rule;
+        if (c.strictSplit || (wired && c.filter < 0)) {
+            status += c.strictSplit ? " · 当前只走" : " · 当前优先走";
+            status += World().ActivePlan(mConfigMachine) ? "右侧" : "正前方";
+        }
+        Label(status, 548, 180, 15, kConfigGreen);
+    }
     if (Workshop::IsFieldDevice(type)) {
         DrawFieldConfig(g);
     } else if (type == M::Feeder || type == M::Cannon || type == M::Cooler) {
@@ -360,17 +379,17 @@ void WorkshopScene::DrawMachineConfig(Graphics* g) {
     } else if (type == M::Counter || Workshop::IsStockSensor(type) || type == M::EnemySensor || Workshop::IsTimedLogic(type)) {
         Label(std::string(type == M::Timer ? "周期（秒）：" : Workshop::IsTimedLogic(type) ? "时长（秒）：" : type == M::StockRegulator ? "开工下限：" : type == M::Counter ? "每批 / 门槛：" : "触发门槛：") + std::to_string(c.setting), 140, 290, 22, kConfigGreen);
         if (type == M::Counter) {
-            Label(std::format("本批 {} · 输出 {}", c.count, c.signal ? "开" : "关"), 140, 383, 20, kConfigGreen);
+            Label(std::format("本批 {} · 输出 {}", c.count, Workshop::SignalName(c.signal)), 140, 383, 20, kConfigGreen);
             Label(Workshop::Text("config.counter.measure"), 140, 421, 14);
             Label(Workshop::Text("config.counter.reset"), 140, 453, 14);
         } else if (type == M::StockRegulator) {
-            Label(std::format("停工上限：{} · 当前输出{}", c.upperSetting, c.signal ? "开" : "关"), 140, 390, 22, kConfigGreen);
+            Label(std::format("停工上限：{} · 当前输出{}", c.upperSetting, Workshop::SignalName(c.signal)), 140, 390, 22, kConfigGreen);
             Label(Workshop::Text("config.stock_regulator.thresholds"), 140, 478, 14);
         } else if (Workshop::IsStockSensor(type)) Label(Workshop::Text("config.stock_sensor.source"), 140, 400, 16);
         else if (type == M::EnemySensor) Label(Workshop::Text("config.enemy_sensor.threshold"), 140, 400, 16);
         else if (type == M::DelayRelay || type == M::Pulse) {
             Label(Workshop::Describe(type).Description(), 140, 400, 16);
-            Label(std::format("计时 {:.2f} 秒 · 输出{} · A 未接时不触发", c.clock, c.signal ? "开" : "关"), 140, 440, 16, kConfigGreen);
+            Label(std::format("计时 {:.2f} 秒 · 输出{} · A 未接时不触发", c.clock, Workshop::SignalName(c.signal)), 140, 440, 16, kConfigGreen);
         }
         else Label(Workshop::Text("config.timer.cycle"), 140, 400, 16);
     } else {
@@ -382,6 +401,11 @@ void WorkshopScene::DrawMachineConfig(Graphics* g) {
                 Workshop::EarlySolarWaves, Workshop::EarlySolarBonusPercent, Workshop::EarlySolarWaves + 1), 140, 390, 15);
         } else if (type == M::WellPump) Label(World().Status(mConfigMachine), 140, 390, 17, kConfigGreen);
         else Label(circuits ? Workshop::Text("config.guide_circuits") : Workshop::Text("config.guide_manual"), 140, 390, 15);
+    }
+    if (Workshop::IsLogic(type) && !Workshop::IsProbe(type) && type != M::Counter
+        && type != M::StockRegulator && type != M::DelayRelay && type != M::Pulse) {
+        Label(std::string("信号输出  ") + Workshop::SignalName(c.signal), 140,
+            type == M::Timer || type == M::EnemySensor || type == M::StockSensor ? 440 : 335, 18, c.signal ? kConfigGreen : kConfigInk);
     }
     if (Workshop::RatedPower(type, c.level) > 0) {
         Label(std::format("需求 {:.1f} / 额定 {:.1f} kW · 待机 {:.0f}% · 加工速度 {:.0f}%", World().MachinePower(mConfigMachine),

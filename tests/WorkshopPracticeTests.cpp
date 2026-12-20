@@ -103,6 +103,24 @@ void TestWorkshopPractice() {
     Check(explanation.find("第3路有僵尸") != std::string::npos && explanation.find("第2路没有僵尸") != std::string::npos
         && explanation.find("且") != std::string::npos && explanation.find("配额已满：10/10") != std::string::npos, "real two-route expression and per-ammo blockage are explained");
     Check(before == world->Save(), "diagnosis never changes signals inventories or clocks");
-    Check(PortLabel(world->Cells()[23], 0) == "A 启停" && PortLabel(world->Cells()[23], 1) == "B 方案"
-        && std::string(SignalName(false)) == "关（低）", "port identity and signal value are separate concepts");
+    Check(PortLabel(world->Cells()[23], 0) == "A 口 送料" && PortLabel(world->Cells()[23], 1) == "B 口 选方案"
+        && std::string(SignalName(false)) == "假（FALSE）" && std::string(SignalName(true)) == "真（TRUE）",
+        "port identity and signal value are separate concepts");
+    Check(explanation.contains("未接线，默认允许") && explanation.contains("假选方案 1，真选方案 2")
+        && explanation.contains("假（FALSE）"), "wired false differs from an open input");
+    Cell c;
+    c.type = Machine::Railgun;
+    Check(std::string(UnwiredAction(c,0)) == "手动启动" && std::string(UnwiredAction(c,1)) == "手动选择",
+        "artillery without wires stays manual");
+    c.type = Machine::PowerBox;
+    Check(std::string(PortAction(c,1)) == "假为普通，真为优先", "B controls priority on a power box");
+    c.type = Machine::And;
+    Check(std::string(UnwiredAction(c,0)) == "按假处理", "unwired gate input is false");
+    c.type = Machine::Counter;
+    c.counterMode = CounterMode::Signal;
+    Check(!ReadsQuantity(c,0), "edge counter reads truth");
+    c.counterMode = CounterMode::Produced;
+    Check(ReadsQuantity(c,0) && !ReadsQuantity(c,1), "production count is numeric but reset is boolean");
+    c.type = Machine::StockSensor;
+    Check(ReadsQuantity(c,0) && std::string(UnwiredAction(c,0)) == "读取本路弹仓", "stock reads a count even from a signaling machine");
 }

@@ -143,9 +143,10 @@ void WorkshopScene::DrawPowerNetwork(Graphics* g) {
         const auto to = center(wire.target) + Vector((-14 + 28 * wire.port) * mMapZoom, -20 * mMapZoom);
         g->PushClipRect(kGridX, kGridY, kViewW, kViewH);
         g->DrawLine(from.x, from.y - 1, to.x, to.y - 1, glm::vec4(46, 40, 33, 255));
+        const bool measuring = Workshop::ReadsQuantity(World().Cells()[wire.target], wire.port);
         const bool on = World().Cells()[wire.source].signal;
-        DrawSignalWire(g, from, to, wire.port, on);
-        g->FillCircle(from.x, from.y, 4, SignalWireColor(wire.port, on));
+        DrawSignalWire(g, from, to, wire.port, on, measuring);
+        g->FillCircle(from.x, from.y, 4, SignalWireColor(wire.port, measuring || on));
         g->PopClipRect();
     }
     // 接口固定在下沿中央，信号口仍在上沿；未接电时始终显示醒目标记。
@@ -200,7 +201,11 @@ std::string WorkshopScene::WireDescription(const WireLink& wire) const {
         return std::format("{} ({}行{}列)", Workshop::Describe(World().Cells()[cell].type).name,
             Workshop::FactoryRow(cell) + 1, Workshop::FactoryColumn(cell) + 1);
     };
-    if (wire.port >= 0) return std::format("信号　{} → {} · {}口", name(wire.source), name(wire.target), wire.port ? "B" : "A");
+    if (wire.port >= 0) {
+        const auto& target = World().Cells()[wire.target];
+        return std::format("{}　{} → {} · {}", Workshop::ReadsQuantity(target,wire.port) ? "计量" : "信号",
+            name(wire.source),name(wire.target),Workshop::PortLabel(target,wire.port));
+    }
     const auto type = World().Cells()[wire.target].type;
     if (Workshop::IsPowerFacility(type)) return std::format("并网　{} {} 总站", name(wire.target), type == Workshop::Machine::Battery ? "↔" : "→");
     return std::format("供电　{} → {}", name(wire.source), name(wire.target));
@@ -258,8 +263,7 @@ void WorkshopScene::FocusWire(int row) {
         mMapOffset = Vector(kViewW * .5f, kViewH * .5f) - (a + b) * (.5f * mMapZoom);
         ClampFactoryCamera();
     }
-    mNotice = WireDescription(*mTracedWire);
-    mNotice += " · 点断开此线拆线，点其他格结束查线";
+    mNotice = "点「断开此线」拆线，点其他格结束查线";
     mWireListDialog->Close();
 }
 

@@ -5,28 +5,75 @@
 #include <functional>
 
 namespace Workshop {
-const char* SignalName(bool signal) { return signal ? "开（高）" : "关（低）"; }
+const char* SignalName(bool signal) { return signal ? "真（TRUE）" : "假（FALSE）"; }
+
 std::string PortLabel(const Cell& cell, int port) {
-    if (IsProbe(cell.type)) return port == 0 ? "无 A 口" : "无 B 口";
-    if (IsArtillery(cell.type)) return port == 0 ? "A 开火许可" : "B 火控方案";
-    if (IsSupport(cell.type) || cell.type == Machine::Controller) return port == 0 ? "A 启动" : "无 B 口";
-    if (cell.type == Machine::Reactor) return port == 0 ? "A 抢修许可" : "B 降至常规";
+    using M = Machine;
+    const auto type = cell.type;
+    if (!HasSignalInput(type,port)) return port == 0 ? "无 A 口" : "无 B 口";
     if (port == 1) {
-        if (cell.type == Machine::Cooler) return "B 配方";
-        if (cell.type == Machine::PowerBox) return "B 优先级";
-        if (HasSelectionInput(cell.type)) return "B 方案";
-        if (cell.type == Machine::Counter || cell.type == Machine::Latch) return "B 清零";
-        return "B 条件";
+        if (type == M::Reactor) return "B 口 降档";
+        if (type == M::PowerBox) return "B 口 优先级";
+        if (type == M::Cooler) return "B 口 选配方";
+        if (type == M::Splitter) return "B 口 选出口";
+        if (type == M::Counter) return "B 口 清零";
+        if (type == M::Latch) return "B 口 复位";
+        if (HasSelectionInput(type)) return "B 口 选方案";
+        return "B 口 条件二";
     }
-    if (cell.type == Machine::PowerBox) return "A 支路通断";
-    if (RatedPower(cell.type) > 0) return "无 A 口";
-    if (IsStockSensor(cell.type)) return "A 看库存";
-    if (cell.type == Machine::EnemySensor || cell.type == Machine::Switch) return "A 未使用";
-    if (cell.type == Machine::Counter) return cell.counterMode == CounterMode::Signal ? "A 信号" : "A 计量";
-    if (cell.type == Machine::Latch) return "A 开启";
-    if (cell.type == Machine::Cannon) return "A 开火";
-    if (IsLogic(cell.type) && cell.type != Machine::Timer) return "A 条件";
-    return "A 启停";
+    if (type == M::Reactor) return "A 口 抢修";
+    if (type == M::PowerBox) return "A 口 供电";
+    if (type == M::Feeder) return "A 口 送料";
+    if (IsArtillery(type) || type == M::Cannon) return "A 口 开火";
+    if (IsSupport(type) || type == M::Controller) return "A 口 启动";
+    if (IsStockSensor(type)) return "A 口 读库存";
+    if (type == M::Counter) return cell.counterMode == CounterMode::Signal ? "A 口 数信号" : "A 口 计量";
+    if (type == M::Latch) return "A 口 置位";
+    if (type == M::Timer) return "A 口 计时";
+    if (type == M::Pulse || type == M::DelayRelay) return "A 口 触发";
+    if (type == M::Not) return "A 口 取反";
+    return IsLogic(type) ? "A 口 条件一" : "A 口 启停";
+}
+
+const char* PortAction(const Cell& cell, int port) {
+    using M = Machine;
+    const auto type = cell.type;
+    if (type == M::And) return "两者都真才输出真";
+    if (type == M::Or) return "至少一个真就输出真";
+    if (type == M::Xor) return "一真一假才输出真";
+    if (type == M::Not) return "真变假，假变真";
+    if (type == M::Latch) return port ? "为真时复位为假" : "为真时记住真";
+    if (type == M::Reactor) return port ? "为真时锁定常规档" : "为真时允许自动抢修";
+    if (port == 1) {
+        if (type == M::PowerBox) return "假为普通，真为优先";
+        if (type == M::Counter) return "为真时清零";
+        if (type == M::Splitter) {
+            if (cell.strictSplit) return "假走前方，真走右侧";
+            return cell.filter >= 0 ? "弹种筛选优先" : "假优先前方，真优先右侧";
+        }
+        return "假选方案 1，真选方案 2";
+    }
+    if (IsStockSensor(type)) return "读取来源机器的库存";
+    if (type == M::Counter) return cell.counterMode == CounterMode::Signal ? "假变真计一次" : "读取来源机器的数量";
+    if (type == M::Pulse) return "假变真时触发";
+    if (type == M::Timer || type == M::DelayRelay) return "真时计时，假时清零";
+    if (type == M::PowerBox) return "真允许供电，假断电";
+    if (IsArtillery(type) || type == M::Cannon) return "为真时允许自动开火";
+    if (IsSupport(type) || type == M::Controller) return "为真时请求启动";
+    return "真允许运行，假暂停";
+}
+
+/** 只有逻辑门等输入默认按假处理。无接线的方案选择、计量和支援各有不同的行为。 */
+const char* UnwiredAction(const Cell& cell, int port) {
+    using M = Machine;
+    if (cell.type == M::Reactor) return port ? "手动选档" : "手动抢修";
+    if (cell.type == M::Splitter && port && !cell.strictSplit) return cell.filter >= 0 ? "按弹种筛选" : "轮流出料";
+    if (port && HasSelectionInput(cell.type)) return "手动选择";
+    if (IsSupport(cell.type) || cell.type == M::Controller) return "手动启动";
+    if (IsStockSensor(cell.type)) return "读取本路弹仓";
+    if (cell.type == M::Counter && !port && cell.counterMode != CounterMode::Signal) return "无计量来源";
+    if (cell.type == M::Timer) return "自动计时";
+    return IsLogic(cell.type) ? "按假处理" : "默认允许";
 }
 
 std::vector<std::string> World::Explain(int index) const {
@@ -34,8 +81,8 @@ std::vector<std::string> World::Explain(int index) const {
     const auto& c = mCells[index];
     const bool circuits = Unlocked(Machine::Switch);
     std::vector<std::string> result;
-    result.push_back(mPhase == Phase::Planning ? (circuits ? "准备期全厂停机；线上的开/关保留上次结果，开波后重新计算。" : "准备期全厂停机；布局与库存保留，开始袭击后生产。")
-        : mPhase == Phase::Dead ? "基地失守，所有经营计时已停止。" : circuits ? "高信号=开，低信号=关；表示条件成立与否，不表示电力大小。" : "袭击中工厂持续运行；加工会消耗阳光与电力。");
+    result.push_back(mPhase == Phase::Planning ? (circuits ? "准备期全厂停机。信号保留上次结果，开波后重新计算。" : "准备期全厂停机；布局与库存保留，开始袭击后生产。")
+        : mPhase == Phase::Dead ? "基地失守，所有经营计时已停止。" : circuits ? "A、B 是接收端的输入口，具体作用见下方接线说明。" : "袭击中工厂持续运行；加工会消耗阳光与电力。");
     // 有限展开，环路保留为有名元件，不把反馈电路递归展开到无限长。
     std::function<std::string(int, int)> rule = [&](int at, int depth) -> std::string {
         if (!Valid(at)) return "未连接";
@@ -67,38 +114,38 @@ std::vector<std::string> World::Explain(int index) const {
     };
     for (int port = 0; circuits && port < 2; ++port) {
         const int source = c.inputs[port];
-        if (IsProbe(c.type) || (port == 1 && !HasSignalInput(c.type, 1))) continue;
+        if (!HasSignalInput(c.type,port)) continue;
         if (source < 0) {
-            if (c.type == Machine::Reactor || IsSupport(c.type) || c.type == Machine::Controller) { result.push_back(PortLabel(c, port) + "：未连接，手动控制。"); continue; }
-            result.push_back(PortLabel(c, port) + "：未接线。" + (port == 1 && HasSelectionInput(c.type) ? "使用手动选择的方案。"
-                : port == 0 && !IsLogic(c.type) ? "默认允许运行。" : ""));
+            result.push_back(PortLabel(c,port) + " · 未接线，" + UnwiredAction(c,port));
         } else {
-            const bool measuring = port == 0 && (IsStockSensor(c.type) || (c.type == Machine::Counter && c.counterMode != CounterMode::Signal));
-            result.push_back(PortLabel(c, port) + " ← " + rule(source, 3) + (measuring ? "（读取数量）" : std::string("；当前信号：") + SignalName(mCells[source].signal)));
+            const bool measuring = ReadsQuantity(c,port);
+            result.push_back(PortLabel(c,port) + " ← " + rule(source,3)
+                + (measuring ? "" : std::string(" · ") + SignalName(mCells[source].signal)) + " · " + PortAction(c,port));
         }
     }
     if (IsProbe(c.type)) result.push_back("触发条件：" + rule(index,1));
     if (IsSupport(c.type) || c.type == Machine::Controller)
         result.push_back(std::format("自动请求{}，每次耗电 {:.2f} kWh。当前储电 {:.2f} kWh。",c.manual ? "开启" : "关闭",
             IsSupport(c.type) ? Support(c.type).kwh : ControlKwh, mStoredKwh));
-    if (c.type == Machine::EnemySensor) result.push_back(std::format("监视第{}路：当前{}只，门槛{}只。达到门槛才开；不能直接比较两路谁更多。", c.route + 1, mEnemyCounts[c.route], c.setting));
+    if (c.type == Machine::EnemySensor) result.push_back(std::format("监视第{}路：当前{}只，门槛{}只。达到门槛就输出真。", c.route + 1, mEnemyCounts[c.route], c.setting));
     if (IsStockSensor(c.type)) {
         const auto& lane = mLanes[c.route];
         const int count = c.inputs[0] >= 0 ? (c.filter < 0 ? mCells[c.inputs[0]].TotalStock() : mCells[c.inputs[0]].Inventory(static_cast<Ammo>(c.filter)))
             : c.filter < 0 ? lane.TotalStock() : c.filter < AmmoCount ? lane.Inventory(static_cast<Ammo>(c.filter)) : 0;
         result.push_back(c.type == Machine::StockRegulator
-            ? std::format("检测{}库存：当前{}；低于{}开，达到{}关，中间保持上次输出。", AmmoName(c.filter), count, c.setting, c.upperSetting)
-            : std::format("检测{}库存：当前{}，门槛{}；达到门槛输出开（高）。", AmmoName(c.filter), count, c.setting));
+            ? std::format("检测{}库存：当前{}；低于{}输出真，达到{}输出假，中间保持上次输出。", AmmoName(c.filter), count, c.setting, c.upperSetting)
+            : std::format("检测{}库存：当前{}，门槛{}；达到门槛输出真。", AmmoName(c.filter), count, c.setting));
         if (c.inputs[0] < 0 && c.filter >= 0 && c.filter < AmmoCount && (c.type == Machine::StockRegulator ? c.upperSetting : c.setting) > lane.Quota(static_cast<Ammo>(c.filter)))
             result.push_back("提醒：门槛高于这个弹种的配额，正常补货无法补到门槛；检查弹仓配额。");
     }
-    if (IsLogic(c.type)) result.push_back(std::string("当前输出：") + SignalName(c.signal) + "；每拍传播一级，开波后可能需数拍才稳定。");
+    if (IsLogic(c.type)) result.push_back(std::string("当前输出：") + SignalName(c.signal) + "。信号每拍传一级，开波后可能需数拍才稳定。");
     if (c.type == Machine::DelayRelay || c.type == Machine::Pulse) {
         result.push_back(Describe(c.type).Description());
         result.push_back(std::format("设定{}秒，当前计时{:.2f}秒；准备/暂停冻结，读档续接，不补触发。", c.setting, c.clock));
     }
     if (HasSelectionInput(c.type)) {
-        if (circuits) result.push_back(std::format("B 关（低）→方案1；B 开（高）→方案2。当前方案{}。", ActivePlan(index) + 1));
+        if (circuits && c.type != Machine::PowerBox && c.type != Machine::Splitter)
+            result.push_back(std::format("当前使用方案 {}。", ActivePlan(index) + 1));
         if (c.type == Machine::Feeder) result.push_back(std::format("当前送第{}路的{}弹药；不会因另一方案缺弹而自行切换。", ActiveRoute(index) + 1, AmmoName(ActiveFilter(index))));
     }
     if (RatedPower(c.type, c.level) > 0) result.push_back(std::format("加工电源{}，本机需求{:.1f}电力。", c.manual ? "开" : "关", MachinePower(index))

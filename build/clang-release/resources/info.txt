@@ -802,9 +802,9 @@ A 许可开火 · B 切换目标
 [WORKSHOP.guide.railgun.step1]
 1. 配置方案 1 打第 2 路叉车，方案 2 打第 3 路铸帅。备足电池。
 [WORKSHOP.guide.railgun.step2]
-2. 两台重型敌情器分别监测这两种目标。两者接或门，或门接重炮 A。
+2. 叉车、铸帅探头分别接或门 A、B 口。或门接重炮 A 口，任一目标出现就允许开火。
 [WORKSHOP.guide.railgun.step3]
-3. 铸帅探头再直连重炮 B。两路都有目标时先打铸帅，只有叉车时打叉车。
+3. 铸帅探头再接重炮 B 口。有铸帅时 B 为真，选方案 2 打铸帅。只有叉车时 B 为假，选方案 1。
 [WORKSHOP.guide.railgun.tip]
 各炮独立付款和冷却。没有符合当前方案的目标就保留这发，改线不会重置冷却。
 [WORKSHOP.guide.railgun.example]
@@ -819,35 +819,35 @@ A 许可开火 · B 切换目标
 [WORKSHOP.guide.shock_mortar.step1]
 1. 选定两条中心路线。每炮只覆盖落点左右各一格半及上下相邻路线。
 [WORKSHOP.guide.shock_mortar.step2]
-2. 设好最少命中数，把开关接到 A。打开开关后，敌人聚拢才开火。
+2. 设好「最少命中数」，把开关或电路接到榴炮 A 口。A 为真且覆盖人数达标时才允许自动开火。
 [WORKSHOP.guide.shock_mortar.step3]
-3. 让第二条路线的敌情器接 B。信号高时改用方案 2，信号低时守方案 1。
+3. 将方案 2 对应路线的敌情器接到 B 口。B 为真时切到方案 2，为假时守方案 1。
 [WORKSHOP.guide.shock_mortar.tip]
 每发最多命中离爆心最近的 {} 只。手动可忽略人数门槛，中心路仍须有目标。边路只覆盖两路。
 [WORKSHOP.guide.shock_mortar.example]
 把中心放在第 3 路，铸帅增援挤到一起时，一炮就能清出射击空间。
 
 [WORKSHOP.machine.xor.description]
-异或门比较两个信号。只有 A 和 B 不相等时才输出高信号，未接线视为低。
+异或门比较 A、B 两个输入。只有一真一假时才输出真。未接线的输入按假处理。
 [WORKSHOP.catalog.xor.line1]
-A != B 时输出高信号
+A != B 时输出真
 [WORKSHOP.catalog.xor.line2]
 两路只有一路报警才启动
 [WORKSHOP.guide.xor.purpose]
-异或门比较两根信号线。一个开、一个关才输出高信号。
+异或门只在 A、B 一真一假时输出真。两个输入相同就输出假。
 [WORKSHOP.guide.xor.step1]
 1. 两个敌情器监测不同路线，分别接到异或门 A、B。
 [WORKSHOP.guide.xor.step2]
 2. 异或门输出接配电箱 A。只有一路报警时启动这条支路。
 [WORKSHOP.guide.xor.step3]
-3. 两路一起报警或一起安全时，支路关闭，可为其他产线留电。
+3. 若两路同时报警或同时安全，异或门输出假，配电箱停止供电，把电留给其他产线。
 [WORKSHOP.guide.xor.tip]
-未接线视为低。信号逐拍传递，每经过一个逻辑门便多等一拍。
+异或门未接线的输入按假处理。信号逐拍传递，每多经过一级逻辑门就多等一拍。
 [WORKSHOP.guide.xor.example]
 两路都需要支援时想让设备也工作，改用或门。
 
 [WORKSHOP.machine.proximity.description]
-监测指定路线与列号，当有敌人越过该列右边界时输出开启（高）信号。
+监测指定路线的警戒列。有敌人越过该列右边界时输出真。
 [WORKSHOP.catalog.proximity.line1]
 敌人越过警戒线即报警
 [WORKSHOP.catalog.proximity.line2]
@@ -859,12 +859,12 @@ A != B 时输出高信号
 [WORKSHOP.guide.proximity.step3]
 3. 通过 B 口连线，先点感应器，再点装填口。
 [WORKSHOP.guide.proximity.tip]
-敌人离开警戒区后信号自动恢复为关（低）；如需锁定警报状态，可接入记忆器。
+敌人全部离开警戒区后，信号恢复为假。要保持警报，可接入记忆器。
 [WORKSHOP.guide.proximity.example]
 将装填口方案 2 设为第 3 路：一旦有敌人越过第 3 路第 6 列，立即切过去支援。
 
 [WORKSHOP.machine.health_probe.description]
-检测指定单格或同路某品种植物的剩余生命比例，低于设定值时输出开启信号。
+检测指定单格或同路某品种植物的剩余生命比例，低于设定值时输出真。
 [WORKSHOP.catalog.health_probe.line1]
 血量低于设定比例报警
 [WORKSHOP.catalog.health_probe.line2]
@@ -898,7 +898,7 @@ A != B 时输出高信号
 想直接集火，可把指定铸帅的探头接到同路磁轨重炮 A 口。
 
 [WORKSHOP.machine.vacancy.description]
-监测指定格位，当内层主植物或外层南瓜头缺失时输出报警信号（两层分开检测）。
+分开检测内层主植物和外层南瓜头。选定格位的目标层空缺时输出真。
 [WORKSHOP.catalog.vacancy.line1]
 目标格位空缺即报警
 [WORKSHOP.catalog.vacancy.line2]
@@ -923,7 +923,7 @@ A != B 时输出高信号
 [WORKSHOP.guide.fire_watch.step1]
 1. 双击选择监测路线，并设定可容忍的连续停火秒数。
 [WORKSHOP.guide.fire_watch.step2]
-2. 当该路有射手凑不齐一轮弹药，或持续未开火超过设定时长，便会输出报警信号。
+2. 有敌人时，若该路射手凑不齐一轮弹药，或持续停火达到设定时长，检测器就输出真。
 [WORKSHOP.guide.fire_watch.step3]
 3. 将输出接到装填口 B 口，使备用方案及时指向该路补弹。
 [WORKSHOP.guide.fire_watch.tip]
@@ -932,7 +932,7 @@ A != B 时输出高信号
 第 3 路弹仓只剩 3 颗豌豆导致机枪哑火，触发警报让备用装填口立刻补豆。
 
 [WORKSHOP.machine.charge_probe.description]
-监测全厂电池的剩余电量占比，低于设定百分比门槛时输出报警信号。
+全厂剩余电量占比低于设定值时输出真，回升到门槛时输出假。
 [WORKSHOP.catalog.charge_probe.line1]
 总储电低于门槛即报警
 [WORKSHOP.catalog.charge_probe.line2]
@@ -944,7 +944,7 @@ A != B 时输出高信号
 [WORKSHOP.guide.charge_probe.step3]
 3. 电量偏低时自动切断次要支路，待电量回升后自动恢复开机。
 [WORKSHOP.guide.charge_probe.tip]
-非门负责将报警信号取反；核心供弹线与井泵请接在另一只独立的配电箱上。
+缺电时检测器输出真，非门将它变成假，次要配电箱就会停机。核心供弹线与井泵请接另一只配电箱。
 [WORKSHOP.guide.charge_probe.example]
 阴雨导致光伏出力下降时，自动停掉非核心产线，优先为关键支路留电。
 
@@ -961,7 +961,7 @@ A != B 时输出高信号
 [WORKSHOP.guide.overdrive.step3]
 3. 该路同时存在重型敌人与射手时会自动启动，也可在配置页手动触发。
 [WORKSHOP.guide.overdrive.tip]
-每台超频站独立计算冷却，但同路超频效果不叠加；信号持续开启时，另一台会等本轮结束后自动接力。
+每台超频站独立冷却，同路效果不叠加。A 口持续为真时，另一台会等本轮结束后再接力。
 [WORKSHOP.guide.overdrive.example]
 巨人进场时瞬间拉满爆发；开超频前留意弹仓余量，避免机枪提速后瞬间断粮。
 
@@ -1051,7 +1051,7 @@ A != B 时输出高信号
 敌军逼近时自动下令：让机枪连射爆发、南瓜开盾硬抗，或让冰瓜急速蓄冷。
 
 [WORKSHOP.machine.and.description]
-当 A、B 两个输入口同时满足条件时，才输出开启（高）信号。
+A、B 都为真时才输出真。只要有一个为假，就输出假。
 
 [WORKSHOP.machine.battery.description]
 接入电源总站后，增加 1.50 kWh 储电容量；新建电池初始电量为零。
@@ -1066,16 +1066,16 @@ A != B 时输出高信号
 由配电箱供电，B 口可自动切换配方；切换时会先加工完当前一份，原料与成品均会保留。
 
 [WORKSHOP.machine.counter.description]
-可统计信号、产出或出库次数；B 口用于清零，支持累计达标触发或每批完成后翻转输出。
+A 口可以数信号从假变真的次数，也可以数产出或出库量。B 口为真时优先清零。
 
 [WORKSHOP.machine.delay_relay.description]
-当 A 口持续保持开启达到指定秒数后，才输出开启信号；A 口一旦关闭则立即复位。
+A 口连续为真达到指定秒数后才输出真。A 一变假，输出就变假，计时清零。
 
 [WORKSHOP.machine.empty.description]
 拆除机器会返还建造与升级消耗的能源，但机器内部残留的弹药会直接丢弃。
 
 [WORKSHOP.machine.enemy.description]
-监测指定前线路线的僵尸数量，达到设定门槛时输出开启信号。
+检测指定路线的僵尸数量。达到设定门槛时输出真，少于门槛时输出假。
 
 [WORKSHOP.machine.feeder.description]
 将指定弹种送入目标路线的公共弹仓，最多可预设两套配送方案。
@@ -1084,16 +1084,16 @@ A != B 时输出高信号
 消耗阳光培育普通豌豆，并沿箭头方向输出。
 
 [WORKSHOP.machine.latch.description]
-A 口触发开启（置位），B 口触发关闭（复位），且复位优先；输入信号断开后仍保持当前状态。
+A 为真时记住真，B 为真时改为假。两者都假时保持原值，两者都真时 B 优先。
 
 [WORKSHOP.machine.melon_grower.description]
 消耗阳光培育西瓜，可直接供应前线，或送入冷凝机加工成冰瓜。
 
 [WORKSHOP.machine.not.description]
-将 A 口信号反转（开变关、关变开）；每经过一个逻辑步传播一级。
+非门把 A 口的信号取反。输入真就输出假，输入假就输出真。
 
 [WORKSHOP.machine.or.description]
-只要 A、B 两个输入口中至少有一个成立，就输出开启（高）信号。
+A、B 中至少有一个为真就输出真。只有两个都为假时才输出假。
 
 [WORKSHOP.machine.photovoltaic.description]
 接入电源总站进行发电；晴天出力 24 kW，大雨降至 4 kW。
@@ -1105,7 +1105,7 @@ A 口触发开启（置位），B 口触发关闭（复位），且复位优先�
 委托蓝图设备：育豆产能与耗电大幅提高，但每颗豌豆的阳光成本保持不变。
 
 [WORKSHOP.machine.pulse.description]
-当 A 口从关闭变为开启时，输出一次固定时长的开启信号；脉冲持续期间不会重复触发。
+A 口从假变真时，输出一段指定时长的真信号。持续为真或脉冲尚未结束时不会重发。
 
 [WORKSHOP.machine.reactor.description]
 横向占 2 格，需接入总站并连接井泵供水。常规出力 96 kW，超载可达 160 kW；每台每波开波许可需 180 阳光。
@@ -1129,19 +1129,19 @@ A 口触发开启（置位），B 口触发关闭（复位），且复位优先�
 消耗阳光培养孢子，供应精英胆小菇持续射击。
 
 [WORKSHOP.machine.stock.description]
-检测指定弹种的库存量；A 口未接线时，默认检测所选路线的弹仓。
+库存达到门槛时输出真。A 口接机器就读它的库存，未接时读所选路线的弹仓。
 
 [WORKSHOP.machine.stock_regulator.description]
-库存低于下限时输出开工信号，达到上限时停工，处于区间内则维持原状态。
+库存低于下限时输出真，达到上限时输出假，处于区间内则保持上次的值。
 
 [WORKSHOP.machine.store.description]
 暂存豌豆等物料并沿箭头出库，用于缓冲产线与前线的供需波动。
 
 [WORKSHOP.machine.switch.description]
-通过配置手动切换开关状态；连至机器 A 口即可远程控制启停。
+手动打开开关就输出真，关闭就输出假。接到配电箱 A 口可以控制整条支路供电。
 
 [WORKSHOP.machine.timer.description]
-按周期循环运行，每轮前半段关闭、后半段开启；A 口可控制是否启用计时。
+每周期前半段输出假，后半段输出真。A 口未接线时自动计时，接线后只在 A 为真时计时。
 
 [WORKSHOP.machine.well_pump.description]
 需接配电箱抽取地下水，并在核电站配置中铺设软管引水；多条软管会共享出水量。
@@ -1150,9 +1150,9 @@ A 口触发开启（置位），B 口触发关闭（复位），且复位优先�
 接入电源总站进行发电，风力越强出力越高。
 
 [WORKSHOP.catalog.and.line1]
-两个条件同时满足
+A 和 B 都为真
 [WORKSHOP.catalog.and.line2]
-才允许下游开工
+才输出真
 
 [WORKSHOP.catalog.battery.line1]
 总站储电 +1.50 kWh
@@ -1185,9 +1185,9 @@ A 口许可开火，B 口切方案
 每批达标可自动翻转方案
 
 [WORKSHOP.catalog.delay_relay.line1]
-条件持续成立后才开启
+A 持续为真才触发
 [WORKSHOP.catalog.delay_relay.line2]
-中途断开会立即复位
+中途变假就重新计时
 
 [WORKSHOP.catalog.enemy.line1]
 监测指定路线的敌人数
@@ -1207,9 +1207,9 @@ B 口切换两套路线与弹种
 每 {:.1f} 秒生产 1 颗
 
 [WORKSHOP.catalog.latch.line1]
-A 口触发一次即保持开启
+A 为真时记住真
 [WORKSHOP.catalog.latch.line2]
-B 口触发后清除开启状态
+B 为真时改为假
 
 [WORKSHOP.catalog.melon_grower.line1]
 培育可供投掷的西瓜
@@ -1217,14 +1217,14 @@ B 口触发后清除开启状态
 每 {:.1f} 秒生产 1 颗
 
 [WORKSHOP.catalog.not.line1]
-反转输入信号的开与关
+输入真变假，假变真
 [WORKSHOP.catalog.not.line2]
 搭配库存器实现满仓停产
 
 [WORKSHOP.catalog.or.line1]
-任一条件满足
+A 和 B 至少一个为真
 [WORKSHOP.catalog.or.line2]
-即允许下游开工
+就输出真
 
 [WORKSHOP.catalog.photovoltaic.line1]
 晴天 24 kW，大雨 4 kW
@@ -1242,9 +1242,9 @@ B 口触发后清除开启状态
 委托蓝图 · 每颗仍耗 1 阳光
 
 [WORKSHOP.catalog.pulse.line1]
-信号从关变开时触发一次
+A 从假变真时触发一次
 [WORKSHOP.catalog.pulse.line2]
-输出指定秒数后自动关闭
+持续指定秒数后输出假
 
 [WORKSHOP.catalog.reactor.line1]
 常规 96 / 超载 160 kW
@@ -1284,12 +1284,12 @@ B 口触发后清除开启状态
 [WORKSHOP.catalog.stock.line1]
 检测指定目标的库存量
 [WORKSHOP.catalog.stock.line2]
-库存达标时输出开启信号
+库存达标时输出真
 
 [WORKSHOP.catalog.stock_regulator.line1]
-低于下限开工，达上限停工
+低于下限为真，达上限为假
 [WORKSHOP.catalog.stock_regulator.line2]
-区间内保持当前运行状态
+区间内保持上次输出
 
 [WORKSHOP.catalog.store.line1]
 缓存运输途中的弹药
@@ -1297,12 +1297,12 @@ B 口触发后清除开启状态
 平滑产线与前线的供需波动
 
 [WORKSHOP.catalog.switch.line1]
-手动切换开启 / 关闭
+打开输出真，关闭输出假
 [WORKSHOP.catalog.switch.line2]
 远程控制所连机器
 
 [WORKSHOP.catalog.timer.line1]
-交替开启与关闭
+前半周期假，后半周期真
 [WORKSHOP.catalog.timer.line2]
 按设定周期自动循环
 
@@ -1407,13 +1407,13 @@ B 口触发后清除开启状态
 由西瓜升级 · 冰瓜范围减速
 
 [WORKSHOP.guide.and.purpose]
-只在“有敌人且缺弹”同时满足时，才把共享产线转供这一路。
+与门要求 A、B 都为真才输出真。例如第 3 路既有敌人又缺弹，才转供这一路。
 [WORKSHOP.guide.and.step1]
 1. 设置装填口：方案 1 送第 1 路，方案 2 送第 3 路。
 [WORKSHOP.guide.and.step2]
 2. 第 3 路敌情器接与门 A 口；库存器经非门反转后接与门 B 口。
 [WORKSHOP.guide.and.step3]
-3. 与门输出接装填口 B 口，条件同时满足时便自动转供第 3 路。
+3. 与门输出接装填口 B 口。输出真时送第 3 路，输出假时送第 1 路。
 [WORKSHOP.guide.and.tip]
 库存器需按对应弹种设定补给目标；各路的缺弹信号也可汇入或门，用来统一控制共享产线开工。
 [WORKSHOP.guide.and.example]
@@ -1451,7 +1451,7 @@ B 口触发后清除开启状态
 [WORKSHOP.guide.cannon.step1]
 1. 用物流向炮台送入瓜弹，并分别为两套方案设定目标路线与弹种。
 [WORKSHOP.guide.cannon.step2]
-2. A 口控制是否允许开火；B 口关闭选方案 1，开启选方案 2。
+2. A 口为真时允许自动开火。B 口为假选方案 1，为真选方案 2。
 [WORKSHOP.guide.cannon.step3]
 3. 充能 12 秒后，一次性消耗 3 颗瓜弹连射；场上无目标时不会扣弹。
 [WORKSHOP.guide.cannon.tip]
@@ -1486,7 +1486,7 @@ B 口触发后清除开启状态
 [WORKSHOP.guide.cooler.step2]
 2. 将成品送入装填口，目标设为寒冰射手所在路线。
 [WORKSHOP.guide.cooler.step3]
-3. 第 8 波后解锁方案 2，接通 B 口信号即可自动切换配方。
+3. 守住第 8 波后可接 B 口。B 为假用方案 1，为真用方案 2，先做完手上这一份再切换。
 [WORKSHOP.guide.cooler.tip]
 冷凝机同样需接配电箱供电；切配方时会先完成当前在制品，余料与成品均会保留。
 [WORKSHOP.guide.cooler.example]
@@ -1497,11 +1497,11 @@ B 口触发后清除开启状态
 [WORKSHOP.guide.counter.step1]
 1. 设置装填口：方案 1 送第 1 路，方案 2 送第 2 路。
 [WORKSHOP.guide.counter.step2]
-2. 将计数器设为「出库计数」、门槛 10 份，并开启「每批完成翻转」。
+2. 计数选「来源机器出库 / 发射」，门槛设为 10，输出选「每批完成切换真假」。
 [WORKSHOP.guide.counter.step3]
-3. 装填口接计数器 A 口，计数器输出接回同一台装填口的 B 口。
+3. 装填口接计数器 A 口读取出库量。计数器再接回装填口 B 口，假选方案 1，真选方案 2。
 [WORKSHOP.guide.counter.tip]
-示意图首尾指向同一台装填口，表示每送出 10 份就切换一次路线；也可切回传统的信号计数模式。
+标着「A量」的线读物料数量。图中两端是同一台装填口，每送出 10 份就换一次路线。
 [WORKSHOP.guide.counter.example]
 按实际送出的份数轮换供货，缺料时不会白白空数
 
@@ -1523,7 +1523,7 @@ B 口触发后清除开启状态
 [WORKSHOP.guide.delay_relay.step2]
 2. 双击继电器设置等待秒数，再把输出接到配电箱 A 口。
 [WORKSHOP.guide.delay_relay.step3]
-3. 若条件中途关闭，计时立即清零；再次开启后从头等待。
+3. A 口中途变假，计时就清零。下次变真后从头等待。
 [WORKSHOP.guide.delay_relay.tip]
 A 口未接线时不会触发；准备期与暂停时会冻结计时，读档会保留已等待的秒数。
 [WORKSHOP.guide.delay_relay.example]
@@ -1559,11 +1559,11 @@ A 口未接线时不会触发；准备期与暂停时会冻结计时，读档会
 将击杀残骸转化为持续治疗，让前排与核心火力稳妥跨波
 
 [WORKSHOP.guide.enemy_sensor.purpose]
-监测指定前线路线的僵尸数量，满足门槛后发出开启信号。
+检测指定前线路线的僵尸数量。达到门槛时输出真，低于门槛时输出假。
 [WORKSHOP.guide.enemy_sensor.step1]
-1. 选中敌情器，将「目标路线」设为需要监视的前线路线。
+1. 双击敌情器，选择要监视的前线路线。
 [WORKSHOP.guide.enemy_sensor.step2]
-2. 打开「配置所选」调整数量门槛；设为 1 即表示“只要有敌人就触发”。
+2. 设置数量门槛。设为 1 时，只要这路有敌人就输出真。
 [WORKSHOP.guide.enemy_sensor.step3]
 3. 选择「接 A 口」，先点敌情器，再点目标配电箱。
 [WORKSHOP.guide.enemy_sensor.tip]
@@ -1578,7 +1578,7 @@ A 口未接线时不会触发；准备期与暂停时会冻结计时，读档会
 [WORKSHOP.guide.feeder.step2]
 2. 分别为两套方案设置目标路线和弹种筛选。
 [WORKSHOP.guide.feeder.step3]
-3. B 口关闭执行方案 1，开启执行方案 2；A 口控制是否允许送货。
+3. A 口为真时允许送货。B 口为假选方案 1，为真选方案 2。
 [WORKSHOP.guide.feeder.step3_manual]
 3. 点击方案卡片选择送货路线；开波前记得检查五条路线的供弹情况。
 [WORKSHOP.guide.feeder.tip]
@@ -1643,7 +1643,7 @@ A 口未接线时不会触发；准备期与暂停时会冻结计时，读档会
 装填口需将维修包送至坚果所在路线；每次恢复 1000 点生命，冷却 10 秒。
 
 [WORKSHOP.guide.latch.purpose]
-收到一次开启信号后便锁定开启，直到收到关闭信号才停机。
+A 口为真时记住真，直到 B 口为真才改为假。A 变回假不会清除记忆。
 [WORKSHOP.guide.latch.step1]
 1. 库存器门槛设为 10，经非门反转后接入记忆器 A 口。
 [WORKSHOP.guide.latch.step2]
@@ -1651,7 +1651,7 @@ A 口未接线时不会触发；准备期与暂停时会冻结计时，读档会
 [WORKSHOP.guide.latch.step3]
 3. 记忆器输出接配电箱 A 口：低于 10 开工，一直补到 30 才停机。
 [WORKSHOP.guide.latch.tip]
-两台库存器需监测同一路线、同一种弹药；可避免门槛附近频繁启停，且 B 口停机优先。
+两台库存器须监测同一路线、同一种弹药。若 A、B 同时为真，B 优先，记忆器输出假。
 [WORKSHOP.guide.latch.example]
 批量补仓：低库存启动，满仓后彻底释放电力
 
@@ -1660,16 +1660,16 @@ A 口未接线时不会触发；准备期与暂停时会冻结计时，读档会
 [WORKSHOP.guide.legend.power]
 黄色线：供电电缆（接线不耗阳光） · 运输带：相邻格物料搬运。
 [WORKSHOP.guide.legend.signal]
-绿色箭头：物料 · 蓝实线 A / 橙虚线 B：控制或计量信号 · 高 = 开，低 = 关
+绿箭头运料 · 蓝实线接 A，橙虚线接 B · 真（TRUE）表示条件成立，假（FALSE）表示条件不成立
 
 [WORKSHOP.guide.melon_grower.purpose]
 消耗阳光培育西瓜，供西瓜投手使用（也可送往冷凝机加工）。
 
 [WORKSHOP.guide.not.purpose]
-将开变关、关变开，让判断条件取反使用。
+非门只看 A 口，把真变成假，把假变成真。
 
 [WORKSHOP.guide.or.purpose]
-只要两个条件中有一个成立，就输出开启信号。
+两个输入中只要有一个为真，或门就输出真。两个都为真时也一样。
 [WORKSHOP.guide.or.step1]
 1. 两路的库存器分别接非门，得到各自的缺弹请求信号。
 [WORKSHOP.guide.or.step2]
@@ -1710,7 +1710,7 @@ A 口未接线时不会触发；准备期与暂停时会冻结计时，读档会
 [WORKSHOP.guide.power_box.example]
 黄色电缆只负责供电，物料仍须靠相邻设备与运输带传递
 [WORKSHOP.guide.power_box.tip_circuits]
-蓝 A 口控制整箱通断；橙 B 口低 = 普通、高 = 优先；同级支路按需求比例分电。
+A 口为真允许供电，为假断电。B 口为假按普通供电，为真优先供电。同级支路按需求比例分电。
 
 [WORKSHOP.guide.power_facility.step1]
 1. 在工厂空地建造发电设施（核电站需横向 2 格空地）。
@@ -1742,13 +1742,13 @@ A 口未接线时不会触发；准备期与暂停时会冻结计时，读档会
 最小可行产线：先跑通一路供弹，再依样搭建其余路线
 
 [WORKSHOP.guide.pulse.purpose]
-将一次状态跳变转化为固定时长的开启信号。
+每次 A 口从假变真时，输出一段固定时长的真信号。
 [WORKSHOP.guide.pulse.step1]
 1. 将敌情器或开关的输出接到单脉冲器 A 口。
 [WORKSHOP.guide.pulse.step2]
 2. 双击设置脉冲持续秒数，再把输出接到配电箱或物流设备的 A 口。
 [WORKSHOP.guide.pulse.step3]
-3. 仅在 A 口从关变开时触发一次；持续开启不重发，脉冲期间的新触发也会忽略。
+3. A 口一直为真不会重复触发。脉冲结束后，须再从假变真才会触发下一次。
 [WORKSHOP.guide.pulse.tip]
 修改时长或重新接线会中止当前脉冲；读档会续接剩余秒数，不会补发新触发。
 [WORKSHOP.guide.pulse.example]
@@ -1862,7 +1862,7 @@ A 口未接线时不会触发；准备期与暂停时会冻结计时，读档会
 [WORKSHOP.guide.splitter.example]
 例如箭头朝右时，正前方在右、右侧出口在下；旋转机器时两出口会同步旋转
 [WORKSHOP.guide.splitter.tip_circuits]
-严格模式：B 口关只走正前方，B 口开只走右侧，堵住不换路；A 口可控制整机停机。
+严格模式下，B 为假只走正前方，为真只走右侧，堵住也不换路。A 口为假时暂停出料。
 
 [WORKSHOP.guide.spore_grower.purpose]
 消耗阳光培育孢子，专门供应精英胆小菇持续射击。
@@ -1888,14 +1888,14 @@ A 口未接线时不会触发；准备期与暂停时会冻结计时，读档会
 [WORKSHOP.guide.stock_regulator.step2]
 2. 输出直接接配电箱 A 口；若 A 口接仓库，则改为读取机器库存。
 [WORKSHOP.guide.stock_regulator.step3]
-3. 库存低于下限时输出开启，达到上限时输出关闭，区间内维持原状态。
+3. 库存低于下限时输出真，达到上限时输出假，区间内保持上次的值。
 [WORKSHOP.guide.stock_regulator.tip]
 默认设置为“低于 10 开工、达到 40 停工”；下限必须小于上限，且上限不应超过该路弹仓配额。
 [WORKSHOP.guide.stock_regulator.example]
 库存跌至 9 时启动并一路补到 40 才停，直到再次跌至 9 才重启
 
 [WORKSHOP.guide.stock_sensor.purpose]
-当库存达到设定门槛时输出开启信号，供逻辑电路做出调度判断。
+库存达到设定门槛就输出真，库存不足时输出假。想在缺弹时开工，可以再接一个非门。
 
 [WORKSHOP.guide.store.purpose]
 暂存暂时富余的弹药，用来缓冲生产与消耗的起伏。
@@ -1914,15 +1914,15 @@ A 口未接线时不会触发；准备期与暂停时会冻结计时，读档会
 全基地阳光
 
 [WORKSHOP.guide.switch.purpose]
-手动发出开启或关闭信号，远程控制所连机器。
+打开开关输出真（TRUE），关闭输出假（FALSE）。同一根线接到不同的输入口，作用也不同。
 [WORKSHOP.guide.switch.step1]
-1. 点击「接 A 口」，先点开关，再点目标配电箱。
+1. A 和 B 是接收机器的两个输入口。选「接 A 口」，先点开关，再点配电箱。
 [WORKSHOP.guide.switch.step2]
-2. 选中开关，点击「配置所选」来切换开 / 关状态。
+2. 双击开关打开配置，点「开关」切换状态。开波后，线亮为真，线暗为假。
 [WORKSHOP.guide.switch.step3]
-3. 信号亮起时机器运转，熄灭时停机。
+3. 配电箱的 A 口管是否供电，B 口管优先级。把开关接到 A 口就能控制整组机器。
 [WORKSHOP.guide.switch.tip]
-高 = 开、低 = 关，仅代表开关指令而非电力大小；蓝 A、橙 B 线只传信号，不运输弹药。
+蓝色实线接 A 口，橙色虚线接 B 口。信号表达条件是否成立，供电要接电缆，运料要用运输带。
 [WORKSHOP.guide.switch.example]
 一个开关远程掌控整组配电箱下的机器
 
@@ -1941,13 +1941,13 @@ A 口未接线时不会触发；准备期与暂停时会冻结计时，读档会
 将保护伞种在多株输出植物的对角空位上，可同时护住两侧后排。
 
 [WORKSHOP.guide.timer.purpose]
-按固定周期交替开启与关闭，让机器有节奏地间歇运行。
+定时器按固定周期交替输出假和真，让机器有节奏地间歇运行。
 [WORKSHOP.guide.timer.step1]
 1. 选中定时器，点击「配置所选」，将周期设为 4 秒。
 [WORKSHOP.guide.timer.step2]
 2. 用 A 口连线：定时器 → 配电箱。
 [WORKSHOP.guide.timer.step3]
-3. 每轮循环先关闭 2 秒，再开启 2 秒，如此往复。
+3. 每轮先输出假 2 秒，再输出真 2 秒，如此往复。
 [WORKSHOP.guide.timer.tip]
 定时器 A 口可外接开关来启停计时；未接线时默认自动运行，准备阶段会冻结计时。
 [WORKSHOP.guide.timer.example]
@@ -1969,7 +1969,7 @@ A 口未接线时不会触发；准备期与暂停时会冻结计时，读档会
 [WORKSHOP.guide.wintermelon.step1]
 1. 先种植普通西瓜投手，再选择冰瓜点击原株完成升级。
 [WORKSHOP.guide.wintermelon.step2]
-2. 将冷凝机切至方案 2，或向冷凝机 B 口输入开启（高）信号。
+2. 将冷凝机手动切到方案 2，或让接到 B 口的信号为真。
 [WORKSHOP.guide.wintermelon.tip]
 每次投射消耗 1 颗冰瓜弹；升级保留原西瓜投手的血量比例与攻速等级，若原株已升级攻速，需补足等级差价。
 
@@ -2168,7 +2168,7 @@ A 抢修许可
 [WORKSHOP.practice.status.output]
 输出：{}
 [WORKSHOP.practice.status.plan_signal]
-B 方案信号：{}
+B 口选方案 · {}
 [WORKSHOP.practice.status.power]
 发电 {:.0f} · 负载 {:.1f} · 实供 {:.1f} kW
 [WORKSHOP.practice.status.reserve]
@@ -2176,9 +2176,9 @@ B 方案信号：{}
 [WORKSHOP.practice.status.progress]
 第 {} / {} 步
 [WORKSHOP.practice.status.signal_normal]
-B 口控制：普通供电
+B 为假 · 普通供电
 [WORKSHOP.practice.status.signal_priority]
-B 口控制：优先供电
+B 为真 · 优先供电
 [WORKSHOP.practice.status.stock]
 第 3 路库存：{} 颗
 [WORKSHOP.practice.status.supply_speed]
@@ -2215,9 +2215,9 @@ B 口未接线，当前按手动方案运行
 [WORKSHOP.practice.enemy.step4]
 将僵尸数量减回 0 并运行，观察该支路恢复为普通供电。
 [WORKSHOP.practice.enemy.hint]
-配电箱 B 口高（开）= 优先、低（关）= 普通；A 口控制整组通断。信号线不传输电力或弹药。
+A、B 是配电箱的两个输入口。A 管供电通断，B 为真优先供电，为假普通供电。
 [WORKSHOP.practice.enemy.wrong_port]
-当前接到了配电箱的 A 通断口；请先断开输入，改接到 B 优先级口。
+你接到了管供电通断的 A 口。先断开输入，再把敌情器接到管优先级的 B 口。
 
 [WORKSHOP.practice.notice.background_stopped]
 第 2 路中断了供货——不能为了停掉第 3 路，顺带把第 2 路也一起断电。
@@ -2267,7 +2267,7 @@ B 口未接线，当前按手动方案运行
 [WORKSHOP.practice.panel.production]
 练习直接模拟开波后的生产状态 · 正式基地在准备期停机，点击开波后才运行
 [WORKSHOP.practice.panel.signal]
-蓝色实线 A 口 · 橙色虚线 B 口 · 亮线表示开（高），暗线表示关（低）
+蓝实线接 A，橙虚线接 B · 亮线为真（TRUE），暗线为假（FALSE）
 [WORKSHOP.practice.panel.signal_paused]
 蓝 A / 橙 B · 当前已暂停，信号灯保留上次结果；改线或改库存后请点「推进 1 秒」刷新。
 [WORKSHOP.practice.panel.wire_paused]
@@ -2311,7 +2311,7 @@ B 口未接线，当前按手动方案运行
 [WORKSHOP.practice.stock.step7]
 将库存改回 0 颗并运行，观察支路重新通电开工。
 [WORKSHOP.practice.stock.hint]
-库存达到 5 颗时库存器输出开启，经非门反转为关闭后切断配电箱 A 口；缺弹时自动恢复供电，下游机器无需单独接 A 线。
+库存达到 5 颗时，库存器输出真，非门改为假，配电箱 A 口收到假就断电。缺弹时过程相反。
 
 [WORKSHOP.practice.supply.title]
 接电并给第 3 路补弹
@@ -2335,16 +2335,16 @@ B 口未接线，当前按手动方案运行
 [WORKSHOP.config.counter.measure]
 「产出」统计成品数量，「出库」统计实际交付量；瓜弹炮台的出库按实际射出的瓜弹数计算。
 [WORKSHOP.config.counter.reset]
-修改计数方式、来源、物料或门槛都会从新批次重新计数；B 口清零具有最高优先级。
+B 为真时优先清零。改计数方式、来源、物料或门槛都会重新计数。
 
 [WORKSHOP.config.enemy_sensor.threshold]
-检测指定前线路线的存活僵尸数量，达到门槛即输出开启信号。
+指定路线的存活僵尸数达到门槛时输出真，少于门槛时输出假。
 
 [WORKSHOP.config.feeder_intro]
 配送设备：负责将弹药送入指定路线的公共弹仓，由该路植物按需取用。
 
 [WORKSHOP.config.guide_circuits]
-需要接线参考可点右上角「图解」；A / B 端口的具体作用以本页说明为准。
+在「图解」里点「A/B 接线演示」，切换真假就能看到接线效果。
 
 [WORKSHOP.config.guide_manual]
 需要用法示例可点右上角「图解」，也可直接进入「动手练习」实操。
@@ -2356,7 +2356,7 @@ B 口未接线，当前按手动方案运行
 如需自动调度请将控制线接入配电箱；手动关闭本机后耗电归零，并保留进度与库存。
 
 [WORKSHOP.config.plan.automatic]
-自动切换规则：B 口关闭选左侧方案，开启选右侧方案。
+A 口决定是否允许自动运行。B 口为假选左侧方案 1，为真选右侧方案 2。
 [WORKSHOP.config.plan.consumer]
 供应对象：{}（不会改变植物自身所需弹种）
 [WORKSHOP.config.plan.cooler_busy]
@@ -2379,7 +2379,7 @@ B 口未接线，当前按手动方案运行
 [WORKSHOP.config.power_box.allocation]
 优先支路优先拿电，同级支路按需求比例分配；未用完的电力会自动流向其他支路。
 [WORKSHOP.config.power_box.circuits]
-A 口控制整组通断；B 口关闭为「普通」，开启为「优先」。
+A 口为真允许供电，为假断电。B 口为假按「普通」供电，为真按「优先」供电。
 [WORKSHOP.config.power_box.manual]
 先熟悉手动切换方案，解锁电路元件后即可开启自动控制。
 [WORKSHOP.config.power_box.speed]
@@ -2391,7 +2391,7 @@ A 口控制整组通断；B 口关闭为「普通」，开启为「优先」。
 等级最高的 6 台按全速计算，其余运行中的集光器仅按 25% 产能计入。
 
 [WORKSHOP.config.splitter.circuits]
-A 口可暂停输出；严格模式下，B 口直接控制送往「正前方 / 右侧」。
+A 口为假时暂停出料。严格模式下，B 为假只走正前方，为真只走右侧。
 [WORKSHOP.config.splitter.filter]
 切回普通模式会保留原有的筛选设置；旧基地迁移后默认保持普通模式。
 [WORKSHOP.config.splitter.manual]
@@ -2402,13 +2402,13 @@ A 口可暂停输出；严格模式下，B 口直接控制送往「正前方 / �
 严格选路：只送往选定的出口，堵塞时原地等待，绝不自动改道。
 
 [WORKSHOP.config.stock_regulator.thresholds]
-低于下限开启、达到上限关闭、区间内保持原状；A 口接机器时读机器库存，未接则读本路弹仓。
+低于下限输出真，达到上限输出假，区间内保持原值。A 口读来源机器的库存，未接时读本路弹仓。
 
 [WORKSHOP.config.stock_sensor.source]
-A 口接入机器时检测该机器库存；A 口未接时检测所选路线的弹仓。
+库存达标输出真。A 口接机器时读它的库存，未接时读所选路线的弹仓。
 
 [WORKSHOP.config.timer.cycle]
-每周期前半段关闭、后半段开启；A 口未接线时自动循环计时。
+每周期前半段输出假，后半段输出真。A 口未接线时自动计时，接线后 A 为假会清零。
 
 [WORKSHOP.tooltip.ammo_cost]
 每次攻击消耗 1 份{}，缺弹时停火
@@ -2498,11 +2498,17 @@ A 口接入机器时检测该机器库存；A 口未接时检测所选路线的�
 [WORKSHOP.power.storage_hint]
 波前购电，余电跨波保留。发电优先供机器运转，余量存入电池；缺电时优先支路先取电。
 
+[WORKSHOP.signal.demo.intro]
+先选「接 A 口」或「接 B 口」，再点信号来源，最后点接收机器。A、B 是接收机器的两个输入口。
+
+[WORKSHOP.signal.demo.tip]
+示例假设两口都已接线，设备已就绪。未接线时看机器配置。标「A量」的线读取数量。
+
 [WORKSHOP.signal.inspect]
 产线异常时，请依次检查：手动电源、出料方向、物料种类与弹仓配额。
 
 [WORKSHOP.signal.last_signal]
-上次信号状态：开 = 条件成立，关 = 条件不成立
+真（TRUE）表示条件成立，假（FALSE）表示条件不成立
 
 [WORKSHOP.signal.paused]
 当前已暂停：信号灯显示上次结果，恢复运行后逐拍刷新。
@@ -2511,7 +2517,7 @@ A 口接入机器时检测该机器库存；A 口未接时检测所选路线的�
 准备期信号暂停：灯显示上次结果，开波后逐拍刷新。
 
 [WORKSHOP.signal.ports]
-蓝色实线：A 口　　橙色虚线：B 口
+蓝色实线接 A 口　　橙色虚线接 B 口
 
 [WORKSHOP.commission.base_only]
 词条仅对当前基地生效，重建基地后需重新获取。

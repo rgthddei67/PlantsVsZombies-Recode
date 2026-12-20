@@ -121,6 +121,8 @@ bool WorkshopScene::RebuildFrontline(const nlohmann::json& document) {
     ClosePractice();
     if (mReasonDialog) mReasonDialog->Close();
     mReasonDialog.reset();
+    if (mSignalDemo) mSignalDemo->Close();
+    mSignalDemo.reset();
     CloseMachineConfig();
     if (mGridDialog) mGridDialog->Close();
     mGridDialog.reset();
@@ -316,6 +318,8 @@ void WorkshopScene::OnExit() {
     ClosePractice();
     if (mReasonDialog) mReasonDialog->Close();
     mReasonDialog.reset();
+    if (mSignalDemo) mSignalDemo->Close();
+    mSignalDemo.reset();
     if (!mLoadFailed) SaveBase();
     CloseMachineConfig();
     CloseGuide(false);
@@ -458,8 +462,8 @@ void WorkshopScene::CreateControls() {
     mInspectButton = MakeButton("　查看", 20, 92, 75, [this] { SelectTool(Tool::Inspect); });
     mRemoveButton = MakeButton("　拆除", 100, 92, 75, [this] { SelectTool(Tool::Remove); });
     mRotateButton = MakeButton("　旋转 R", 180, 92, 90, [this] { RotateMachine(TouchControls() ? mSelected : HoveredMachine()); });
-    mWireAButton = MakeButton("　接 A", 275, 92, 90, [this] { SelectTool(Tool::WireA); });
-    mWireBButton = MakeButton("　接 B", 370, 92, 90, [this] { SelectTool(Tool::WireB); });
+    mWireAButton = MakeButton("　接 A 口", 275, 92, 90, [this] { SelectTool(Tool::WireA); });
+    mWireBButton = MakeButton("　接 B 口", 370, 92, 90, [this] { SelectTool(Tool::WireB); });
     mDisconnectButton = MakeButton("　断线", 465, 92, 100, [this] {
         if (mTracedWire) CutWire(*mTracedWire);
         else OpenWireList();
@@ -551,6 +555,12 @@ std::shared_ptr<Button> WorkshopScene::GetControlButton(const std::string& actio
         }
     }
     if (auto found = mPracticeControls.find(action); found != mPracticeControls.end()) return found->second;
+    if (mSignalDemo && mSignalDemo->IsActive()) {
+        constexpr std::array demoButtons{"demo_close","demo_a","demo_b","demo_feeder","demo_box","demo_rail"};
+        for (size_t i = 0; i < demoButtons.size(); ++i)
+            if (action == demoButtons[i]) return mSignalDemo->GetButton(i);
+    }
+    if (action == "signal_demo") return mGuide && mGuide->IsActive() ? mGuide->GetButton(17) : nullptr;
     if (action == "practice") return mGuide && mGuide->IsActive() ? mGuide->GetButton(16) : nullptr;
     if (action == "grid") return mGridButton;
     if (action == "power_station") return mPowerSourceButton;
@@ -644,10 +654,10 @@ void WorkshopScene::UpdateUpgradeControls() {
     }
     const auto* selected = mSelected >= 0 ? &World().Cells()[mSelected] : nullptr;
     if (mRemoveButton) mRemoveButton->SetText(mTool == Tool::Remove ? "　拆除中" : "　拆除", ResourceKeys::Fonts::FONT_FZCQ, 14);
-    if (mWireAButton) mWireAButton->SetText(mTool == Tool::WireA ? "　接 A 中" : "　接 A", ResourceKeys::Fonts::FONT_FZCQ, 14);
-    if (mWireBButton) mWireBButton->SetText(mTool == Tool::WireB ? "　接 B 中" : "　接 B", ResourceKeys::Fonts::FONT_FZCQ, 14);
-    if (mWireAButton) mWireAButton->SetTextColor(SignalWireColor(0));
-    if (mWireBButton) mWireBButton->SetTextColor(SignalWireColor(1));
+    if (mWireAButton) mWireAButton->SetText(mTool == Tool::WireA ? "　接 A 中" : "　接 A 口", ResourceKeys::Fonts::FONT_FZCQ, 14);
+    if (mWireBButton) mWireBButton->SetText(mTool == Tool::WireB ? "　接 B 中" : "　接 B 口", ResourceKeys::Fonts::FONT_FZCQ, 14);
+    if (mWireAButton) mWireAButton->SetTextColor(glm::vec4(144, 220, 255, 255));
+    if (mWireBButton) mWireBButton->SetTextColor(glm::vec4(255, 196, 108, 255));
     const bool circuits = World().Unlocked(M::Switch);
     for (const auto& button : {mWireAButton, mWireBButton}) if (button) {
         button->SetSkipDraw(mFrontView || !circuits); button->SetEnabled(!mFrontView && circuits);
@@ -669,7 +679,7 @@ void WorkshopScene::UpdateUpgradeControls() {
     }
     if (mConfigButton) mConfigButton->SetEnabled(!mFrontView && selected && selected->type != M::Empty);
     if (mDisconnectButton) {
-        mDisconnectButton->SetText(mTracedWire ? "　断开此线" : "　断线");
+        mDisconnectButton->SetText(mTracedWire ? "　断开此线" : "　断线", ResourceKeys::Fonts::FONT_FZCQ, mTracedWire ? 13 : 15);
         mDisconnectButton->SetEnabled(!mFrontView);
     }
     for (size_t i = 0; i < mQuickButtons.size(); ++i)
@@ -1070,7 +1080,7 @@ void WorkshopScene::Update() {
     if (catalogInput.IsKeyPressed(SDLK_ESCAPE) && inputDialog && inputDialog == mUIManager.GetTopActiveMessageBox()) {
         if (inputDialog == mErrorDialog.lock()) inputDialog->Close();
         else if (inputDialog == mCommissionsDialog) CloseCommissions();
-        else if (inputDialog == mReasonDialog) mReasonDialog->Close();
+        else if (inputDialog == mReasonDialog || inputDialog == mSignalDemo) inputDialog->Close();
         else if (inputDialog == mPracticeDialog) ClosePractice();
         else if (inputDialog == mGuide) CloseGuide();
         else if (inputDialog == mCleanupDialog) mCleanupDialog->Close();
@@ -1274,7 +1284,7 @@ void WorkshopScene::UpdateTooltip() {
                 lines.push_back(cell.TotalStock() > 0 ? inventory : "库存：空");
             }
             if (type == Workshop::Machine::Counter) lines.push_back(std::string("计量：")
-                + std::array<const char*, 3>{"信号上升沿", "来源机器的实际产出", "来源机器的实际出库/发射"}[static_cast<int>(cell.counterMode)] + "；B 清零");
+                + std::array<const char*, 3>{"A 口从假变真", "来源机器的实际产出", "来源机器的实际出库/发射"}[static_cast<int>(cell.counterMode)] + "，B 口为真时清零");
             if (Workshop::IsFieldDevice(type)) {
                 if (type != Workshop::Machine::ChargeProbe) {
                     std::string target = std::format("第 {} 路",World().ActiveRoute(index)+1);
@@ -1294,7 +1304,7 @@ void WorkshopScene::UpdateTooltip() {
                     lines.push_back(std::format("每次 {:.2f} kWh · 单台冷却 {:.0f} 秒",spec.kwh,spec.cooldown));
                 }
             }
-            if (type == Workshop::Machine::EnemySensor) lines.push_back(std::format("监视路线敌人达到 {} 只时输出开（高）", cell.setting));
+            if (type == Workshop::Machine::EnemySensor) lines.push_back(std::format("监视路线敌人达到 {} 只时输出真", cell.setting));
             if (type == Workshop::Machine::Cooler) lines.push_back(cell.recipe == 1 ? "当前配方：冰瓜" : "当前配方：寒冰豌豆");
             if (type == Workshop::Machine::SalvagePort || type == Workshop::Machine::Recycler)
                 lines.push_back(std::format("待提取残骸 {}；本波掉落 {}/40", World().PendingScrap(), World().WaveScrap()));
@@ -1573,7 +1583,8 @@ void WorkshopScene::DrawFactoryMap(Graphics* g) {
             const int source = World().Cells()[i].inputs[port]; if (source < 0 || !ShowWire(source, i, port)) continue;
             const float x = Workshop::FactoryColumn(i) * kCellW + 18 + port * 28;
             const float y = Workshop::FactoryRow(i) * kCellH + 12;
-            DrawSignalWire(g, Vector(Workshop::FactoryColumn(source) * kCellW + 32, Workshop::FactoryRow(source) * kCellH + 12), Vector(x, y), port, World().Cells()[source].signal);
+            DrawSignalWire(g, Vector(Workshop::FactoryColumn(source) * kCellW + 32, Workshop::FactoryRow(source) * kCellH + 12),
+                Vector(x, y), port, World().Cells()[source].signal, Workshop::ReadsQuantity(World().Cells()[i], port));
         }
     for (int index : {mSelected, mWireSource}) if (index >= 0) {
         const float x = Workshop::FactoryColumn(index) * kCellW, y = Workshop::FactoryRow(index) * kCellH;
@@ -1732,8 +1743,14 @@ void WorkshopScene::DrawWorkshop(Graphics* g) {
     const char* directions[]{"右", "下", "左", "上"};
     if (mTool == Tool::Build)
         Text(std::string("建造：") + Workshop::Describe(mBuildType).name + " · 朝" + directions[mDirection] + " · " + BuildPreviewReason(BuildPreviewIndex()), 20, 582, 13);
-    else if (mTracedWire && mTracedWire->port >= 0)
-        Text(std::string(World().Cells()[mTracedWire->source].signal ? "信号开 · " : "信号关 · ") + mNotice, 20, 582, 13);
+    else if (mTracedWire) {
+        // 开关切换时保存提示会刷新 mNotice，查线两端和当前值必须始终留在画面上。
+        const auto& wire = *mTracedWire;
+        std::string line;
+        if (wire.port >= 0 && !Workshop::ReadsQuantity(World().Cells()[wire.target], wire.port))
+            line = std::string(Workshop::SignalName(World().Cells()[wire.source].signal)) + " · ";
+        Text(line + WireDescription(wire) + " · " + mNotice, 20, 582, 13);
+    }
     else Text(mNotice, 20, 582, 13);
     g->PopClipRect();
 }
@@ -1796,6 +1813,9 @@ nlohmann::json WorkshopScene::Inspect() const {
     j["commissionsOpen"] = mCommissionsDialog && mCommissionsDialog->IsActive();
     j["tutorialsSeen"] = GameAPP::GetInstance().mWorkshopTutorialsSeen;
     j["gridOpen"] = mGridDialog && mGridDialog->IsActive(); j["powerGuideSeen"] = mPowerGuideSeen;
+    j["signalDemoOpen"] = mSignalDemo && mSignalDemo->IsActive();
+    if (mSignalDemo && mSignalDemo->IsActive())
+        j["signalDemo"] = {{"a",mDemoInputs[0]},{"b",mDemoInputs[1]},{"receiver",Workshop::Describe(mDemoReceiver).key}};
     j["practiceOpen"] = mPracticeDialog && mPracticeDialog->IsActive();
     j["practiceLessons"] = nlohmann::json::array();
     for (int i = 0; i < Workshop::Practice::LessonCount; ++i) if (World().CompletedWaves() >= Workshop::Practice::UnlockWave(i)) j["practiceLessons"].push_back(i);

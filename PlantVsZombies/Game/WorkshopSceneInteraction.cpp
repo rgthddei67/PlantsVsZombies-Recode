@@ -58,8 +58,8 @@ const char* WorkshopScene::ToolName() const {
     switch (mTool) {
     case Tool::Build: return "建造";
     case Tool::Remove: return "拆除";
-    case Tool::WireA: return "接 A 线";
-    case Tool::WireB: return "接 B 线";
+    case Tool::WireA: return "接 A 口";
+    case Tool::WireB: return "接 B 口";
     case Tool::Power: return "接供电线";
     case Tool::ChooseReactor: return "核电定位";
     case Tool::Region: return "框选";
@@ -139,17 +139,19 @@ std::string WorkshopScene::WireHint(int index) const {
     if (index < 0 || World().Cells()[index].type == Workshop::Machine::Empty) return "请选择一台机器，空地不能接线";
     if (mWireSource < 0) {
         if (mTool == Tool::WireB && !Workshop::HasSignalOutput(World().Cells()[index].type)) return "B 口来源需要逻辑信号";
-        return "点击设为来源，再点目标机器";
+        if (!Workshop::HasSignalOutput(World().Cells()[index].type)) return "只可作为库存或物料计量来源";
+        return "点击设为来源，再点接收机器";
     }
     const int port = mTool == Tool::WireB ? 1 : 0;
     if (World().CanConnect(mWireSource, index, port)) {
         const auto& target = World().Cells()[index];
-        return "目标 " + Workshop::PortLabel(target, port) + (port == 1 && Workshop::HasSelectionInput(target.type) ? "：关选1，开选2" : "；点击接入");
+        return Workshop::PortLabel(target,port) + " · " + Workshop::PortAction(target,port);
     }
     const auto type = World().Cells()[index].type;
-    if (!Workshop::HasSignalInput(type, port)) return "此设备没有该信号口；生产机需从配电箱接电";
+    if (!Workshop::HasSignalInput(type,port))
+        return port ? "这台机器没有 B 口" : "这台机器没有 A 口";
     if (port == 1 && type == Workshop::Machine::Cooler && World().CompletedWaves() < 8) return "守住第 8 波开放冷凝配方选择口";
-    return "检查来源类型：机器可接库存器或物料计数器 A 口；其他端口需要逻辑信号";
+    return Workshop::ReadsQuantity(World().Cells()[index], port) ? "来源与计数方式不匹配" : "需要开关、检测器或逻辑信号";
 }
 
 /** 状态使用文字、工具按钮描边、目标轮廓和光标标签共同表达，不能只依靠底部颜色。 */
@@ -160,13 +162,13 @@ void WorkshopScene::DrawInteraction(Graphics* g) {
     g->FillRect(kGridX, 128, kViewW, 34, color);
     Label(std::string(ToolName()) + (mTool == Tool::Inspect ? "模式" : "中"), 27, 135, 19);
     std::string instruction = removing ? "点一台后退出 · Shift 连拆 · Esc / 右键取消"
-        : wiring ? (mWireSource < 0 ? "A蓝实线 · B橙虚线；先点来源，再点目标" : "来源已选好，请点目标 · Shift 连续接线 · Esc 取消")
+        : wiring ? (mWireSource < 0 ? "先点信号来源，再点接收机器 · 蓝实线接 A，橙虚线接 B" : "点接收机器 · Shift 连续接线 · Esc 取消")
         : mTool == Tool::Build ? std::string(Workshop::Describe(mBuildType).name) + " · R 旋转指向的机器 / 空地预览 · Esc 结束"
         : "R 旋转 · 单击选择 / 双击配置 · 按住左键拖图";
     if (power) instruction = "点总站接配电箱，再从配电箱接机器";
     if (TouchControls()) {
         if (removing) instruction = "点机器拆除，再点拆除退出";
-        else if (wiring) instruction = mWireSource < 0 ? "先点来源，再点目标" : "点目标接线，点查看结束";
+        else if (wiring) instruction = mWireSource < 0 ? "先点来源，再点接收机器" : "点接收机器连线，点查看结束";
         else if (mTool == Tool::Build) instruction = "点空地建造，点机器选中";
         else if (!power) instruction = "轻点选择 · 单指拖图 · 双指缩放";
     }
@@ -227,7 +229,9 @@ void WorkshopScene::DrawInteraction(Graphics* g) {
     }
     if (wiring && mWireSource >= 0 && !panning && (!TouchControls() || IsFactoryPointer(mouse))) {
         const auto source = CellScreenCenter(Workshop::FactoryRow(mWireSource), Workshop::FactoryColumn(mWireSource));
-        DrawSignalWire(g, source, mouse, mTool == Tool::WireB ? 1 : 0, World().Cells()[mWireSource].signal);
+        const int port = mTool == Tool::WireB ? 1 : 0;
+        DrawSignalWire(g, source, mouse, port, World().Cells()[mWireSource].signal,
+            hover >= 0 && Workshop::ReadsQuantity(World().Cells()[hover], port));
         g->FillCircle(source.x, source.y, 5, glm::vec4(241, 221, 255, 255));
     }
     if (power && mWireSource != -1 && !panning && (!TouchControls() || IsFactoryPointer(mouse))) {
@@ -248,7 +252,7 @@ void WorkshopScene::DrawInteraction(Graphics* g) {
         detail = mWireSource != -1 && World().CanConnectPower(mWireSource, hover) ? "点击接电 · 可继续连接多台机器"
             : hover >= 0 && World().Cells()[hover].type == Workshop::Machine::PowerBox ? "点击选择此箱 · 点总站可重新接入"
             : "总站接配电箱；配电箱接加工机器";
-    } else if (wiring) { title = mWireSource < 0 ? "接线：选择来源" : "接线：选择目标"; detail = WireHint(hover); }
+    } else if (wiring) { title = mWireSource < 0 ? "先点信号来源" : (mTool == Tool::WireB ? "接到这台机器的 B 口" : "接到这台机器的 A 口"); detail = WireHint(hover); }
     else if (mTooltipLines.empty() && hover >= 0 && Workshop::HasDirectionalOutput(World().Cells()[hover].type)) {
         title = std::string("R 旋转这台 · 朝") + Workshop::DirectionName(World().Cells()[hover].direction) + "出料";
         detail = World().InspectOutput(hover).message;
@@ -256,5 +260,8 @@ void WorkshopScene::DrawInteraction(Graphics* g) {
     if (title.empty()) return;
     const float x = std::clamp(mouse.x + 18, 18.0f, 805.0f), y = std::clamp(mouse.y + 22, 170.0f, 530.0f);
     g->FillRect(x, y, 277, 53, badgeColor); g->DrawRect(x, y, 277, 53, glm::vec4(255, 232, 178, 255));
-    Label(title, x + 9, y + 6, 15); Label(detail, x + 9, y + 30, 13);
+    Label(title, x + 9, y + 6, 15);
+    const auto font = ResourceKeys::Fonts::FONT_FZCQ;
+    g->DrawText(detail,font,13,glm::vec4(255,255,255,255),x+9,y+30,
+        std::min(1.f,259.f/std::max(1.f,g->MeasureTextWidth(detail,font,13))));
 }

@@ -273,6 +273,14 @@ struct Cell {
 };
 /** 端口字母表示身份，具体用途随设备而变；正式界面和独立练习共用。 */
 std::string PortLabel(const Cell& cell, int port);
+/** 接线前显示该输入的含义，未接线时显示设备自身的默认行为。 */
+const char* PortAction(const Cell& cell, int port);
+const char* UnwiredAction(const Cell& cell, int port);
+/** 计量线传递物料数量，不能用来源的布尔输出解释这条线。 */
+inline bool ReadsQuantity(const Cell& cell, int port) {
+    return port == 0 && (IsStockSensor(cell.type) || (cell.type == Machine::Counter && cell.counterMode != CounterMode::Signal));
+}
+/** 仅用于布尔信号。电源、自动模式和物料读数各自显示真实状态。 */
 const char* SignalName(bool signal);
 struct Lane {
     int ammo = 0;

@@ -231,7 +231,7 @@ void WorkshopScene::DrawCatalog(Graphics* g) {
         g->DrawLine(x+206,y+57,x+213,y+63,wire);
         g->DrawLine(x+206,y+69,x+213,y+63,wire);
         Label("接 A",x+128,y+39,15,kCatalogInk);
-        Label(rail ? "探头和重炮选同一路、同一兵种。" : "两台设备选同一路。信号高时自动启动。",x+12,y+86,14,kCatalogGreen);
+        Label(rail ? "探头和重炮选同一路、同一兵种。" : "同一路，A 为真时请求启动。",x+12,y+86,14,kCatalogGreen);
     }
     if (slot <= 6 && mCatalogCategory == 3 && World().Unlocked(Workshop::Machine::FireWatch)) {
         const auto source = Workshop::Machine::FireWatch, target = Workshop::Machine::Feeder;
@@ -242,8 +242,8 @@ void WorkshopScene::DrawCatalog(Graphics* g) {
         Label("接 B",170,419,16,kCatalogInk);
         DrawMachineImage(g,target,241,423,1.f);
         Label("缺弹就调度",333,414,19,kCatalogGreen);
-        Label("把装填口的方案 2 设为缺弹路线。先点「接 B」，再依次点火力检测器和装填口。",333,445,15);
-        Label("双击检测器设置目标和门槛。灯亮为高，能切换方案或自动启动支援。",333,472,14,kCatalogGreen);
+        Label("把装填口的方案 2 设为缺弹路线。先点「接 B 口」，再依次点火力检测器和装填口。",333,445,15);
+        Label("双击检测器设定条件。灯亮表示真（条件成立），灯灭表示假（条件不成立）。",333,472,14,kCatalogGreen);
     }
     Label(detail.empty() ? Text("catalog.build_hint") : detail, 75, 532, 15,
         mCatalogNotice.empty() ? kCatalogInk : kCatalogRed);

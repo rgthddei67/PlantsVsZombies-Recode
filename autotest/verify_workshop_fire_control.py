@@ -39,6 +39,30 @@ def fire_control():
     t.click("machine_guide_45")
     t.check("guideTopic", 65)
     t.shot("priority_guide")
+    # 用同样的两根线比较三种接收设备。退出回原页，真实接线、库存、教程进度均不变。
+    t.save("before_demo")
+    t.click("signal_demo")
+    t.check("signalDemoOpen", True)
+    t.check("signalDemo.receiver", "railgun")
+    t.check("signalDemo.a", True)
+    t.check("signalDemo.b", False)
+    t.shot("rail_tf")
+    t.click("demo_b")
+    t.check("signalDemo.b", True)
+    t.shot("rail_tt")
+    t.click("demo_a")
+    t.check("signalDemo.a", False)
+    t.click("demo_box")
+    t.check("signalDemo.receiver", "power_box")
+    t.check("signalDemo.b", True)
+    t.shot("box_ft")
+    t.click("demo_feeder")
+    t.check("signalDemo.receiver", "feeder")
+    t.check("signalDemo.a", False)
+    t.esc()
+    t.check("signalDemoOpen", False)
+    t.check("guideTopic", 65)
+    t.save("after_demo")
     t.act("guide_close")
     t.click("machine_guide_46")
     t.shot("mortar_guide")
@@ -63,7 +87,7 @@ def fire_control():
     t.check("cells.7.type", "xor")
     t.esc()
 
-    # 叉车探头和铸帅探头先合流，再将铸帅接 B。两个信号同时为高时 OR 开，XOR 关。
+    # 叉车探头和铸帅探头先合流，再将铸帅接 B。两个信号同时为真时 OR 为真，XOR 为假。
     for slot, name in enumerate(("heavy_probe", "heavy_probe", "or", "railgun", "switch",
                                  "shock_mortar", "xor"), 1):
         if name not in ("railgun", "xor"):
@@ -97,6 +121,13 @@ def fire_control():
     t.click("cfg_plan1")
     t.check("cells.4.activePlan", 1)
     t.shot("profiles")
+    t.click("cfg_demo")
+    t.check("signalDemo.receiver", "railgun")
+    t.check("signalDemo.a", True)
+    t.check("signalDemo.b", False)
+    t.click("demo_close")
+    t.check("configMachine", 4)
+    t.check("cells.4.activePlan", 1)
     t.click("cfg_close")
     for gate in (3, 7):
         t.act("wire_a", gate, 1)
@@ -152,7 +183,7 @@ def fire_control():
     advance(t, .55)
     t.check("artilleryEffects.WorkshopRailImpact.count", 0)
     t.bounds("storedKwh", 6.19, 6.21)
-    # 同样的配置只出现叉车，B 低切回方案 1，异或门应输出高信号。
+    # 同样的配置只出现叉车，B 为假切回方案 1，异或门应输出真。
     t.load("held")
     t.spawn(1, 725, "ZOMBIE_ARMORED_FORKLIFT")
     advance(t, .58)
@@ -377,6 +408,7 @@ def verify():
     for group in ("fire_control", "parallel_planting", "east_wing", "fire_peas"):
         assert read(group, "status")["status"] == "passed", group
 
+    assert read("fire_control", "before_demo") == read("fire_control", "after_demo")
     rail, restored = state("rail"), state("rail_restored")
     assert hits(rail) == hits(restored) == {1: 16000, 2: 270, 3: 14400}
     assert rail["cells"][4]["activePlan"] == 1
@@ -435,7 +467,7 @@ def verify():
         assert z["chilled"] and z["frozenSeconds"] > 0
         assert (w["fireImpactQuads"] > 0) == (tag != "plain")
         assert w["hasPeaHitParticles"] == (tag == "plain")
-    print("工坊验证通过，已核对电路优先级、命中和扣电、补种并发、厂区东扩与火豆冰冻。")
+    print("工坊验证通过，已核对接线演示隔离、电路优先级、命中和扣电、补种并发、厂区东扩与火豆冰冻。")
 
 
 if __name__ == "__main__":

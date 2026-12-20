@@ -128,7 +128,9 @@ private:
     int mPowerDemoMode = 0;
     std::unique_ptr<Workshop::World> mPowerDemo;
     std::unique_ptr<Workshop::Practice> mPractice;
-    std::shared_ptr<GameMessageBox> mPracticeDialog, mReasonDialog;
+    std::shared_ptr<GameMessageBox> mPracticeDialog, mReasonDialog, mSignalDemo;
+    std::array<bool,2> mDemoInputs{true,false}; // 演示独立于基地的两路输入，不进入存档
+    Workshop::Machine mDemoReceiver = Workshop::Machine::Feeder;
     std::unordered_map<std::string, std::shared_ptr<Button>> mPracticeControls;
     std::unordered_map<std::string, Vector> mPracticeControlSizes;
     std::array<bool, Workshop::Practice::LessonCount> mPracticeFinished{};
@@ -210,10 +212,14 @@ private:
     void UpdatePractice();
     void RefreshPractice();
     void DrawPractice(Graphics* g);
+    /** 仅切换示例接收端和输入值，关闭后回到原配置或图解。 */
+    void OpenSignalDemo(Workshop::Machine receiver);
+    void DrawSignalDemo(Graphics* g);
     void OpenMachineReason(int index);
     void DrawMachineReason(Graphics* g, int index);
     static glm::vec4 SignalWireColor(int port, bool on = true);
-    void DrawSignalWire(Graphics* g, Vector from, Vector to, int port, bool on);
+    /** 计量线只读数量，用固定亮度和「A量」角标，忽略来源的真假值。 */
+    void DrawSignalWire(Graphics* g, Vector from, Vector to, int port, bool on, bool measuring = false);
     void OpenPowerGrid();
     void DrawPowerGrid(Graphics* g);
     std::string WorkshopWeatherText() const;

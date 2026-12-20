@@ -22,7 +22,7 @@ int ProfileAt(Vector point) {
 }
 }
 
-/** 用物料图标、实际去向和消费者解释方案；手动玩家无需先理解高低电平。 */
+/** 用物料图标、实际去向和消费者解释方案；手动玩家无需先理解信号切换。 */
 void WorkshopScene::DrawProfileCards(Graphics* g) {
     const auto& c = World().Cells()[mConfigMachine]; const int active = World().ActivePlan(mConfigMachine);
     const auto mouse = GameAPP::GetInstance().GetInputHandler().GetMousePosition();
@@ -35,7 +35,8 @@ void WorkshopScene::DrawProfileCards(Graphics* g) {
         g->FillRect(x, 210, 420, 212, hover && !locked ? glm::vec4(244, 238, 196, 255) : glm::vec4(218, 218, 175, 255));
         for (int edge = 0; edge < (active == plan ? 3 : 1); ++edge)
             g->DrawRect(x + edge, 210 + edge, 420 - edge * 2, 212 - edge * 2, active == plan ? kGreen : glm::vec4(157, 142, 97, 255));
-        Text(std::format("方案 {} · {}", plan + 1, locked ? "第 8 波后开放" : active == plan ? "正在使用" : c.inputs[1] >= 0 ? "等待电路切换" : "点击启用"), x + 18, 225, 20, kGreen);
+        const auto rule = c.inputs[1] < 0 ? "" : plan ? " · B 为真" : " · B 为假";
+        Text(std::format("方案 {}{} · {}", plan + 1, rule, locked ? "第 8 波后开放" : active == plan ? "正在使用" : c.inputs[1] >= 0 ? "等待切换" : "点击启用"), x + 18, 225, 20, kGreen);
         if (c.type == M::Cooler) {
             const auto raw = plan ? Workshop::Ammo::Melon : Workshop::Ammo::Pea;
             const auto product = plan ? Workshop::Ammo::IceMelon : Workshop::Ammo::Ice;
@@ -131,8 +132,11 @@ void WorkshopScene::DrawToolbarIcons(Graphics* g) {
     const auto drawButtonIcon = [&](const std::shared_ptr<Button>& button, const std::string& icon) {
         if (!button || button->IsSkipDraw()) return;
         const auto bounds = button->GetDrawBounds();
+        // 接线与查线按钮的文字较长，缩小图标给文字留出间距。
+        const bool compact = button == mWireAButton || button == mWireBButton || (button == mDisconnectButton && mTracedWire);
+        const float size = compact ? 16.f : iconSize;
         DrawUtilityIcon(g, icon, bounds.x + bounds.w * skinLeftMargin + iconInset,
-            bounds.y + (bounds.h - iconSize) / 2, iconSize);
+            bounds.y + (bounds.h - size) / 2, size);
     };
     const char* const controls[]{"pause", "start", "expand", "help", "reset", "back", "view",
         "inspect", "remove_tool", "rotate_tool", "wire_a_tool", "wire_b_tool", "disconnect_tool", "configure_tool", "fit"};

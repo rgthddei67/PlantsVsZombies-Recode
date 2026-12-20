@@ -45,7 +45,7 @@ void DrawGuideLine(Graphics* g, const std::string& text, float x, float y, float
     g->DrawText(text, font, size, color, x, y, scale);
 }
 struct Node { int topic; Vector pos; std::string label{}; };
-enum class Link { Material, Power, SignalA, SignalB };
+enum class Link { Material, Power, SignalA, SignalB, MeasureA };
 struct Edge { int from, to; Link kind = Link::Material; std::string label{}; };
 struct Lesson {
     std::string purpose;
@@ -67,6 +67,7 @@ void Chain(Lesson& lesson, std::initializer_list<int> topics, Link kind = Link::
     std::string caption;
     switch (kind) {
     case Link::SignalA: caption = Text("diagram.input_a"); break;
+    case Link::MeasureA: caption = Text("diagram.measure_a"); break;
     case Link::SignalB: caption = Text("diagram.input_b"); break;
     case Link::Power: caption = Text("diagram.power"); break;
     case Link::Material: break;
@@ -394,9 +395,9 @@ Lesson Explain(int topic, bool circuits) {
         break;
     case M::Counter:
         lesson = ReadLesson("guide.counter");
-        Chain(lesson, {Topic(M::Feeder), topic, Topic(M::Feeder)}, Link::SignalA);
+        Chain(lesson, {Topic(M::Feeder), topic, Topic(M::Feeder)}, Link::MeasureA);
         lesson.nodes[0].label = Text("diagram.feeder_count"); lesson.nodes[2].label = Text("diagram.feeder_select");
-        lesson.edges[0].label = Text("diagram.measure_a"); lesson.edges[1].kind = Link::SignalB; lesson.edges[1].label = Text("diagram.select_b");
+        lesson.edges[1].kind = Link::SignalB; lesson.edges[1].label = Text("diagram.select_b");
         break;
     case M::Cannon:
         lesson = ReadLesson("guide.cannon");
@@ -480,13 +481,17 @@ void WorkshopScene::OpenGuide(int topic, std::vector<int> unlocks) {
         builder.Button(std::array<const char*, 3>{"1 全部开启", "2 手动关闲线", "3 电路自动关"}[mode], Vector(286 + mode * 224.0f, 264), Vector(214, 34), 15,
             [this, mode] { ResetPowerDemo(mode); }, ResourceKeys::Textures::IMAGE_BUTTONSMALL, false);
     builder.Button("", Vector(689, 43), Vector(217, 34), 15, [this] { OpenPractice(RecommendedPracticeLesson(mGuideTopics[mGuidePage])); }, ResourceKeys::Textures::IMAGE_BUTTONSMALL, false);
+    builder.Button("A/B 接线演示", Vector(486, 43), Vector(188, 34), 16, [this] {
+        OpenSignalDemo(Workshop::TopicMachine(mGuideTopics[mGuidePage]));
+    }, ResourceKeys::Textures::IMAGE_BUTTONSMALL, false);
     mGuide = builder.Show();
+    mGuide->GetButton(17)->SetEnabled(World().Unlocked(M::Switch));
     if (newUnlocks) {
         std::vector<std::string> keys;
         for (int id : mGuideTopics) keys.push_back(Workshop::GuideKey(id));
         RememberTutorials(keys);
     }
-    for (int i = 0; i < 9 + kContentsRows; ++i) {
+    for (int i = 0; i < 10 + kContentsRows; ++i) {
         mGuide->GetButton(i)->SetTextColor(glm::vec4(255, 228, 142, 255));
         mGuide->GetButton(i)->SetHoverTextColor(glm::vec4(255, 250, 201, 255));
     }
@@ -606,7 +611,15 @@ void WorkshopScene::DrawGuide(Graphics* g) {
     g->FillRect(276, 312, 750, 192, glm::vec4(220, 224, 184, 255));
     DrawGuideLine(g, lesson.example, 291, 319, 1011, 16, kGreen);
     for (const auto& edge : lesson.edges) {
-        const auto source = lesson.nodes[edge.from].pos, target = lesson.nodes[edge.to].pos;
+        const auto source = lesson.nodes[edge.from].pos;
+        auto target = lesson.nodes[edge.to].pos;
+        const int port = edge.kind == Link::SignalB ? 1 : 0;
+        const bool measuring = edge.kind == Link::MeasureA;
+        const bool signal = measuring || edge.kind == Link::SignalA || edge.kind == Link::SignalB;
+        // 同一台设备的 A、B 口分上下两排，让相近斜率的连线也能各自落在完整的角标上。
+        if (signal && std::ranges::any_of(lesson.edges, [&](const Edge& other) {
+            return other.to == edge.to && other.kind == (port ? Link::SignalA : Link::SignalB);
+        })) target.y += port ? 12.f : -12.f;
         auto direction = target - source;
         const float length = std::sqrt(direction.x * direction.x + direction.y * direction.y);
         direction = direction * (1.0f / length);
@@ -615,16 +628,16 @@ void WorkshopScene::DrawGuide(Graphics* g) {
             if (down <= .8f) return 34.0f;
             return (27.0f + g->MeasureTextSize("Mg", ResourceKeys::Fonts::FONT_FZCQ, 13).y + 3.0f) / down;
         };
-        const auto start = source + direction * inset(direction.y), end = target - direction * inset(-direction.y);
-        const int port = edge.kind == Link::SignalB ? 1 : 0;
+        const auto start = source + direction * inset(direction.y);
+        const auto end = target - direction * (inset(-direction.y) + (measuring ? 6.f : 0.f));
         const bool powerWire = edge.kind == Link::Power;
-        const bool signal = edge.kind == Link::SignalA || edge.kind == Link::SignalB;
         const auto color = powerWire ? glm::vec4(177, 128, 20, 255) : signal ? SignalWireColor(port, false) : kGreen;
-        if (signal) DrawSignalWire(g, start, end, port, true);
+        if (signal) DrawSignalWire(g, start, end, port, true, measuring);
         else g->DrawLine(start.x, start.y, end.x, end.y, color);
         const Vector normal(-direction.y, direction.x);
-        const auto a = end - direction * 8 + normal * 4, b = end - direction * 8 - normal * 4;
-        g->DrawLine(a.x, a.y, end.x, end.y, color); g->DrawLine(b.x, b.y, end.x, end.y, color);
+        const auto tip = signal ? end - direction * (measuring ? 14.f : 9.f) : end;
+        const auto a = tip - direction * 8 + normal * 4, b = tip - direction * 8 - normal * 4;
+        g->DrawLine(a.x, a.y, tip.x, tip.y, color); g->DrawLine(b.x, b.y, tip.x, tip.y, color);
         const auto middle = (source + target) * .5f;
         Label(edge.label, middle.x + (std::abs(direction.y) > .8f ? 45 : -34), middle.y - 19, 12, color);
     }
@@ -639,12 +652,13 @@ void WorkshopScene::DrawGuide(Graphics* g) {
         Label(lesson.tip, 280, 508, 12);
         for (int i = 0; i < (World().Unlocked(M::Switch) ? 3 : 2); ++i) mGuide->GetButton(13 + i)->Draw(g);
     } else if (topic == Topic(M::PowerBox)) Label(Text("guide.legend.power"), 280, 508, 12);
-    else Label(std::any_of(lesson.edges.begin(), lesson.edges.end(), [](const Edge& edge) { return edge.kind == Link::SignalA || edge.kind == Link::SignalB; })
+    else Label(std::any_of(lesson.edges.begin(), lesson.edges.end(), [](const Edge& edge) { return edge.kind == Link::SignalA || edge.kind == Link::SignalB || edge.kind == Link::MeasureA; })
         ? Text("guide.legend.signal")
         : Text("guide.legend.material"), 280, 508, 12);
     Label(std::to_string(mGuidePage + 1) + " / " + std::to_string(mGuideTopics.size()) + "  " + Text("guide.footer"), 280, 542, 13);
     for (int i = 0; i < 5; ++i) mGuide->GetButton(i)->Draw(g);
     mGuide->GetButton(16)->Draw(g);
+    if (mGuide->GetButton(17)->IsEnabled()) mGuide->GetButton(17)->Draw(g);
     const int first = mGuidePage / kContentsRows * kContentsRows;
     for (int row = 0; row < kContentsRows && first + row < static_cast<int>(mGuideTopics.size()); ++row) mGuide->GetButton(5 + row)->Draw(g);
 }

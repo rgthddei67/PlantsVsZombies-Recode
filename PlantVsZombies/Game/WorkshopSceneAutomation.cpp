@@ -64,7 +64,8 @@ void WorkshopScene::DrawArtilleryConfig(Graphics* g) {
         const bool current = p == active;
         g->FillRect(x,166,410,99,current ? glm::vec4(217,235,185,255) : kPaper);
         g->DrawRect(x,166,410,99,current ? kGreen : glm::vec4(177,155,94,255));
-        Caption(std::format("方案 {}  ·  B {}{}",p+1,p ? "高" : "低",current ? "  ·  生效" : ""),x+16,181,17,current ? kGreen : kInk);
+        const auto rule = c.inputs[1] < 0 ? "手动" : p ? "B 为真" : "B 为假";
+        Caption(std::format("方案 {}  ·  {}{}",p+1,rule,current ? "  ·  生效" : ""),x+16,181,17,current ? kGreen : kInk);
         if (mortar) {
             const int r = p ? c.route2 : c.route;
             Caption(std::format("覆盖第 {} 至 {} 路",std::max(1,r),std::min(Rows,r+2)),x+196,225,16,kWired);
@@ -83,8 +84,9 @@ void WorkshopScene::DrawArtilleryConfig(Graphics* g) {
         : mortar && hits < c.setting ? "低于自动门槛" : "可以开火";
     Caption(std::format("当前可命中 {} 只    ·    {}",hits,notice),144,358,19,hits > 0 ? kGreen : kRust);
     Caption(std::format("全厂在场 {} / {} 台",World().BuiltCount(c.type),Describe(c.type).buildLimit),699,360,15,kWired);
-    Caption(c.inputs[0] < 0 ? "A 未接 · 仅手动" : World().PoweredSignal(mConfigMachine) ? "A 高 · 允许开火" : "自动待机或 A 低",410,411,16,kGreen);
-    Caption("A 高时自动开火，B 高选方案 2，B 低选方案 1。未接 B 可点按钮切换。",143,458,15);
+    Caption(c.inputs[0] < 0 ? "未接 A 口 · 仅手动" : !c.manual ? "自动开火已关闭"
+        : World().PoweredSignal(mConfigMachine) ? "A 为真 · 允许自动开火" : "A 为假 · 暂停自动开火",410,411,16,kGreen);
+    Caption("A 口管自动开火。B 口管选哪套方案，假选 1，真选 2。未接 B 时手动选择。",143,458,15);
     Caption(mortar ? std::format("手动可忽略门槛。左右各一格半，每发最多命中离爆心最近的 {} 只。",MortarMaxTargets) :
         "建议用两个指定兵种的探头接或门控制 A，高优先级的探头再直连 B。",143,486,15,kWired);
 }
@@ -123,7 +125,7 @@ void WorkshopScene::DrawFieldConfig(Graphics* g) {
     const auto charge = std::format("电池  {:.2f} / {:.2f} kWh",World().StoredElectricity(),World().StorageCapacity());
     g->FillRect(127,166,845,197,kPaper);
     if (IsProbe(type)) {
-        Caption(c.signal ? "信号输出    开（高）" : "信号输出    关（低）",140,131,17,c.signal ? kGreen : kInk);
+        Caption(std::string("信号输出  ") + SignalName(c.signal),140,131,17,c.signal ? kGreen : kInk);
         if (type == M::ChargeProbe) {
             Caption(charge,148,194,23,kGreen);
             Caption("检测全厂电池总量，电量回升到门槛就停止报警。",148,250,17);
@@ -173,8 +175,9 @@ void WorkshopScene::DrawFieldConfig(Graphics* g) {
             const float left = World().PlantCooldown(def.key,mConfigMachine);
             if (left > 0) cards += std::format("   {} {:.1f}秒",def.name,left);
         }
-        Caption(cards.empty() ? "A 口持续为高时自动请求。没有接线也能手动启动。" : "本机种植冷却"+cards,143,370,16);
-        Caption(c.inputs[0] < 0 ? "未接 A 口" : World().PoweredSignal(mConfigMachine) ? "收到启动信号" : "等待信号",390,410,16,kGreen);
+        Caption(cards.empty() ? "A 口为真时持续请求启动。未接线也能手动启动。" : "本机种植冷却"+cards,143,370,16);
+        Caption(c.inputs[0] < 0 ? "未接 A 口 · 仅手动" : !c.manual ? "自动启动已关闭"
+            : World().PoweredSignal(mConfigMachine) ? "A 为真 · 请求启动" : "A 为假 · 等待触发",390,410,16,kGreen);
         Caption(Workshop::Text(key+".example"),143,463,16);
     }
 }

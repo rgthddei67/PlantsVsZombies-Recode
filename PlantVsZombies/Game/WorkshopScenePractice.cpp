@@ -195,7 +195,8 @@ void WorkshopScene::DrawPractice(Graphics* g) {
         const auto& c = model.Cells()[i];
         for (int port = 0; port < 2; ++port) if (c.inputs[port] >= 0) {
             const auto from = Center(c.inputs[port]), to = Center(i);
-            DrawSignalWire(g, Vector(from.x, from.y - 24), Vector(to.x + (port ? 17 : -17), to.y - 24), port, model.Cells()[c.inputs[port]].signal);
+            DrawSignalWire(g, Vector(from.x, from.y - 24), Vector(to.x + (port ? 17 : -17), to.y - 24),
+                port, model.Cells()[c.inputs[port]].signal, Workshop::ReadsQuantity(c, port));
         }
     }
     const int selected = mPractice->Selected();

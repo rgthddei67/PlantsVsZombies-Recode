@@ -121,7 +121,7 @@ bool World::CommitSupport(int index) {
     if (c.type == Machine::Barrier) mBarrier[c.route] = spec.duration;
     return true;
 }
-/** 支援设备只认真实 A 高电平，未接线时等待手动指令，避免新建即耗电。 */
+/** 支援设备接到 A 口的真信号才允许自动启动，未接线时等待手动指令，避免新建即耗电。 */
 bool World::PoweredSignal(int i) const {
     return Valid(i) && mCells[i].manual && mCells[i].inputs[0] >= 0 && mCells[mCells[i].inputs[0]].signal;
 }
