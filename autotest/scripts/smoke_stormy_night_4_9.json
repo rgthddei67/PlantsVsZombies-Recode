@@ -77,6 +77,11 @@
     { "op": "assert_state", "path": "waveZombiePoints", "equals": 9000 },
     { "op": "set_spawn_paused", "value": true },
     { "op": "dump_state", "name": "stormy_night_4_9.json" },
+    { "op": "set_typhoon_weather_enabled", "value": false },
+    { "op": "wait_frames", "value": 5 },
+    { "op": "assert_state", "path": "weather.typhoonStrength", "equals": "NONE" },
+    { "op": "assert_state", "path": "weather.rainEffect", "equals": "RainHeavy" },
+    { "op": "assert_state", "path": "weather.stormyNightActive", "equals": true },
     { "op": "quit" }
   ]
 }

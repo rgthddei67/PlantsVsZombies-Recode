@@ -1,5 +1,7 @@
 #include "Game/Board/RoofRunoff.h"
 #include "Game/Board/FogWeather.h"
+#include "Game/Board/StormSiege.h"
+#include "Game/MiniGameDefinition.h"
 #include "Game/Board/WinterClimate.h"
 #include "Game/Board/NightRoofChargeCycle.h"
 #include "LevelDocumentValidation.h"
@@ -249,6 +251,38 @@ namespace {
         Check(LevelDocumentValidation::Validate(nlohmann::json::object(),error), "legacy optional fields accepted");
     }
 
+    /** 计时战按波间隔恢复，不能把损坏的编号截断成另一套合法攻势。 */
+    void TestStormValidation() {
+        using Json = nlohmann::json;
+        std::string error;
+        auto validate = [&](const Json& doc) {
+            return LevelDocumentValidation::Validate(doc, error, MiniGame::STORM_LEVEL);
+        };
+        Json saved = {{"stormPlan", 4}, {"maxWave", StormSiege::Waves}};
+        for (int wave = 0; wave <= StormSiege::Waves; ++wave) {
+            saved["currentWave"] = wave;
+            saved["zombieCountDown"] = StormSiege::WaveTime(wave + 1) - StormSiege::WaveTime(wave);
+            Check(validate(saved), "valid storm wave boundary");
+            saved["zombieCountDown"] = saved["zombieCountDown"].get<double>() + .001;
+            Check(!validate(saved), "countdown cannot cross the previous wave or continue past the finale");
+        }
+        saved["zombieCountDown"] = 0;
+        for (const char* key : {"stormPlan", "currentWave", "maxWave", "zombieCountDown"}) {
+            auto missing = saved;
+            missing.erase(key);
+            Check(!validate(missing), "storm clock and plan required");
+        }
+        for (const char* key : {"stormPlan", "currentWave", "maxWave"}) {
+            auto bad = saved;
+            bad[key] = saved[key].get<int>() + .5;
+            Check(!validate(bad), "fractional storm fields rejected");
+            bad[key] = (1ULL << 32) + saved[key].get<int>();
+            Check(!validate(bad), "oversized storm fields rejected before narrowing");
+        }
+        saved["stormPlan"] = nullptr;
+        Check(!validate(saved) && LevelDocumentValidation::Validate(saved, error), "legacy neutral plan is not a storm save");
+    }
+
     /** 各类身份空间独立；损坏身份必须预检拒绝，缺 ID 的旧档仍允许自动编号。 */
     void TestEntityIdentities() {
         using Json = nlohmann::json;
@@ -335,6 +369,7 @@ int main(int argc, char** argv) {
     TestWinterClimate();
     TestNightRoofCycle();
     TestLevelValidation();
+    TestStormValidation();
     TestEntityIdentities();
     TestFogWeather();
     TestWaveCounts();

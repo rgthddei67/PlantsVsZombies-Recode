@@ -421,6 +421,7 @@ struct AdaptiveMusicPlayer::Impl
 			std::lock_guard<std::mutex> lock(playbackMutex);
 			playback.reset();
 		}
+		audibleOutput.store(false, std::memory_order_relaxed);
 		paused.store(false, std::memory_order_relaxed);
 		tune = AdaptiveMusicTune::NONE;
 		currentTuneValue.store(static_cast<int>(AdaptiveMusicTune::NONE), std::memory_order_relaxed);
@@ -487,7 +488,10 @@ struct AdaptiveMusicPlayer::Impl
 	void Render(Uint8* stream, int length)
 	{
 		std::memset(stream, 0, static_cast<std::size_t>(length));
-		if (!playing.load(std::memory_order_relaxed) || paused.load(std::memory_order_relaxed)) return;
+		if (!playing.load(std::memory_order_relaxed) || paused.load(std::memory_order_relaxed)) {
+			audibleOutput.store(false, std::memory_order_relaxed);
+			return;
+		}
 		if (outputFormat != AUDIO_S16SYS || outputChannels != 2) return;
 
 		std::lock_guard<std::mutex> lock(playbackMutex);
@@ -801,7 +805,8 @@ void AdaptiveMusicPlayer::Pause(bool paused)
 
 bool AdaptiveMusicPlayer::HasAudibleOutput() const
 {
-	return IsPlaying() && mImpl->audibleOutput.load(std::memory_order_relaxed);
+	return IsPlaying() && !mImpl->paused.load(std::memory_order_relaxed)
+		&& mImpl->audibleOutput.load(std::memory_order_relaxed);
 }
 
 void AdaptiveMusicPlayer::SetVolume(float volume)

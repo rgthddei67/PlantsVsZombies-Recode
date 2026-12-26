@@ -654,6 +654,14 @@ void TestAnchorRootMigration() {
 
 int main() {
     {
+        nlohmann::json old = {{"schemaVersion",43},{"currentWave",8},{"zombieCountDown",3.25}};
+        std::string error;
+        Expect(SaveSchema::UpgradeLevelDocument(old,error) && old.at("stormPlan").is_null()
+            && old["currentWave"] == 8 && old["zombieCountDown"] == 3.25, "v43 migration preserves non-storm timing");
+        old["stormPlan"] = 3;
+        Expect(SaveSchema::UpgradeLevelDocument(old,error) && old["stormPlan"] == 3, "current storm plan is preserved");
+    }
+    {
         nlohmann::json old = {{"schemaVersion",42},{"sun",125},{"boardState",1}};
         std::string error;
         Expect(SaveSchema::UpgradeLevelDocument(old,error),"IZombie migration succeeds");

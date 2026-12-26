@@ -17,6 +17,13 @@ namespace {
 	constexpr float kDistantThunder = 0.17f; // 闷雷相对音效音量
 	constexpr int kPlanWeight = 3; // 本局主攻兵种的抽取权重倍率
 	constexpr int kStageWeight = 2; // 符合当前梯次的兵种权重倍率
+	struct WeatherPhase { float end; RainIntensity rain; };
+	constexpr WeatherPhase kPreludeWeather[] = {
+		{44.f, RainIntensity::CLEAR}, {78.f, RainIntensity::LIGHT},
+		{112.f, RainIntensity::CLEAR}, {137.f, RainIntensity::LIGHT},
+		{Prelude, RainIntensity::CLEAR}, {Calm, RainIntensity::MEDIUM},
+		{Assault, RainIntensity::CLEAR}
+	}; // 各段结束的绝对游戏秒数，晴天余时指向下一次起雨
 
 	/** 最初两梯限制精英，先让玩家看清正面冲击，再让侧翼切入。 */
 	bool IsElite(Z type)
@@ -184,15 +191,14 @@ float Board::GetStormSilhouetteFlash() const
 void Board::UpdateStormPreludeWeather(float deltaTime)
 {
 	const float t = GetStormElapsed();
-	const bool shower = (t >= 44.0f && t < 78.0f) || (t >= 112.0f && t < 137.0f);
-	const auto rain = t >= Calm ? RainIntensity::CLEAR : t >= Prelude ? RainIntensity::MEDIUM
-		: shower ? RainIntensity::LIGHT : RainIntensity::CLEAR;
-	const float until = t < 78.0f ? 78.0f : t < 137.0f ? 137.0f : Calm;
+	const auto phase = std::ranges::find_if(kPreludeWeather, [t](auto stage) { return t < stage.end; });
+	if (phase == std::end(kPreludeWeather)) return;
+	const auto [until, rain] = *phase;
 	if (rain != mRainIntensity) {
 		if (rain == RainIntensity::CLEAR) EndRain();
 		else BeginRain(rain, until - t, false, false, false);
 	}
-	mWeatherTimer = std::max(0.0f, (t >= Calm ? Assault : until) - t);
+	mWeatherTimer = until - t;
 	if (rain == RainIntensity::CLEAR) return;
 	if (!IsRainEffectEmitting()) {
 		mRainVisualActive = false;
@@ -213,11 +219,11 @@ void Board::UpdateStormSiege(float deltaTime)
 		if (mCurrentWave < Waves) mZombieCountDown -= overrun;
 	}
 	const float after = GetStormElapsed();
+	if (mCurrentWave < First && !mTrophySpawned) UpdateStormPreludeWeather(deltaTime);
 	const auto crossed = [before, after](float at) { return before < at && after >= at; };
 	if (crossed(Prelude + 13.0f) || crossed(Calm - 12.0f) || crossed(Flash + 0.8f))
 		AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_THUNDER, kDistantThunder);
 	if (crossed(Calm)) {
-		EndRain(); // 保留雨声和暗幕的自然淡出，避免与音乐同时截断。
 		mFogWeather.SetFixedWeather(FogWeatherIntensity::DENSE, Assault - Calm, true);
 	}
 	if (crossed(Assault)) {

@@ -1029,7 +1029,7 @@ void Board::FinishWeatherTransitionImmediately()
 	else StartRainAudio();
 }
 
-/** 总攻首波只执行一次：锁定大雨、大雾和强台风，并沿用强台风原有的一次阵风额度。 */
+/** 总攻首波只执行一次：锁定大雨、大雾，允许台风时再启动强台风和一次阵风。 */
 void Board::ActivateStormyNight()
 {
 	if (!IsStormyNightActive()) return;
@@ -1040,7 +1040,7 @@ void Board::ActivateStormyNight()
 	ClampStormyNightWaveCountdown();
 
 	BeginRain(RainIntensity::HEAVY, kStormyNightLockedDuration, false, false, false);
-	// 暴风雨夜与第 23 波同步骤然降临，玩法倍率不沿用普通天气的两秒渐变。
+	// 暴风雨夜与总攻同步骤然降临，玩法倍率不沿用普通天气的两秒渐变。
 	FinishWeatherTransitionImmediately();
 	mLightningTimer = 0.0f;
 	mWeakWeatherPhasesSinceHeavy = 0;
@@ -1050,6 +1050,7 @@ void Board::ActivateStormyNight()
 		FogWeatherIntensity::DENSE, kStormyNightLockedDuration, true));
 
 	StopTyphoon();
+	if (!SupportsTyphoon()) return;
 	mTyphoonStrength = TyphoonStrength::SEVERE;
 	mWindDirection = WindDirectionForRoll(0);
 	mTyphoonStrengthTimer = kStormyNightLockedDuration;
@@ -1093,7 +1094,13 @@ void Board::EnforceStormyNightWeather()
 	NotifyFogWeatherChange(mFogWeather.SetFixedWeather(
 		FogWeatherIntensity::DENSE, kStormyNightLockedDuration, false));
 
-	if (mTyphoonStrength != TyphoonStrength::SEVERE) {
+	// 总开关同样约束固定天气。关闭时不重抽风向，也不能每帧重启斜雨发射器。
+	if (!SupportsTyphoon()) {
+		if (HasTyphoon()) {
+			StopTyphoon();
+			RestartRainVisualForWindChange();
+		}
+	} else if (mTyphoonStrength != TyphoonStrength::SEVERE) {
 		const WindDirection preservedDirection = mWindDirection;
 		StopTyphoon();
 		mTyphoonStrength = TyphoonStrength::SEVERE;
@@ -1106,9 +1113,10 @@ void Board::EnforceStormyNightWeather()
 		mTyphoonGustsRemaining = 0;
 		mWindGustTimer = 0.0f;
 		mWindParticleTimer = 0.0f;
+		RefreshZombieWeatherSpeeds();
 		RestartRainVisualForWindChange();
 	}
-	mTyphoonStrengthTimer = kStormyNightLockedDuration;
+	if (HasTyphoon()) mTyphoonStrengthTimer = kStormyNightLockedDuration;
 	if (mStormyNightFlashPattern < 1 || mStormyNightFlashPattern > 3
 		|| mStormyNightFlashTimer <= 0.0f) {
 		ScheduleNextStormyNightFlash();
@@ -1190,6 +1198,10 @@ void Board::InitializeWeather()
 	mNightRoofHijackerWarningExtended = false;
 	mNightRoofHijackerFinalizing = false;
 	StopTyphoon();
+	if (MiniGame::IsStorm(mLevel)) {
+		UpdateStormPreludeWeather(0.0f);
+		return;
+	}
 	mWeatherTimer = SupportsWeather()
 		? GameRandom::Range(kFirstRainDelayMin, kFirstRainDelayMax)
 		: 0.0f;
@@ -2388,10 +2400,7 @@ void Board::UpdateWeather(float deltaTime)
 		return;
 	}
 	UpdateWeatherTransition(deltaTime);
-	if (MiniGame::IsStorm(mLevel)) {
-		if (!mTrophySpawned) UpdateStormPreludeWeather(deltaTime);
-		return;
-	}
+	if (MiniGame::IsStorm(mLevel)) return; // 前奏雨势随 UpdateStormSiege 的同一时钟切换。
 
 	// 每帧只推进当前阶段的倒计时。雨中归零会按当前强度决定续期、增强、衰减或放晴；
 	// CLEAR 阶段归零可继续晴天或进入新雨，雨链本身仍按资格形成有界循环。

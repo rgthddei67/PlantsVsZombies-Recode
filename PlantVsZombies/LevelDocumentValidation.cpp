@@ -1,4 +1,6 @@
 #include "LevelDocumentValidation.h"
+#include "Game/Board/StormSiege.h"
+#include "Game/MiniGameDefinition.h"
 #include <nlohmann/json.hpp>
 #include <cmath>
 #include <cstdint>
@@ -157,9 +159,34 @@ void EntityIDs(const Json& document, const char* key, const char* counter, std::
     if (next + automatic >= std::numeric_limits<int>::max())
         error = std::string("/") + counter + ": entity ID space exhausted";
 }
+
+/** 波次和余时共同决定暴风雨时钟，转换成 int 前先排除小数和超出范围的原始编号。 */
+bool ValidateStorm(const Json& document, std::string& error)
+{
+    Required(document, "stormPlan currentWave maxWave zombieCountDown", "", error);
+    if (!error.empty()) return false;
+    const auto& plan = document.at("stormPlan");
+    const auto& wave = document.at("currentWave");
+    const auto& maximum = document.at("maxWave");
+    if (!plan.is_number_integer() || plan < 0 || plan >= static_cast<int>(StormSiege::Plan::Count))
+        error = "/stormPlan: invalid attack plan";
+    else if (!wave.is_number_integer() || wave < 0 || wave > StormSiege::Waves)
+        error = "/currentWave: invalid storm wave";
+    else if (!maximum.is_number_integer() || maximum != StormSiege::Waves)
+        error = "/maxWave: invalid storm wave count";
+    else if (document.value("isSurvival", false))
+        error = "/isSurvival: unexpected survival mode";
+    else {
+        const int current = wave.get<int>();
+        const double remaining = document.at("zombieCountDown").get<double>();
+        if (remaining < 0 || remaining > StormSiege::WaveTime(current + 1) - StormSiege::WaveTime(current))
+            error = "/zombieCountDown: outside storm wave interval";
+    }
+    return error.empty();
+}
 }
 
-bool LevelDocumentValidation::Validate(const nlohmann::json& document, std::string& error)
+bool LevelDocumentValidation::Validate(const nlohmann::json& document, std::string& error, int level)
 {
     error.clear();
     if (!document.is_object()) { error = "/: expected object"; return false; }
@@ -231,6 +258,10 @@ bool LevelDocumentValidation::Validate(const nlohmann::json& document, std::stri
         "weatherForecastFailureActualTyphoonStrength weatherForecastFailureTimer weatherJammersSpawnedThisWave "
         "weatherPanelInterferenceTimer weatherTimer weatherTransitionTimer windDirection windDirectionTimer "
         "windGustTimer winterFrostVariant zombieCountDown ", Kind::Number, "", error);
+    if (!error.empty()) return false;
+    const auto plan = document.find("stormPlan");
+    if ((MiniGame::IsStorm(level) || (plan != document.end() && !plan->is_null()))
+        && !ValidateStorm(document, error)) return false;
     Fields(document,
         "bullets cards craters echoWaves goldenIceTrails groundRifts iceTrails ladders mowers pendingAuroraRifts "
         "pendingSnowHoleSpawns plants snowHoles spawnList sunTheftLedger suns survivalCardCooldowns "
