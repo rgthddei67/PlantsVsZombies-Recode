@@ -378,6 +378,18 @@ void ChooseCardUI::AddAllCard() {
 		SyncCardPageVisibility();
 		return;
 	}
+	if (mGameScene && MiniGame::IsStorm(mGameScene->GetBoard()->mLevel)) {
+		AddCard(PlantType::PLANT_PEASHOOTER);
+		for (int i = 1; i < MiniGame::STORM_CARD_END; ++i) {
+			const auto type = AdventureProgression::GetPlantReward(i);
+			if (type != AdventureProgression::NO_PLANT_REWARD && GameDataManager::GetInstance().HasPlant(type))
+				AddCard(type);
+		}
+		RefreshRestoreButtonState();
+		RefreshPageButtonState();
+		SyncCardPageVisibility();
+		return;
+	}
 	if (mGameScene && MiniGame::IsBrawl(mGameScene->GetBoard()->mLevel)) {
 		// 全兵种挑战从小游戏入口即可试玩；只临时提供已注册的植物卡，不改玩家解锁记录。
 		for (PlantType type : GameDataManager::GetInstance().GetAllPlantTypes())

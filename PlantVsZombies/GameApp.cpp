@@ -554,7 +554,7 @@ int GameAPP::Run()
 	// 测试音量仅覆盖本进程：普通 AutoTest 有音效无背景音乐，训练在加载场景前全静音。
 	if (mAutoTestMode) {
 		const bool muted = TestDriver::GetInstance().MuteAudio();
-		AudioSystem::SetMusicVolume(0.0f);
+		AudioSystem::SetMusicVolume(!muted && TestDriver::GetInstance().PlayTestMusic() ? 0.5f : 0.0f);
 		AudioSystem::SetMasterVolume(muted ? 0.0f : 1.0f);
 		AudioSystem::SetSoundVolume(muted ? 0.0f : 0.5f);
 	}
@@ -931,6 +931,7 @@ Background GameAPP::GetBackgroundID(int level) const
 		return definition->background;
 	}
 	if (IZombie::IsLevel(level)) return IZombie::Level(level).background;
+	if (MiniGame::IsStorm(level)) return Background::NIGHT_WATER_POOL;
 	if (MiniGame::IsBrawl(level)) return Background::HOT_COLD_STORAGE;
 	if (level >= 91 && level <= 99) return Background::WEATHER_STATION;
 	if (AdventureProgression::IsAdventureLevel(level)

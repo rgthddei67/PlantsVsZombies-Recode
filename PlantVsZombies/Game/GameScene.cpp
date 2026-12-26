@@ -7,6 +7,7 @@
 #include "SceneManager.h"
 #include "PlantAlmanacScene.h"
 #include "../ResourceManager.h"
+#include "../Reanimation/Animator.h"
 #include "./CardSlotManager.h"
 #include "IZombieCardBar.h"
 #include "../ResourceKeys.h"
@@ -337,6 +338,16 @@ namespace {
 		if (!board) return "天气预报：暂无";
 		if (board->IsWeatherPanelInterferenceActive()) {
 			return "气象信号受干扰";
+		}
+		if (MiniGame::IsStorm(board->mLevel)) {
+			const float t = board->GetStormElapsed();
+			const bool attack = t >= StormSiege::Assault;
+			if (t >= StormSiege::End) return board->mTrophySpawned ? "风雨已过" : "最后一波 · 清除残敌";
+			const int seconds = static_cast<int>(std::ceil((attack ? StormSiege::End : StormSiege::Assault) - t));
+			const char* label = attack ? "总攻剩余" : board->IsStormCalm() ? "风暴将至" : "距暴风雨";
+			char time[16];
+			std::snprintf(time, sizeof(time), "%02d:%02d", seconds / 60, seconds % 60);
+			return std::string(label) + "  " + time;
 		}
 		if (board->IsStormyNightForecastActive() || board->IsStormyNightActive()) {
 			return "天气预报：暴风雨";
@@ -885,6 +896,42 @@ void GameScene::DrawFog(Graphics* g) const
 	}
 }
 
+/** 远闪只映出雾墙深处的轮廓；不注册作战对象，也不改变路灯花的索敌边界。 */
+void GameScene::DrawStormSilhouettes(Graphics* g)
+{
+	const float flash = mBoard->GetStormSilhouetteFlash();
+	if (flash <= 0.0f) return;
+	auto& resources = ResourceManager::GetInstance();
+	if (!mStormSilhouette) {
+		mStormSilhouette = std::make_shared<Animator>(resources.GetReanimation(
+			ResourceKeys::Reanimations::REANIM_NORMAL_ZOMBIE));
+		mStormSilhouette->PlayTrack("anim_walk");
+		mStormSilhouette->SetTrackVisible("_ground", false);
+		mStormWalkStart = mStormSilhouette->GetCurrentFrame();
+	}
+	const float t = mBoard->GetStormElapsed() - StormSiege::Flash;
+	g->FillRect(0, 0, SCENE_WIDTH, SCENE_HEIGHT, glm::vec4(186, 215, 255, flash * 88));
+	const auto* mist = resources.GetTexture(ResourceKeys::Textures::IMAGE_FOG_PART_3, false);
+	// 远近三层各自错开队形和步相，借雾片遮住下肢，避免画成可精确数行的实体阵列。
+	for (int depth = 2; depth >= 0; --depth) {
+		for (int row = 0; row < mBoard->mRows; ++row) {
+			const auto center = mBoard->GetCellCenterPosition(row, mBoard->mColumns - 1);
+			const float front = center.x - 78.0f + 42.0f * std::sin(row * 4.1f + depth);
+			for (int i = 0; i <= depth + 1; ++i) {
+				const int seed = mBoard->GetFogTileVariant(31 + depth * 9 + row, 13 + i);
+				const float scale = 0.86f - depth * 0.17f + seed * 0.019f;
+				const float x = front + depth * 34 + i * (83 - depth * 17) + seed * 5 - t * (12 - depth * 3);
+				const float y = center.y + 25.0f + std::sin(seed + row * 1.4f) * 17 - depth * 11;
+				mStormSilhouette->SetDrawTint({ 14, 28, 48, static_cast<Uint8>(flash * (176 - depth * 45)) });
+				mStormSilhouette->SetCurrentFrame(mStormWalkStart + std::fmod(seed * 3 + t * 8.0f, 20.0f));
+				mStormSilhouette->Draw(g, x - 50.0f * scale, y - 134.0f * scale, scale);
+			}
+			g->DrawTexture(mist, front - 125, center.y - 87, 440, 184, 0.0f,
+				glm::vec4(180, 203, 229, flash * (165 + depth * 27)));
+		}
+	}
+}
+
 void GameScene::DrawWorldOverlay(Graphics* g)
 {
     if (mLevelLoadFailed) return;
@@ -902,6 +949,7 @@ void GameScene::DrawWorldOverlay(Graphics* g)
 	{
 		PROFILE_SCOPE("8b1.Draw_fog");
 		DrawFog(g);
+		if (mBoard->IsStormCalm()) DrawStormSilhouettes(g);
 	}
 	{
 		PROFILE_SCOPE("8b2.Draw_roofRunoff");
@@ -1545,10 +1593,23 @@ void GameScene::DrawWeatherPanel(Graphics* g) const
 			? StormyNightTextColor(alpha)
 			: RainIntensityTextColor(mBoard->GetRainIntensity(), alpha),
 		textX, kWeatherPanelY + 9.0f);
-	g->DrawText(forecastLine, ResourceKeys::Fonts::FONT_FZCQ, kWeatherForecastFontSize,
-		shadow, textX + 1.0f, kWeatherPanelY + 42.0f);
-	g->DrawText(forecastLine, ResourceKeys::Fonts::FONT_FZCQ, kWeatherForecastFontSize,
-		forecastColor, textX, kWeatherPanelY + 41.0f);
+	if (MiniGame::IsStorm(mBoard->mLevel) && mBoard->GetStormElapsed() < StormSiege::End) {
+		// 中文字体里的半角数字过小，单独用醒目的等高数字显示剩余时间。
+		const auto split = forecastLine.find("  ");
+		const auto label = forecastLine.substr(0, split);
+		const auto time = forecastLine.substr(split + 2);
+		const glm::vec4 digits = mBoard->IsStormCalm() ? glm::vec4(255, 180, 120, alpha)
+			: glm::vec4(255, 232, 168, alpha);
+		g->DrawText(label, ResourceKeys::Fonts::FONT_FZCQ, 19, shadow, textX + 1, kWeatherPanelY + 41);
+		g->DrawText(label, ResourceKeys::Fonts::FONT_FZCQ, 19, forecastColor, textX, kWeatherPanelY + 40);
+		g->DrawText(time, ResourceKeys::Fonts::FONT_CONTINUUMBOLD, 26, shadow, textX + 99, kWeatherPanelY + 39);
+		g->DrawText(time, ResourceKeys::Fonts::FONT_CONTINUUMBOLD, 26, digits, textX + 98, kWeatherPanelY + 38);
+	} else {
+		g->DrawText(forecastLine, ResourceKeys::Fonts::FONT_FZCQ, kWeatherForecastFontSize,
+			shadow, textX + 1.0f, kWeatherPanelY + 42.0f);
+		g->DrawText(forecastLine, ResourceKeys::Fonts::FONT_FZCQ, kWeatherForecastFontSize,
+			forecastColor, textX, kWeatherPanelY + 41.0f);
+	}
 
 	float detailLineY = kWeatherPanelY + 69.0f;
 	const std::string coldWaveLine = ColdWavePanelText(mBoard.get());
@@ -3744,7 +3805,8 @@ void GameScene::RestoreWeatherForecastFailure(float remaining,
 
 void GameScene::ShowCurrentWeatherNotice()
 {
-	if (mBoard && mBoard->IsWeatherPanelInterferenceActive()) return;
+	if (mBoard && (mBoard->IsWeatherPanelInterferenceActive()
+		|| (MiniGame::IsStorm(mBoard->mLevel) && mBoard->GetStormElapsed() >= StormSiege::Calm))) return;
 	mCurrentWeatherNoticeTimer = kCurrentWeatherNoticeDuration;
 }
 

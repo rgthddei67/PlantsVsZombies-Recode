@@ -299,6 +299,9 @@ private:
 	void DrawCobCannonTarget(Graphics* g) const;
 	void UpdateWeatherUi(float deltaTime);
 	void DrawFog(Graphics* g) const;
+	void DrawStormSilhouettes(Graphics* g);
+	std::shared_ptr<class Animator> mStormSilhouette;
+	float mStormWalkStart = 0.0f;
 	/** 在天气面板之外绘制冬日花园常驻温度计与玩法阈值。 */
 	void DrawWinterThermometer(Graphics* g) const;
 	/** 绘制极夜雪原三只与 Board 实数同源的常驻观测仪。 */

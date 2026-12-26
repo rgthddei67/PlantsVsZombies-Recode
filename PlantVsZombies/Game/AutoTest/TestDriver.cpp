@@ -63,6 +63,7 @@
 #include "../Sun.h"
 #include "../LawnMower.h"
 #include "../AudioSystem.h"
+#include "../AdaptiveMusicPlayer.h"
 #include "../Card.h"
 #include "../CardSlotManager.h"
 #include "../ShadowComponent.h"
@@ -854,6 +855,7 @@ bool TestDriver::LoadScript(const std::string& path) {
 		return false;
 	}
 	for (const auto& c : j["commands"]) mCommands.push_back(c);
+	mPlayTestMusic = j.value("playMusic", false);
 	mMuteAudio = j.value("muteAudio",false) || std::any_of(mCommands.begin(),mCommands.end(),
 		[](const auto& command) { return command.value("op",std::string()) == "commander_episode"; });
 	mInteractive = j.value("interactive", false);
@@ -4962,6 +4964,8 @@ bool TestDriver::BuildStateJson(const std::string& opName, nlohmann::json& out)
 		{ "loadedTextureCount", GameMessageBox::GetLoadedStandardSkinTextureCount() },
 	};
 	out["adaptiveMusic"] = {
+		{ "sceneGainPct", static_cast<int>(std::lround(AudioSystem::GetMusicSceneGain() * 100)) },
+		{ "audibleOutput", AdaptiveMusicPlayer::GetInstance().HasAudibleOutput() },
 		{ "volumePct", static_cast<int>(std::lround(AudioSystem::GetMusicVolume() * 100.0f)) },
 		{ "playing", AudioSystem::IsAdaptiveMusicPlaying() },
 		{ "currentTune", AudioSystem::GetAdaptiveMusicCurrentTune() },
@@ -6903,6 +6907,26 @@ bool TestDriver::BuildStateJson(const std::string& opName, nlohmann::json& out)
 	};
 	out["sun"] = board->GetSun();
 	out["miniGame"] = MiniGame::IsMiniGame(board->mLevel);
+	if (MiniGame::IsStorm(board->mLevel)) {
+		int current = 0;
+		std::array<bool, 6> occupied{};
+		for (int id : board->mEntityRegistry.GetAllZombieIDs()) {
+			const Zombie* z = board->mEntityRegistry.GetZombie(id);
+			if (!z || !z->IsActive() || z->mSpawnWave != board->GetCurrentWave()) continue;
+			++current;
+			if (z->mRow >= 0 && z->mRow < static_cast<int>(occupied.size())) occupied[z->mRow] = true;
+		}
+		out["stormSiege"] = {
+			{"currentWaveCount", current},
+			{"currentWaveRows", std::count(occupied.begin(), occupied.end(), true)},
+			{"elapsedMs", static_cast<int>(std::lround(board->GetStormElapsed() * 1000))},
+			{"plan", static_cast<int>(board->GetStormPlan())},
+			{"calm", board->IsStormCalm()},
+			{"flashPct", static_cast<int>(std::lround(board->GetStormSilhouetteFlash() * 100))},
+			{"silhouetteReady", ResourceManager::GetInstance().HasReanimation(ResourceKeys::Reanimations::REANIM_NORMAL_ZOMBIE)
+				&& ResourceManager::GetInstance().GetTexture(ResourceKeys::Textures::IMAGE_FOG_PART_3, false) != nullptr}
+		};
+	}
 	out["skySunCountdownMs"] =
 		static_cast<int>(std::lround(board->mSunCountDown * 1000.0f));
 	out["poolSunCountdownMs"] =

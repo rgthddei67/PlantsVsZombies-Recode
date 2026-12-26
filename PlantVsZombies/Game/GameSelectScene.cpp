@@ -254,6 +254,9 @@ void GameSelectScene::BuildDrawCommands()
 			DrawFittedCenteredText(gameApp, "大混战：冷藏站地图，3000 阳光，对手带 850 冰，兵种逐波解锁。",
 				650.0f, 402.0f, 710.0f, glm::vec4(46, 46, 84, 255),
 				ResourceKeys::Fonts::FONT_FZJZ, 23, 16);
+			DrawFittedCenteredText(gameApp, "暴风雨前的宁静：在雾中布阵 4 分钟，留足雾火，迎战 90 秒总攻！",
+				650.0f, 462.0f, 740.0f, glm::vec4(46, 46, 84, 255),
+				ResourceKeys::Fonts::FONT_FZJZ, 23, 16);
 		}
 		if (GetPageCount() > 1) {
 			const std::string pageText = std::to_string(mCurrentPage + 1) + " / "
@@ -276,6 +279,7 @@ void GameSelectScene::BuildAvailableLevels()
 	if (mSelectMode == SelectMode::MINIGAMES) {
 		mAvailableLevels.push_back(MiniGame::LAST_SAVINGS_LEVEL);
 		mAvailableLevels.push_back(MiniGame::BRAWL_LEVEL);
+		mAvailableLevels.push_back(MiniGame::STORM_LEVEL);
 		return;
 	}
 	if (mSelectMode == SelectMode::ADVENTURE) {

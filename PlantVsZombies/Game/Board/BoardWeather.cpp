@@ -760,11 +760,13 @@ float Board::GetRainOverlayAlpha() const
 
 bool Board::IsStormyNightForecastActive() const
 {
+	if (MiniGame::IsStorm(mLevel)) return mCurrentWave < StormSiege::First;
 	return mLevel == kStormyNightLevel && mCurrentWave == kStormyNightForecastWave;
 }
 
 bool Board::IsStormyNightActive() const
 {
+	if (MiniGame::IsStorm(mLevel)) return mCurrentWave >= StormSiege::First && !mTrophySpawned;
 	return mLevel == kStormyNightLevel && mCurrentWave >= kStormyNightStartWave;
 }
 
@@ -1027,14 +1029,14 @@ void Board::FinishWeatherTransitionImmediately()
 	else StartRainAudio();
 }
 
-/** 第 23 波只执行一次：锁定大雨、大雾和强台风，并沿用强台风原有的一次阵风额度。 */
+/** 总攻首波只执行一次：锁定大雨、大雾和强台风，并沿用强台风原有的一次阵风额度。 */
 void Board::ActivateStormyNight()
 {
 	if (!IsStormyNightActive()) return;
 	mStormyNightInitialized = true;
-	// C# 4-10 入场从 StormFlash2 的中段开始；此后再进入随机三节奏循环。
+	// 冒险从双倍时长闪光的中段开始；小游戏的雷声在时间边沿单独触发，直接从主闪亮部进入。
 	mStormyNightFlashPattern = 2;
-	mStormyNightFlashTimer = kStormFlashUnitSeconds;
+	mStormyNightFlashTimer = kStormFlashUnitSeconds * (MiniGame::IsStorm(mLevel) ? 1.96f : 1.0f);
 	ClampStormyNightWaveCountdown();
 
 	BeginRain(RainIntensity::HEAVY, kStormyNightLockedDuration, false, false, false);
@@ -2386,6 +2388,10 @@ void Board::UpdateWeather(float deltaTime)
 		return;
 	}
 	UpdateWeatherTransition(deltaTime);
+	if (MiniGame::IsStorm(mLevel)) {
+		if (!mTrophySpawned) UpdateStormPreludeWeather(deltaTime);
+		return;
+	}
 
 	// 每帧只推进当前阶段的倒计时。雨中归零会按当前强度决定续期、增强、衰减或放晴；
 	// CLEAR 阶段归零可继续晴天或进入新雨，雨链本身仍按资格形成有界循环。
@@ -2595,7 +2601,7 @@ TyphoonStrength Board::MaxEligibleTyphoon() const
 
 bool Board::SupportsWeather() const
 {
-    if (IsWorkshop()) return true;
+    if (IsWorkshop() || MiniGame::IsStorm(mLevel)) return true;
 	// 基础天气保留唯一的进度门槛：正式一大关不启用；
 	// 无尽默认启用，但极夜地形始终使用独立三仪表环境。
 	if (IsWeatherStation()) return true;

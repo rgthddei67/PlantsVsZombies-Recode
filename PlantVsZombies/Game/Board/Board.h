@@ -10,6 +10,7 @@
 #include "ColdStorageState.h"
 #include "Game/AI/ColdStorageObservedResponse.h"
 #include "../MiniGameDefinition.h"
+#include "StormSiege.h"
 #include "../IZombieRules.h"
 #ifndef _BOARD_H
 #define _BOARD_H
@@ -648,7 +649,12 @@ private:
 	bool mWeatherForecastReady = false; // true 表示公开预报与真实下一天气均已锁定、等待揭晓
 	bool mWeatherForecastDisrupted = false; // 当前雨雪及待生效台风预警已被隐藏；真实锁定结果仍保留
 	float mWeatherPanelInterferenceTimer = 0.0f; // 整个气象栏目主动黑障的可叠加剩余游戏秒；期间新广播也会被截获
-	bool mStormyNightInitialized = false; // 4-9 第 23 波暴风雨夜是否已经正式初始化，防读档重置阵风额度
+	StormSiege::Plan mStormPlan = StormSiege::Plan::Armor;
+	void BuildStormSpawnList();
+	void UpdateStormSiege(float deltaTime);
+	void UpdateStormPreludeWeather(float deltaTime);
+	int StormPickWeight(ZombieType type, int base) const;
+	bool mStormyNightInitialized = false; // 暴风雨夜只初始化一次，防读档重置阵风额度
 	int mStormyNightFlashPattern = 0;   // 原版 4-10 三种闪光节奏（1～3）；0 表示尚未启用
 	float mStormyNightFlashTimer = 0.0f; // 当前闪光节奏剩余游戏秒；黑屏等待也包含在此计时内
 	WinterClimate mWinterClimate; // 独占温度计划；雨雪表现与实体通知由 Board 协调
@@ -1068,9 +1074,15 @@ public:
 	bool IsPlantPausedByRoofRunoff(const Plant* plant) const;
 	/** 世界层蓝灰暗幕的 alpha（0..255）；UI 在暗幕之后绘制，不受影响。 */
 	float GetRainOverlayAlpha() const;
-	/** 4-9 第 22 波显示暴风雨预报，但尚不改变玩法天气。 */
+	/** 由波次与下一波余时反推战场进度，暂停、倍速和读档沿用同一个时钟。 */
+	float GetStormElapsed() const;
+	bool IsStormCalm() const;
+	float GetStormMusicGain() const;
+	float GetStormSilhouetteFlash() const;
+	StormSiege::Plan GetStormPlan() const { return mStormPlan; }
+	/** 4-9 第 22 波显示暴风雨预报，小游戏从开战起持续预报。 */
 	bool IsStormyNightForecastActive() const;
-	/** 4-9 第 23～30 波固定启用暴风雨夜。 */
+	/** 4-9 第 23～30 波和小游戏总攻期间固定启用暴风雨夜。 */
 	bool IsStormyNightActive() const;
 	bool IsStormyNightInitialized() const { return mStormyNightInitialized; }
 	int GetStormyNightFlashPattern() const { return mStormyNightFlashPattern; }

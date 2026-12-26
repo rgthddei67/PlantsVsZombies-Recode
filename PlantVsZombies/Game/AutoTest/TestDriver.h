@@ -100,7 +100,9 @@ public:
 	void OnSceneUpdated();
 	/** 显式批量评测可每个可见渲染帧推进多个原始固定步；普通/交互模式返回零。 */
 	int BatchStepsPerFrame() const { return mActive && !mInteractive ? mBatchSteps : 0; }
-	/** 训练脚本全静音；普通 AutoTest 默认只关闭背景音乐，不写玩家偏好。 */
+	/** 仅音频专项按脚本开启音乐，不写玩家偏好。 */
+	bool PlayTestMusic() const { return mPlayTestMusic; }
+	/** 训练脚本全静音，优先于试听开关。 */
 	bool MuteAudio() const { return mMuteAudio; }
 
 	/** 仅显式 AutoTest 命令可让下一次玩家档保存返回失败，全程保持真人档隔离。 */
@@ -189,6 +191,7 @@ private:
 	void AttemptCommanderDiagnosticPurchase(Board& board, nlohmann::json& record);
 	int mBatchSteps = 0;
 	bool mMuteAudio = false;
+	bool mPlayTestMusic = false;
 	int mEpisodeTicks = -1;
 	std::uint64_t mEpisodeSnapshotCaptureTicket=0; // 仅显式对战快照配图，不暂停或改变陪练动作
     bool mEpisodeSnapshotSaved=false; // 单段自然对战最多保存一次诊断快照，胜负已结束时不强行保存

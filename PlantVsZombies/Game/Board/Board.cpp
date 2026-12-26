@@ -240,6 +240,13 @@ Board::Board(BoardPresentation* presentation, Background background, int level)
 			ZombieType::ZOMBIE_POLEVAULTER, ZombieType::ZOMBIE_BUCKET,
 			ZombieType::ZOMBIE_NEWSPAPER, ZombieType::ZOMBIE_DOOR, ZombieType::ZOMBIE_FOOTBALL };
 	}
+	else if (MiniGame::IsStorm(mLevel)) {
+		mLevelName = std::string("小游戏：") + MiniGame::STORM_NAME;
+		mMaxWave = StormSiege::Waves;
+		mZombieCountDown = StormSiege::WaveTime(1);
+		mStormPlan = static_cast<StormSiege::Plan>(GameRandom::Range(0, static_cast<int>(StormSiege::Plan::Count) - 1));
+		BuildStormSpawnList();
+	}
 	else if (MiniGame::IsBrawl(mLevel)) {
 		mLevelName = std::string("小游戏：") + MiniGame::BRAWL_NAME;
 		mSun = MiniGame::BRAWL_INITIAL_SUN;
@@ -1581,6 +1588,7 @@ void Board::CreateTrophy(const Vector& position)
 {
 	if (mTrophySpawned) return;
 	mTrophySpawned = true;
+	if (MiniGame::IsStorm(mLevel) && mRainIntensity != RainIntensity::CLEAR) EndRain();
 	auto trophy = GameObjectManager::GetInstance().CreateGameObjectAsShared<Trophy>(
 		LAYER_GAME_COIN, this, position);
 	mTrophy = trophy;
@@ -2679,6 +2687,11 @@ void Board::UpdateLevel()
 		return;
 	}
 
+	if (MiniGame::IsStorm(mLevel)) {
+		UpdateStormSiege(deltaTime);
+		return;
+	}
+
 	if (mCurrentWave >= mMaxWave)
 	{
 		return;
@@ -2749,7 +2762,9 @@ void Board::SummonNextWave()
 	ActivatePolarFinalWaveImmediately();
 	// 在本波任何候选解析前承接冷却，保证整个波次（含稍后的显式正式候选）都保持封锁。
 	AdvanceHijackerSpawnCooldownForNewWave();
-	mZombieCountDown = IsStormyNightActive()
+	if (MiniGame::IsStorm(mLevel)) {
+		mZombieCountDown = StormSiege::WaveTime(mCurrentWave + 1) - StormSiege::WaveTime(mCurrentWave);
+	} else mZombieCountDown = IsStormyNightActive()
 		? kStormyNightNextWaveSeconds : (MiniGame::IsLastSavings(mLevel)
 			? MiniGame::WAVE_SECONDS : NEXTWAVE_COUNT_MAX);
 	if (IsStormyNightActive() && !mStormyNightInitialized) {
@@ -2774,7 +2789,7 @@ void Board::SummonNextWave()
 				2.0f,
 				0.4f);
 	}
-	if (mCurrentWave % 10 == 0)
+	if (mCurrentWave % 10 == 0 && !MiniGame::IsStorm(mLevel))
 	{
 		AudioSystem::PlaySound(ResourceKeys::Sounds::SOUND_AFTERHUGEWAVE, 0.7f);
 	}
@@ -3068,6 +3083,7 @@ inline int Board::SelectSpawnRow(ZombieType type, int wave)
 inline int Board::GetSurvivalPickWeight(ZombieType type) const
 {
 	int base = GameDataManager::GetInstance().GetZombieWeight(type);
+	if (MiniGame::IsStorm(mLevel)) return StormPickWeight(type, base);
 	// 水岸收官用抽中概率强调两个复习段，不改变品种预算成本、登场门槛或数量上限。
 	if (!mIsSurvival && mLevel == AdventureProgression::AREA_TWELVE_FINAL_LEVEL) {
 		const bool armorReview = mCurrentWave >= 11 && mCurrentWave <= 20
@@ -3306,6 +3322,32 @@ inline void Board::TrySummonZombie()
 
 	int remainingPoints = CalculateWaveZombiePoints();
 	int zombiesSpawned = 0;
+	if (MiniGame::IsStorm(mLevel) && mCurrentWave >= StormSiege::First) {
+		// 分段首批先铺满六路，再让随机主攻兵种补上纵深。前锋从最后一格以外入场，
+		// 避免第一声雷后仍要等整队从屏幕外走进来，也不给水路硬塞陆地单位。
+		const int ranks = StormSiege::VanguardRanks(mCurrentWave);
+		for (int rank = 0; rank < ranks; ++rank) {
+			const float front = SCENE_WIDTH - (0.72f - rank * 0.54f) * CELL_COLLIDER_SIZE_X;
+			for (int row = 0; row < mRows; ++row) {
+				ZombieType type = ZombieType::ZOMBIE_NORMAL;
+				if (rank == 0) {
+					if (IsPoolRow(row) && mCurrentWave >= StormSiege::Second)
+						type = ZombieType::ZOMBIE_DOLPHIN_RIDER;
+					else if (!IsPoolRow(row) && (row + mCurrentWave) % 2 == 0)
+						type = ZombieType::ZOMBIE_FOOTBALL;
+					else type = ZombieType::ZOMBIE_TRAFFIC_CONE;
+				}
+				const int cost = GameDataManager::GetInstance().GetZombieWeight(type);
+				if (cost > remainingPoints || !IsNaturalWaveSpawnRowCompatible(type, row)) continue;
+				const ZombieType actual = ResolveWaveZombieType(type);
+				if (actual == ZombieType::NUM_ZOMBIE_TYPES) continue;
+				if (CreateOrQueueWaveZombie(actual, row, front + GameRandom::Range(-10.0f, 10.0f))) {
+					remainingPoints -= cost;
+					++zombiesSpawned;
+				}
+			}
+		}
+	}
     // 荷伞教学保底仍走正式预算及每波/同时双重上限。
     if (!mIsSurvival && mLevel == LotusParasolRules::TutorialLevel
         && mCurrentWave == LotusParasolRules::FirstWave) {
@@ -3346,8 +3388,11 @@ inline void Board::TrySummonZombie()
         }
     }
 	int candidatesExamined = 0;
+	// 计时战的尾数不足一只时结束本批，避免通用兜底反复抽取并额外添兵。
+	const int minimumPoints = MiniGame::IsStorm(mLevel)
+		? GameDataManager::GetInstance().GetZombieWeight(GetCheapestZombie()) : 1;
 
-	while (remainingPoints > 0 && zombiesSpawned < MAX_ZOMBIES_PER_WAVE
+	while (remainingPoints >= minimumPoints && zombiesSpawned < MAX_ZOMBIES_PER_WAVE
 		&& candidatesExamined < kWaveCandidateAttemptLimit)
 	{
 		++candidatesExamined;
@@ -3425,6 +3470,9 @@ float Board::GetMistFuelHeavyCarrierBonus() const
 void Board::AssignMistFuelReward(Zombie* zombie)
 {
 	if (!zombie || !SupportsPlanternMechanics()) return;
+	// 总攻每两波只有第一波可分配一团。限制出生分配，不挡住前几波迟来的击杀补给。
+	if (MiniGame::IsStorm(mLevel) && mCurrentWave >= StormSiege::First
+		&& ((mCurrentWave - StormSiege::First) % 2 != 0 || mMistFuelAssignedThisWave > 0)) return;
 	const int rewardAmount = GetMistFuelRewardAmount();
 	if (mMistFuelAssignedThisWave + rewardAmount > GetMistFuelWaveBudget()) return;
 
@@ -3447,12 +3495,14 @@ void Board::AssignMistFuelReward(Zombie* zombie)
 inline int Board::CalculateWaveZombiePoints(int wave) const
 {
 	if (wave < 0) wave = mCurrentWave;
-	// 基础点数
-	float points = (static_cast<float>(wave) / 3 + 1.0f) * 1000.0f;
-
 	// 专属模式固定以难度1为基准，不再叠乘菜单难度；地图与生存轮次修正照常保留。
-	points *= (mHxyModeEnabled ? kHxyWaveBudgetMultiplier
-		: static_cast<float>(GameAPP::GetInstance().Difficulty)) * 0.5f;
+	const float scale = mHxyModeEnabled ? kHxyWaveBudgetMultiplier
+		: static_cast<float>(GameAPP::GetInstance().Difficulty);
+	if (MiniGame::IsStorm(mLevel)) {
+		return StormSiege::WaveBudget(wave, scale);
+	}
+	float points = (static_cast<float>(wave) / 3 + 1.0f) * 1000.0f;
+	points *= scale * 0.5f;
 	if (IsStormyNightActive()) {
 		points *= kStormyNightWavePointMultiplier;
 	}
@@ -3750,7 +3800,7 @@ void Board::PrepareBackgroundMusic()
 
 void Board::PlayBackgroundMusic()
 {
-	AudioSystem::PlayMusic(BackgroundMusicKey(mBackGround), -1);
+	AudioSystem::PlayMusic(BackgroundMusicKey(mBackGround), -1, GetStormMusicGain());
 }
 
 void Board::GameOver()

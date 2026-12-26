@@ -559,6 +559,7 @@ bool GameInfoSaver::SerializeLevelDocument(Board* board, CardSlotManager* manage
 	}
 	j["nextDiscontinuousTransactionID"] = board->mNextDiscontinuousTransactionID;
 	j["dawnNavigationTimer"] = board->mDawnNavigationTimer;
+	if (MiniGame::IsStorm(board->mLevel)) j["stormPlan"] = static_cast<int>(board->mStormPlan);
 	j["stormyNightInitialized"] = board->mStormyNightInitialized;
 	j["stormyNightFlashPattern"] = board->mStormyNightFlashPattern;
 	j["stormyNightFlashTimer"] = board->mStormyNightFlashTimer;
@@ -1536,6 +1537,21 @@ void GameInfoSaver::RestoreBoardDocument(Board* board, const nlohmann::json& j)
 	board->mRainVisualActive = false;   // 粒子不入存档，StartGame 按剩余时间重建
 	board->mMaxWave = board->IsColdStorage() ? 0 : j.value("maxWave", 10);
 	board->mZombieCountDown = j.value("zombieCountDown", 20.0f);
+	if (MiniGame::IsStorm(board->mLevel)) {
+		const int plan = j.at("stormPlan").get<int>();
+		if (plan < 0 || plan >= static_cast<int>(StormSiege::Plan::Count)
+			|| board->mMaxWave != StormSiege::Waves || board->mCurrentWave < 0
+			|| board->mCurrentWave > StormSiege::Waves || board->mZombieCountDown < 0.0f
+			|| board->mZombieCountDown > StormSiege::WaveTime(board->mCurrentWave + 1)
+				- StormSiege::WaveTime(board->mCurrentWave) + 0.01f)
+			throw std::runtime_error("暴风雨前的宁静进攻计划或时间无效");
+		board->mStormPlan = static_cast<StormSiege::Plan>(plan);
+		board->BuildStormSpawnList();
+		if (board->mBoardState == BoardState::CHOOSE_CARD) {
+			board->DestroyPreviewZombies();
+			board->CreatePreviewZombies();
+		}
+	}
 	board->mTotalZombieHP = j.value("totalZombieHP", 0LL);
 	board->mCurrectWaveZombieHP = j.value("currentWaveZombieHP", 0LL);
 	board->mNextWaveSpawnZombieHP = j.value("nextWaveSpawnZombieHP", 0LL);

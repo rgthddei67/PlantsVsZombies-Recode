@@ -68,7 +68,10 @@ public:
 
 	/** 在不打断当前音乐的前提下，后台预构建关卡动态音乐。 */
 	static void PrepareMusic(const std::string& musicKey);
-	static void PlayMusic(const std::string& musicKey, int loops = -1);
+	static void PlayMusic(const std::string& musicKey, int loops = -1, float sceneGain = 1.0f);
+	/** 临时压低当前曲目，换曲复位；不影响玩家音量、音效和曲目进度。 */
+	static void SetMusicSceneGain(float gain);
+	static float GetMusicSceneGain();
 	static void StopMusic();
 	static void PauseMusic();
 	static void ResumeMusic();

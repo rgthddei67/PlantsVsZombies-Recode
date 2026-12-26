@@ -5,7 +5,7 @@
 
 namespace SaveSchema {
 	inline constexpr int kCurrentPlayerVersion = 16;
-	inline constexpr int kCurrentLevelVersion = 43;
+	inline constexpr int kCurrentLevelVersion = 44;
 
 	/**
 	 * 将玩家配置文档事务式升级到当前结构。

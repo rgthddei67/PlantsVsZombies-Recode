@@ -94,7 +94,7 @@ void Board::UpdateFog(float deltaTime)
 {
 	if (!IsFogWeatherInitialized() || deltaTime <= 0.0f || !SupportsStageFog()) return;
 	// 暴风雨夜把大雾锁到通关；驱散、漂移与逐格 alpha 仍走原有唯一结算链。
-	if (!IsStormyNightActive()) UpdateFogWeather(deltaTime);
+	if (!IsStormyNightActive() && !IsStormCalm()) UpdateFogWeather(deltaTime);
 	UpdateFogDispersal(deltaTime);
 	UpdateFogCellAlpha(deltaTime, false);
 	mFogWeather.AdvanceAnimation(deltaTime);
@@ -139,7 +139,7 @@ bool Board::SupportsPlanternMechanics() const
 {
 	if (!SupportsStageFog()) return false;
 	// 4-1 仍只教学基础雾；固定复用关卡始终包含路灯花燃料、照明、索敌与雾火闭环。
-	return AdventureProgression::HasLevelSpecificFogMechanics(mLevel)
+	return MiniGame::IsStorm(mLevel) || AdventureProgression::HasLevelSpecificFogMechanics(mLevel)
 		|| AdventureProgression::GetLevelNumberInArea(mLevel) >= 2;
 }
 
@@ -154,6 +154,7 @@ int Board::GetBaseFogLeftColumn() const
 {
 	if (!SupportsStageFog()) return mColumns;
 	if (IsWeatherStation()) return std::max(0,mColumns-4);
+	if (MiniGame::IsStorm(mLevel)) return std::min(4, mColumns - 1);
 	const int levelInArea = AdventureProgression::GetLevelNumberInArea(mLevel);
 	if (levelInArea <= 1) return std::min(6, mColumns - 1);
 	if (levelInArea <= 6) return std::min(5, mColumns - 1);

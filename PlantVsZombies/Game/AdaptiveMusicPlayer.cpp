@@ -130,6 +130,7 @@ struct AdaptiveMusicPlayer::Impl
 	std::atomic<bool> playing{ false };
 	std::atomic<bool> paused{ false };
 	std::atomic<float> musicVolume{ 1.0f };
+	std::atomic<bool> audibleOutput{ false };
 	std::atomic<float> mainVolume{ 1.0f };
 	std::atomic<float> drumsVolume{ 0.0f };
 	std::atomic<float> hihatsVolume{ 0.0f };
@@ -545,6 +546,9 @@ struct AdaptiveMusicPlayer::Impl
 				playback->mixedBuffer[sample] * overallVolume, -1.0f, 1.0f);
 			output[sample] = static_cast<std::int16_t>(std::lround(scaled * 32767.0f));
 		}
+		const auto end = output + playback->mixedBuffer.size();
+		audibleOutput.store(overallVolume > 0.0f && std::any_of(output, end,
+			[](std::int16_t value) { return value != 0; }), std::memory_order_relaxed);
 	}
 
 	void ResetBurstState()
@@ -793,6 +797,11 @@ void AdaptiveMusicPlayer::Shutdown()
 void AdaptiveMusicPlayer::Pause(bool paused)
 {
 	mImpl->paused.store(paused, std::memory_order_relaxed);
+}
+
+bool AdaptiveMusicPlayer::HasAudibleOutput() const
+{
+	return IsPlaying() && mImpl->audibleOutput.load(std::memory_order_relaxed);
 }
 
 void AdaptiveMusicPlayer::SetVolume(float volume)

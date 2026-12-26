@@ -684,6 +684,10 @@ namespace {
 				// 旧关卡没有玩家僵尸卡组与脑子；中性空值不能把旧冒险档变成解谜局。
 				if (kind == DocumentKind::Level) upgraded["izombie"] = nullptr;
 				version = 43; upgraded["schemaVersion"] = version; break;
+			case 43:
+				// 旧局不属于新小游戏，无进攻倾向。时钟继续使用 currentWave 和 zombieCountDown。
+				if (kind == DocumentKind::Level) upgraded["stormPlan"] = nullptr;
+				version = 44; upgraded["schemaVersion"] = version; break;
 			default:
 				error = std::string(documentName) + "存档缺少迁移路径";
 				return false;

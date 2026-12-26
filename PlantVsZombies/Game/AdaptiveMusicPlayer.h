@@ -28,6 +28,8 @@ public:
 	void Shutdown();
 	void Pause(bool paused);
 	void SetVolume(float volume);
+	/** 最近一次混音回调是否有非零输出，供 AutoTest 验收静音边界。 */
+	bool HasAudibleOutput() const;
 
 	void Update(float deltaTime, int hostileZombieCount);
 	void StartBurst();

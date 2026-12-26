@@ -16,6 +16,8 @@ namespace
 			&& Mix_GetChunk(channel) == chunk;
 	}
 
+	float musicSceneGain = 1.0f; // 当前场景音乐增益，1 为玩家设置原值
+
 	/** SDL_mixer 会跨播放保留声道音量；回收低音量环境声道时必须恢复默认值。 */
 	void ResetChannelVolume(int channel)
 	{
@@ -214,15 +216,16 @@ void AudioSystem::PrepareMusic(const std::string& musicKey)
 }
 
 // 播放音乐（带音量控制）
-void AudioSystem::PlayMusic(const std::string& musicKey, int loops)
+void AudioSystem::PlayMusic(const std::string& musicKey, int loops, float sceneGain)
 {
+	musicSceneGain = std::clamp(sceneGain, 0.0f, 1.0f);
 	if (!IsAudioAvailable()) return;
 
 	auto& adaptiveMusic = AdaptiveMusicPlayer::GetInstance();
 	const AdaptiveMusicTune tune = GetAdaptiveTune(musicKey);
 	if (tune != AdaptiveMusicTune::NONE)
 	{
-		adaptiveMusic.SetVolume(masterVolume * musicVolume);
+		adaptiveMusic.SetVolume(masterVolume * musicVolume * musicSceneGain);
 		if (adaptiveMusic.Play(tune)) return;
 	}
 	else
@@ -236,11 +239,27 @@ void AudioSystem::PlayMusic(const std::string& musicKey, int loops)
 	if (music)
 	{
 		// 计算最终音量：主音量 × 音乐音量
-		int finalVolume = static_cast<int>(MIX_MAX_VOLUME * masterVolume * musicVolume);
+		int finalVolume = static_cast<int>(MIX_MAX_VOLUME * masterVolume * musicVolume * musicSceneGain);
 
 		Mix_VolumeMusic(finalVolume);
 		Mix_PlayMusic(music, loops);
 	}
+}
+
+float AudioSystem::GetMusicSceneGain()
+{
+	return musicSceneGain;
+}
+
+void AudioSystem::SetMusicSceneGain(float gain)
+{
+	gain = std::clamp(gain, 0.0f, 1.0f);
+	if (musicSceneGain == gain) return;
+	musicSceneGain = gain;
+	if (!IsAudioAvailable()) return;
+	const float volume = masterVolume * musicVolume * gain;
+	AdaptiveMusicPlayer::GetInstance().SetVolume(volume);
+	Mix_VolumeMusic(static_cast<int>(MIX_MAX_VOLUME * volume));
 }
 
 void AudioSystem::StopMusic()
@@ -376,9 +395,9 @@ void AudioSystem::UpdateVolume()
 	if (!IsAudioAvailable()) return;
 
 	// 更新音乐音量
-	int musicVol = static_cast<int>(MIX_MAX_VOLUME * masterVolume * musicVolume);
+	int musicVol = static_cast<int>(MIX_MAX_VOLUME * masterVolume * musicVolume * musicSceneGain);
 	Mix_VolumeMusic(musicVol);
-	AdaptiveMusicPlayer::GetInstance().SetVolume(masterVolume * musicVolume);
+	AdaptiveMusicPlayer::GetInstance().SetVolume(masterVolume * musicVolume * musicSceneGain);
 
 	// 循环环境音会跨越设置面板中的音量调整，需按各自请求音量同步声道；
 	// 一次性音效播放完即回收，不在这里追踪。
