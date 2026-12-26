@@ -242,6 +242,7 @@ Board::Board(BoardPresentation* presentation, Background background, int level)
 	}
 	else if (MiniGame::IsStorm(mLevel)) {
 		mLevelName = std::string("小游戏：") + MiniGame::STORM_NAME;
+		mSun = MiniGame::STORM_INITIAL_SUN;
 		mMaxWave = StormSiege::Waves;
 		mZombieCountDown = StormSiege::WaveTime(1);
 		mStormPlan = static_cast<StormSiege::Plan>(GameRandom::Range(0, static_cast<int>(StormSiege::Plan::Count) - 1));

@@ -12,6 +12,7 @@ inline constexpr int STORM_CARD_END = 4 * AdventureProgression::LEVELS_PER_AREA;
 inline constexpr const char* STORM_NAME = "暴风雨前的宁静";
 inline constexpr int INITIAL_SUN = 3000; // 最后的家底整局唯一阳光预算
 inline constexpr int BRAWL_INITIAL_SUN = 3000; // 大混战开局阳光，之后沿用冷藏站正常经济
+inline constexpr int STORM_INITIAL_SUN = 1000; // 暴风雨前的宁静新局基础阳光，续局沿用存档余额
 inline constexpr int BRAWL_ENEMY_ICE = 850; // 大混战敌方固定初始冰块，不按难度放大
 inline constexpr int WAVES = 10; // 清理第十波全部敌人后通关
 inline constexpr float PREPARATION_SECONDS = 60.0f; // 首波前可自由布阵的游戏秒数
