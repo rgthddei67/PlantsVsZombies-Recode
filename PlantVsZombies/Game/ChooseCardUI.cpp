@@ -268,6 +268,18 @@ void ChooseCardUI::Draw(Graphics* g) {
 				{245, 216, 169, 255}, ResourceKeys::Fonts::FONT_FZJZ, 20);
 		}
 	}
+	// 在两位援军脚下提示本局打法，翻页时仍可对照选卡，不遮挡模仿者弹窗。
+	if (mGameScene && MiniGame::IsStorm(mGameScene->GetBoard()->mLevel) && !mImitaterDialogOpen) {
+		const auto& pair = StormSiege::GetReinforcements(mGameScene->GetBoard()->GetStormPlan());
+		const auto pos = g->LogicalToWorld(742.0f, 506.0f);
+		g->FillRect(pos.x + 3, pos.y + 4, 344, 78, { 0, 0, 0, 88 });
+		g->FillRect(pos.x, pos.y, 344, 78, { 22, 29, 54, 231 });
+		g->DrawRect(pos.x, pos.y, 344, 78, { 122, 151, 186, 220 });
+		g->FillRect(pos.x, pos.y, 4, 78, { 238, 180, 79, 255 });
+		g->DrawText(pair.title, ResourceKeys::Fonts::FONT_FZCQ, 21, { 255, 212, 120, 255 }, pos.x + 15, pos.y + 10);
+		g->DrawText(pair.names, ResourceKeys::Fonts::FONT_FZCQ, 17, { 224, 237, 255, 255 }, pos.x + 118, pos.y + 13);
+		g->DrawText(pair.hint, ResourceKeys::Fonts::FONT_FZCQ, 15, { 181, 211, 241, 255 }, pos.x + 15, pos.y + 45);
+	}
 	// 原版 AddOn 属于 SeedChooser 背景：模仿卡飞到卡槽后，右侧木框仍留在原处。
 	if (mImitaterAddOnTexture && mImitaterCard) {
 		const Vector addOn = g->LogicalToWorld(kImitaterAddOnX, kImitaterAddOnY);
@@ -379,12 +391,15 @@ void ChooseCardUI::AddAllCard() {
 		return;
 	}
 	if (mGameScene && MiniGame::IsStorm(mGameScene->GetBoard()->mLevel)) {
-		AddCard(PlantType::PLANT_PEASHOOTER);
-		for (int i = 1; i < MiniGame::STORM_CARD_END; ++i) {
-			const auto type = AdventureProgression::GetPlantReward(i);
-			if (type != AdventureProgression::NO_PLANT_REWARD && GameDataManager::GetInstance().HasPlant(type))
-				AddCard(type);
-		}
+		// 先按奖励顺序排列，保留熟悉的首屏；没有冒险奖励关的常规卡也可临时试玩。
+		const auto& data = GameDataManager::GetInstance();
+		const auto addAvailable = [&](PlantType type) {
+			if (data.HasPlant(type) && MiniGame::AllowsPlant(MiniGame::STORM_LEVEL, type)
+				&& !FindCardByType(type)) AddCard(type);
+		};
+		addAvailable(PlantType::PLANT_PEASHOOTER);
+		for (PlantType type : AdventureProgression::PLANT_REWARD_BY_LEVEL) addAvailable(type);
+		for (PlantType type : data.GetAllPlantTypes()) addAvailable(type);
 		RefreshRestoreButtonState();
 		RefreshPageButtonState();
 		SyncCardPageVisibility();

@@ -1,5 +1,7 @@
 #include "Board.h"
 #include "Game/AudioSystem.h"
+#include "Game/Plant/GameDataManager.h"
+#include "GameRandom.h"
 #include "ResourceKeys.h"
 #include "GameApp.h"
 
@@ -25,7 +27,25 @@ namespace {
 	}
 }
 
-/** 共同兵种构成三段攻势，追加本局特色兵种；预览与随机选型使用同一份名单。 */
+const StormSiege::Reinforcements& StormSiege::GetReinforcements(Plan plan)
+{
+	static constexpr Reinforcements pairs[] = {
+		{ Z::ZOMBIE_ADAPTIVE_HELMET, Z::ZOMBIE_HEALER, "钢铁洪流", "适应头盔 · 急救员",
+			"混搭不同火力，别让急救员救回前排。" },
+		{ Z::ZOMBIE_ELITE_LADDER, Z::ZOMBIE_CRYSTAL_DRUMMER, "闪电突袭", "精英扶梯 · 震晶鼓手",
+			"警铃草能打断敲鼓，别让大军借梯翻墙。" },
+		{ Z::ZOMBIE_BUNGEE, Z::ZOMBIE_CATAPULT, "腹背受敌", "蹦极 · 投篮车",
+			"给后排留把伞，提防空袭和篮球。" },
+		{ Z::ZOMBIE_HEAVY_DIVER, Z::ZOMBIE_SALVAGE, "水陆夹击", "重潜 · 打捞",
+			"磁力菇能吸走长钩，水下重潜怕投掷。" },
+		{ Z::ZOMBIE_FOG_FERRY, Z::ZOMBIE_GARGANTUAR, "全面战争", "雾渡 · 巨人",
+			"用路灯花照住雾渡，拖慢它的传送。" },
+	};
+	static_assert(std::size(pairs) == static_cast<std::size_t>(Plan::Count));
+	return pairs[static_cast<std::size_t>(plan)];
+}
+
+/** 共同兵种构成三段攻势，追加本局特色兵种；预览与正式出场使用同一份名单。 */
 void Board::BuildStormSpawnList()
 {
 	mSpawnZombieList = { Z::ZOMBIE_NORMAL, Z::ZOMBIE_TRAFFIC_CONE, Z::ZOMBIE_BUCKET,
@@ -45,11 +65,55 @@ void Board::BuildStormSpawnList()
 			Z::ZOMBIE_ELITE_POGO, Z::ZOMBIE_ELITE_DIGGER, Z::ZOMBIE_ELITE_DOLPHIN_RIDER }); break;
 	case Plan::Count: break;
 	}
+	const auto& pair = GetReinforcements(mStormPlan);
+	mSpawnZombieList.insert(mSpawnZombieList.end(), { pair.first, pair.second });
+}
+
+/** 先分别亮相，精英阶段再同路配合。只占用增援批次，不挤占六路前锋。 */
+int Board::SpawnStormReinforcements(int& remainingPoints, float entryX)
+{
+	const bool together = mCurrentWave == Third + 2 || mCurrentWave == Waves - 2;
+	const bool first = together || mCurrentWave == First + 2 || mCurrentWave == Second + 4;
+	const bool second = together || mCurrentWave == Second + 1;
+	if (!first && !second) return 0;
+
+	const auto& pair = GetReinforcements(mStormPlan);
+	// 水路兵种只进水路，其余组合留在岸上。蹦极落点仍由它自己的选靶逻辑决定。
+	std::array<int, 6> rows{};
+	int count = 0;
+	for (int row = 0; row < mRows; ++row) {
+		if (IsPoolRow(row) != (mStormPlan == Plan::Pool)) continue;
+		if (first && !IsNaturalWaveSpawnRowCompatible(pair.first, row)) continue;
+		if (second && !IsNaturalWaveSpawnRowCompatible(pair.second, row)) continue;
+		rows[count++] = row;
+	}
+	if (count == 0) return 0;
+	const int row = rows[GameRandom::Range(0, count - 1)];
+	const auto& data = GameDataManager::GetInstance();
+	int spawned = 0;
+	for (const auto type : { pair.first, pair.second }) {
+		if ((type == pair.first && !first) || (type == pair.second && !second)) continue;
+		const int cost = data.GetZombieWeight(type);
+		if (cost <= 0 || cost > remainingPoints || mCurrentWave < data.GetZombieAppearWave(type)) continue;
+		const auto actual = ResolveWaveZombieType(type);
+		if (actual == Z::NUM_ZOMBIE_TYPES) continue;
+		const float x = together && type == pair.first ? entryX - 0.55f * CELL_COLLIDER_SIZE_X : entryX;
+		if (!CreateOrQueueWaveZombie(actual, row, x)) {
+			mWaveSpawnCounts.CancelReservation(actual);
+			continue;
+		}
+		remainingPoints -= cost;
+		++spawned;
+	}
+	return spawned;
 }
 
 /** 只改抽取权重；出场门槛、预算、正式变异、每波限额与选行仍由通用链路处理。 */
 int Board::StormPickWeight(Z type, int base) const
 {
+	// 已排定的援军不再参与随机抽取，避免快波重复叠加特殊能力。
+	const auto& pair = GetReinforcements(mStormPlan);
+	if (type == pair.first || type == pair.second) return 0;
 	const bool front = type == Z::ZOMBIE_NORMAL || type == Z::ZOMBIE_TRAFFIC_CONE
 		|| type == Z::ZOMBIE_BUCKET || type == Z::ZOMBIE_POLEVAULTER
 		|| type == Z::ZOMBIE_FOOTBALL || type == Z::ZOMBIE_FASTBUCKET || type == Z::ZOMBIE_DOOR;

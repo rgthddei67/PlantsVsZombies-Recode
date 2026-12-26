@@ -6909,14 +6909,20 @@ bool TestDriver::BuildStateJson(const std::string& opName, nlohmann::json& out)
 	out["miniGame"] = MiniGame::IsMiniGame(board->mLevel);
 	if (MiniGame::IsStorm(board->mLevel)) {
 		int current = 0;
+		const auto& pair = StormSiege::GetReinforcements(board->GetStormPlan());
+		int firstCount = 0, secondCount = 0;
 		std::array<bool, 6> occupied{};
 		for (int id : board->mEntityRegistry.GetAllZombieIDs()) {
 			const Zombie* z = board->mEntityRegistry.GetZombie(id);
 			if (!z || !z->IsActive() || z->mSpawnWave != board->GetCurrentWave()) continue;
 			++current;
+			if (z->mZombieType == pair.first) ++firstCount;
+			if (z->mZombieType == pair.second) ++secondCount;
 			if (z->mRow >= 0 && z->mRow < static_cast<int>(occupied.size())) occupied[z->mRow] = true;
 		}
 		out["stormSiege"] = {
+			{"reinforcements", {ZombieTypeName(pair.first), ZombieTypeName(pair.second)}},
+			{"currentWaveReinforcements", {firstCount, secondCount}},
 			{"currentWaveCount", current},
 			{"currentWaveRows", std::count(occupied.begin(), occupied.end(), true)},
 			{"elapsedMs", static_cast<int>(std::lround(board->GetStormElapsed() * 1000))},

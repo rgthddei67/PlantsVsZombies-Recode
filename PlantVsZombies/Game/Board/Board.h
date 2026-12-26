@@ -651,6 +651,8 @@ private:
 	float mWeatherPanelInterferenceTimer = 0.0f; // 整个气象栏目主动黑障的可叠加剩余游戏秒；期间新广播也会被截获
 	StormSiege::Plan mStormPlan = StormSiege::Plan::Armor;
 	void BuildStormSpawnList();
+	/** 从本批预算中优先安排预告的援军，返回实际生成数。 */
+	int SpawnStormReinforcements(int& remainingPoints, float entryX);
 	void UpdateStormSiege(float deltaTime);
 	void UpdateStormPreludeWeather(float deltaTime);
 	int StormPickWeight(ZombieType type, int base) const;

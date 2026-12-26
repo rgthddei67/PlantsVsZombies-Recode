@@ -1,11 +1,22 @@
 #pragma once
 
+#include "Game/Zombie/ZombieType.h"
 #include <array>
 #include <algorithm>
 
 namespace StormSiege {
 	// 顺序写入关卡存档，新增倾向只在末尾追加。
 	enum class Plan { Armor, Rush, Flank, Pool, Mixed, Count };
+	/** 每种进攻倾向固定一对援军，选卡预告和正式编队均从存档中的 Plan 派生。 */
+	struct Reinforcements {
+		ZombieType first;
+		ZombieType second;
+		const char* title;
+		const char* names;
+		const char* hint;
+	};
+	const Reinforcements& GetReinforcements(Plan plan);
+
 	inline constexpr float Assault = 240.0f; // 从开战到第一声惊雷的游戏秒
 	inline constexpr float Prelude = Assault - 90.0f; // 试探进攻与中雨开始时刻（秒）
 	inline constexpr float Calm = Assault - 20.0f; // 停雨、停援、音乐骤降时刻（秒）

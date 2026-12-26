@@ -2857,7 +2857,7 @@ void Board::CreatePreviewZombies()
 	for (ZombieType zombieType : mSpawnZombieList)
 	{
 		// 选卡镜头会平移到扩展世界区域；屋顶使用主人实测的专属世界坐标范围。
-		const float spawnX = IsRoofBackground()
+		float spawnX = IsRoofBackground()
 			? GameRandom::Range(kRoofPreviewZombieMinX, kRoofPreviewZombieMaxX)
 			: GameRandom::Range(mSpawnZombiePos1.x, mSpawnZombiePos2.x);
 		std::shared_ptr<Zombie> preview;
@@ -2870,6 +2870,28 @@ void Board::CreatePreviewZombies()
 		}
 		else {
 			float spawnY = GameRandom::Range(mSpawnZombiePos1.y, mSpawnZombiePos2.y);
+			if (MiniGame::IsStorm(mLevel)) {
+				// 给预告中的两位留出前排，名字与提示在它们脚下；预览不改正式行位。
+				const auto& pair = StormSiege::GetReinforcements(mStormPlan);
+				if (zombieType == pair.first || zombieType == pair.second) {
+					// 投篮车的车篮向右伸出，蹦极的双手也需要给它留出间距。
+					const bool wide = pair.second == ZombieType::ZOMBIE_CATAPULT;
+					spawnX = zombieType == pair.first ? mSpawnZombiePos1.x + (wide ? 51.0f : 77.0f)
+						: mSpawnZombiePos2.x - (wide ? 164.0f : 69.0f);
+					spawnY = mSpawnZombiePos2.y - 151.0f;
+				} else {
+					// 后排只放三只，避开卡槽与倍速按钮。余下两排交错，保留少量随机偏移。
+					const int index = static_cast<int>(mPreviewZombieList.size());
+					const int columns = std::max(2, (static_cast<int>(mSpawnZombieList.size()) - 5) / 2);
+					const int row = index < 3 ? 0 : 1 + (index - 3) / columns;
+					const int col = index < 3 ? index : (index - 3) % columns;
+					const float jitterX = (spawnX - mSpawnZombiePos1.x) * 0.035f;
+					const float jitterY = (spawnY - mSpawnZombiePos1.y) * 0.022f;
+					spawnX = mSpawnZombiePos1.x + (row == 0 ? 64.0f + 82.0f * col
+						: 16.0f + (row % 2) * 24.0f + 270.0f * col / (columns - 1)) + jitterX;
+					spawnY = mSpawnZombiePos1.y + 66.0f + 74.0f * row + jitterY;
+				}
+			}
             // 铜盔与悬垂船锚比普通身体高，预览留出上下边界，避免装备被窗口裁掉。
             if (zombieType == ZombieType::ZOMBIE_HEAVY_DIVER) spawnY = std::clamp(spawnY, 180.0f, 520.0f);
 			if (mLevel == AdventureProgression::AREA_TWELVE_FINAL_LEVEL
@@ -3324,6 +3346,7 @@ inline void Board::TrySummonZombie()
 	int remainingPoints = CalculateWaveZombiePoints();
 	int zombiesSpawned = 0;
 	if (MiniGame::IsStorm(mLevel) && mCurrentWave >= StormSiege::First) {
+		zombiesSpawned = SpawnStormReinforcements(remainingPoints, x);
 		// 分段首批先铺满六路，再让随机主攻兵种补上纵深。前锋从最后一格以外入场，
 		// 避免第一声雷后仍要等整队从屏幕外走进来，也不给水路硬塞陆地单位。
 		const int ranks = StormSiege::VanguardRanks(mCurrentWave);
