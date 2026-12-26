@@ -995,12 +995,14 @@ bool World::ReserveAmmo(int row, Ammo type, int count) {
     if (mPhase != Phase::Assault || row < 0 || row >= Rows || static_cast<int>(type) < 0 || static_cast<int>(type) >= AmmoCount
         || count <= 0 || mLanes[row].Inventory(type) < count) return false;
     mLanes[row].Inventory(type) -= count;
-    if (type != Ammo::RepairKit && type != Ammo::Scrap) {
-        mDefense.shots[row] += count;
-        if (type == Ammo::Ice || type == Ammo::IceMelon) mDefense.cold[row] += count;
-        if (type == Ammo::Melon || type == Ammo::IceMelon) mDefense.lobbed[row] += count;
-    }
+    RecordAttackAmmo(row, type, count);
     return true;
+}
+void World::RecordAttackAmmo(int row, Ammo type, int count) {
+    if (type == Ammo::RepairKit || type == Ammo::Scrap) return;
+    mDefense.shots[row] += count;
+    if (type == Ammo::Ice || type == Ammo::IceMelon) mDefense.cold[row] += count;
+    if (type == Ammo::Melon || type == Ammo::IceMelon) mDefense.lobbed[row] += count;
 }
 int World::StageSpawnEnd(int stage) const {
     const int total = mPhase == Phase::Planning ? PlannedSpawnCount(mCompletedWaves + 1, mCommissions.ChallengeForWave(mCompletedWaves + 1)) : mSpawned + mRemainingSpawns;

@@ -111,6 +111,8 @@ bool World::CannonShotReady(int i) const {
 void World::CommitCannonShot(int i) {
     if (!CannonShotReady(i)) return;
     auto& c = mCells[i]; --c.volleyRemaining;
+    // 瓜炮从机身取弹，待发弹能跨波。只统计实际发出的这一颗，切换方案不改已锁定的路线。
+    RecordAttackAmmo(c.volleyRoute, c.volleyAmmo, 1);
     ++c.transferredItems[static_cast<int>(c.volleyAmmo)];
     c.volleyClock = c.volleyRemaining > 0 ? c.volleyClock + CannonShotInterval : 0;
 }

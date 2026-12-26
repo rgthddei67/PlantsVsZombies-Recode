@@ -17,6 +17,8 @@ assert mid == read("mid_volley_loaded"), "mid-volley restore changed factory or 
 cell = mid["state"]["cells"][42]
 assert cell["volleyRemaining"] == 2 and cell["transferredItems"][3] == 1
 assert cell["extraStock"][1:3] == [3, 6], "volley reservation must be paid once"
+report = mid["state"]["defense"]
+assert report["lobbed"] == [0, 0, 1, 0, 0] and not any(report["cold"]), "only fired cannon rounds count"
 bullets = mid["battle"]["bullets"]
 assert len(bullets) == 1 and bullets[0]["lobbedMotion"] and bullets[0]["plantOriginKind"] == 1
 

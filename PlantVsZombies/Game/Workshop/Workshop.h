@@ -623,6 +623,8 @@ private:
     std::uint32_t mSpawnRandom = 0xA341316Cu;
     std::vector<int> mAssaultTypes;
     DefenseRecord mDefense;
+    /** 按已消耗的攻击弹药及其锁定路线记录本波火力。 */
+    void RecordAttackAmmo(int row, Ammo type, int count);
     FormationOrders mFormations;
     struct AssaultRoster {
         Challenge challenge;

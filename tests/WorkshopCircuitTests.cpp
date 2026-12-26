@@ -151,7 +151,9 @@ void TestWorkshopCircuits() {
     Check(n.StartAssault(), "cannon start"); Step(n, 11.9f); Check(!n.BeginCannonVolley(2), "twelve seconds required");
     Step(n, .2f); Check(n.BeginCannonVolley(2) && n.Cells()[2].Inventory(Ammo::Melon) == 3
         && n.Cells()[2].volleyRemaining == 3 && !n.BeginCannonVolley(2), "reserve exactly three once");
+    Check(n.Save()["state"]["defense"]["shots"][0] == 0, "queued cannon rounds are not observed fire");
     n.CommitCannonShot(2); Check(n.SetPlan(2, 1), "switch during volley");
+    Check(n.Save()["state"]["defense"]["lobbed"][0] == 1, "first cannon shot is visible to the commander");
     Load(*replay, n.Save()); Step(n, .4f); Step(*replay, .4f);
     while (n.CannonShotReady(2)) n.CommitCannonShot(2);
     while (replay->CannonShotReady(2)) replay->CommitCannonShot(2);
@@ -164,8 +166,15 @@ void TestWorkshopCircuits() {
     Load(*replay, n.Save()); Step(*replay, TailDuration + 1); replay->CompleteAssault();
     Check(replay->State() == Phase::Planning && replay->Cells()[2].volleyRemaining > 0, "timed carry preserves committed volley");
     Load(*replay, replay->Save());
+    Check(replay->StartAssault(), "resume carried cannon volley");
+    while (replay->CannonShotReady(2)) replay->CommitCannonShot(2);
+    const auto carried = replay->Save()["state"]["defense"];
+    Check(carried["shots"][0] == 0 && carried["cold"][3] == 3, "count carried shots only in the wave that fires them");
     while (n.CannonShotReady(2)) n.CommitCannonShot(2);
     n.CompleteAssault(); Check(n.State() == Phase::Planning, "wave completes once volley emitted");
+    const auto report = n.Save()["state"]["defense"];
+    Check(report["shots"] == nlohmann::json::array({3,0,0,3,0}) && report["lobbed"] == report["shots"]
+        && report["cold"] == nlohmann::json::array({0,0,0,3,0}), "both cannon profiles use the locked ammo and route");
     auto locked = Fixture(6); Check(locked->Build(2, Machine::Cannon, 0) && !locked->SetFilter(2, 4, 1), "ice cannon profile locked until eight");
 
     auto controls = Fixture(); auto& l = *controls;
